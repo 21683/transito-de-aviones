@@ -1,15 +1,8 @@
-const CACHE_NAME = 'astrotransit-v5';
-const ASSETS = [
-  './',
-  './index.html',
-  './manifest.json',
-  './icon.svg'
-];
+const CACHE_NAME = 'astro-suite-v6';
+const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
-  );
+  e.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)));
   self.skipWaiting();
 });
 
@@ -23,10 +16,10 @@ self.addEventListener('activate', (e) => {
 });
 
 self.addEventListener('fetch', (e) => {
-  if (e.request.url.includes('adsb.lol') || e.request.url.includes('opensky') || e.request.url.includes('proxy') || e.request.url.includes('allorigins')) {
+  if (e.request.url.includes('adsb') || e.request.url.includes('opensky') || e.request.url.includes('allorigins') || e.request.url.includes('codetabs')) {
     return;
   }
   e.respondWith(
-    caches.match(e.request).then((cached) => cached || fetch(e.request))
+    fetch(e.request).catch(() => caches.match(e.request))
   );
 });

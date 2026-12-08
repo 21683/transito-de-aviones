@@ -1,14 +1,16 @@
 {
-  "name": "AstroTransit Radar",
-  "short_name": "AstroTransit",
-  "description": "Radar de tránsitos aéreos frente al Sol y la Luna",
+  "name": "AstroPhoto Suite",
+  "short_name": "AstroSuite",
+  "description": "Caja de herramientas astronómicas y predictor de tránsitos solares y lunares",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#0b0f19",
   "theme_color": "#0b0f19",
+  "orientation": "portrait",
   "icons": [
     {
-      "src": "./icon.svg",
+      "src": "icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
