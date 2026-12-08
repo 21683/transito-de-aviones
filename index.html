@@ -8,21 +8,20 @@
 <meta name="theme-color" content="#0b0f19">
 <title>AstroPhoto Suite</title>
 <link rel="manifest" href="manifest.json">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/suncalc/1.9.0/suncalc.min.js"></script>
 <style>
   :root {
     --bg: #0b0f19;
     --card: #151c2c;
     --accent: #f59e0b;
     --text: #f8fafc;
-    --muted: #94a3b8;
+    --muted: #64748b;
     --danger: #ef4444;
     --success: #10b981;
     --info: #38bdf8;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
   body { background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
-  .screen { display: none; padding: 16px; max-width: 500px; margin: 0 auto; min-height: 100vh; flex-direction: column; }
+  .screen { display: none; padding: 18px; max-width: 500px; margin: 0 auto; min-height: 100vh; flex-direction: column; }
   .screen.active { display: flex; }
 
   /* Pantalla 1: Icono de Entrada */
@@ -41,22 +40,22 @@
   .app-sub { color: var(--muted); font-size: 0.9rem; margin-top: 6px; }
 
   /* Pantalla 2: Hub */
-  .hub-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; border-bottom: 1px solid #1e293b; padding-bottom: 12px; }
-  .gps-badge { font-size: 0.75rem; background: #1e293b; padding: 6px 10px; border-radius: 20px; color: var(--success); }
-  .apps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; flex: 1; align-content: start; }
+  .hub-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; border-bottom: 1px solid #1e293b; padding-bottom: 14px; }
+  .gps-badge { font-size: 0.72rem; background: #1e293b; padding: 6px 10px; border-radius: 20px; color: var(--success); }
+  .apps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; flex: 1; align-content: start; }
   .app-tile {
     aspect-ratio: 1; background: var(--card); border-radius: 20px;
     border: 1px solid #1e293b; display: flex; flex-direction: column;
-    justify-content: center; align-items: center; text-align: center; padding: 8px;
+    justify-content: center; align-items: center; text-align: center; padding: 10px;
     cursor: pointer; transition: 0.2s;
   }
   .app-tile.featured { grid-column: span 3; aspect-ratio: auto; padding: 18px; border: 2px solid var(--accent); background: linear-gradient(145deg, #1e293b, #151c2c); flex-direction: row; gap: 15px; text-align: left; }
   .app-tile.empty { border: 1px dashed #334155; background: transparent; opacity: 0.4; cursor: default; }
   .tile-icon { font-size: 1.8rem; margin-bottom: 6px; }
-  .app-tile.featured .tile-icon { font-size: 2.5rem; margin-bottom: 0; }
+  .app-tile.featured .tile-icon { font-size: 2.4rem; margin-bottom: 0; }
   .tile-name { font-size: 0.78rem; font-weight: 600; }
-  .app-tile.featured .tile-name { font-size: 1.1rem; color: var(--accent); }
-  .tile-desc { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+  .app-tile.featured .tile-name { font-size: 1.05rem; color: var(--accent); }
+  .tile-desc { font-size: 0.74rem; color: var(--muted); margin-top: 4px; }
 
   /* Pantalla 3: Módulo Tránsitos */
   .nav-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
@@ -68,43 +67,37 @@
   .telemetry-bar {
     display: flex; justify-content: space-between; align-items: center;
     background: #111827; border: 1px solid #1e293b; border-radius: 12px;
-    padding: 8px 12px; margin-bottom: 10px; font-size: 0.75rem;
+    padding: 8px 12px; font-size: 0.74rem; margin-bottom: 12px; cursor: pointer;
   }
-  .api-pill { color: var(--success); font-weight: 600; }
-  .api-pill.err { color: var(--danger); }
-  .planes-pill { color: var(--info); font-weight: 600; }
+  .api-ok { color: var(--success); font-weight: 600; }
+  .api-err { color: var(--danger); font-weight: 600; }
 
-  .controls-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  .controls-row { display: flex; gap: 8px; margin-bottom: 12px; }
   .controls-row .btn { flex: 1; }
 
   .visor-box { background: #000; border-radius: 20px; border: 1px solid #334155; padding: 12px; text-align: center; position: relative; margin-bottom: 12px; }
   canvas { width: 100%; max-width: 260px; height: 260px; display: block; margin: 0 auto; }
-  .astro-status-box { margin-top: 8px; padding-top: 8px; border-top: 1px solid #1e293b; font-size: 0.78rem; }
-  .horizon-warn { color: var(--accent); font-weight: 600; margin-top: 4px; display: block; }
+  .horizon-banner {
+    background: rgba(239, 68, 68, 0.18); border: 1px solid var(--danger);
+    color: #fca5a5; padding: 8px; border-radius: 10px; font-size: 0.78rem;
+    margin-top: 8px; display: none;
+  }
+  .astro-info { font-size: 0.76rem; color: var(--muted); margin-top: 8px; }
 
   .status-card { background: var(--card); border-radius: 16px; padding: 14px; margin-bottom: 10px; border-left: 4px solid var(--muted); }
   .status-card.alert { border-left-color: var(--danger); background: rgba(239, 68, 68, 0.16); animation: pulse 1.5s infinite; }
-  @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.8; } 100% { opacity: 1; } }
-  .countdown-big { font-size: 1.7rem; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; margin: 6px 0; letter-spacing: 1px; }
+  @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.75; } 100% { opacity: 1; } }
 
-  .flight-list, .log-list { font-size: 0.8rem; color: var(--muted); max-height: 140px; overflow-y: auto; }
+  .countdown-big { font-size: 1.6rem; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; margin: 4px 0; }
+  .flight-list { font-size: 0.8rem; color: var(--muted); max-height: 130px; overflow-y: auto; }
   .flight-item { padding: 7px 0; border-bottom: 1px solid #1e293b; display: flex; justify-content: space-between; align-items: center; }
-  .log-item { padding: 8px; background: #0f172a; border-radius: 10px; margin-bottom: 6px; border-left: 3px solid var(--success); color: var(--text); }
 
-  /* Modal confirmación fotografía */
-  .modal-overlay {
-    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.82);
-    z-index: 999; justify-content: center; align-items: center; padding: 20px;
+  /* Modal / Caja de confirmación de foto y Logbook */
+  .photo-prompt {
+    background: #1e293b; border: 2px solid var(--success); border-radius: 16px;
+    padding: 14px; margin-bottom: 12px; display: none; text-align: center;
   }
-  .modal-overlay.active { display: flex; }
-  .modal-card {
-    background: var(--card); border: 2px solid var(--accent); border-radius: 22px;
-    padding: 20px; width: 100%; max-width: 380px; text-align: center;
-  }
-  .modal-card h3 { color: var(--accent); margin-bottom: 8px; }
-  .modal-card p { font-size: 0.88rem; color: var(--text); margin-bottom: 16px; line-height: 1.4; }
-  .modal-btns { display: flex; gap: 10px; }
-  .modal-btns .btn { flex: 1; padding: 12px; font-size: 0.9rem; }
+  .logbook-item { background: #0f172a; padding: 10px; border-radius: 10px; margin-bottom: 8px; border-left: 3px solid var(--accent); font-size: 0.78rem; }
 </style>
 </head>
 <body>
@@ -143,7 +136,7 @@
       <div class="tile-icon">✈️☀️</div>
       <div>
         <div class="tile-name">Tránsitos Sol y Luna</div>
-        <div class="tile-desc">Radar multi-API a 15 min, cuenta atrás, fase lunar y diario de capturas.</div>
+        <div class="tile-desc">Radar multi-API a 15 min, fase lunar real, cuenta atrás y diario de capturas.</div>
       </div>
     </div>
 
@@ -160,81 +153,145 @@
 <div id="transit-screen" class="screen">
   <div class="nav-bar">
     <button class="btn" onclick="goHub()">← Menú</button>
-    <strong style="color:var(--accent);">Radar Tránsitos</strong>
+    <strong style="color:var(--accent);">Radar de Tránsitos</strong>
     <button id="bg-btn" class="btn" onclick="toggleBackgroundMode()">🔕 2º Plano</button>
   </div>
 
-  <!-- Barra de estado de API y tráfico aéreo -->
-  <div class="telemetry-bar">
-    <span id="api-status" class="api-pill">📡 Conectando APIs...</span>
-    <span id="planes-count" class="planes-pill">✈️ 0 aviones (150 km)</span>
+  <div class="telemetry-bar" onclick="forceRefreshRadar()" title="Pulsa para reconectar">
+    <span id="api-status" class="api-err">🔄 Conectando APIs...</span>
+    <span id="plane-count" style="color:var(--info); font-weight:600;">✈️ 0 aviones (150km)</span>
   </div>
 
   <div class="controls-row">
     <button id="target-sun" class="btn btn-accent" onclick="setTarget('sun')">☀️ Sol</button>
     <button id="target-moon" class="btn" onclick="setTarget('moon')">🌙 Luna</button>
     <button class="btn" onclick="simulatePlane()">🧪 Simular</button>
+    <button class="btn" onclick="toggleLogbook()">📸 Diario</button>
   </div>
 
-  <div class="visor-box">
-    <canvas id="skyCanvas" width="280" height="280"></canvas>
-    <div class="astro-status-box">
-      <div id="astro-info" style="color:var(--text);">Calculando efemérides...</div>
-      <span id="horizon-info" class="horizon-warn"></span>
+  <!-- PREGUNTA DE CAPTURA TRAS TRÁNSITO -->
+  <div id="photo-prompt" class="photo-prompt">
+    <div style="font-weight:700; margin-bottom:6px; color:var(--success);">📸 ¿Has fotografiado este tránsito?</div>
+    <div id="prompt-flight-desc" style="font-size:0.78rem; color:var(--text); margin-bottom:10px;"></div>
+    <div style="display:flex; gap:10px; justify-content:center;">
+      <button class="btn btn-success" onclick="saveCapturedTransit()">✅ Sí, guardar</button>
+      <button class="btn" onclick="dismissPhotoPrompt()">❌ No</button>
     </div>
   </div>
 
-  <!-- Tarjeta de alerta y cuenta regresiva -->
-  <div id="alert-box" class="status-card">
-    <strong id="alert-title">Escaneando espacio aéreo...</strong>
-    <div id="countdown-display" class="countdown-big" style="display:none;">00:00</div>
-    <div id="alert-detail" style="font-size:0.8rem; margin-top:4px; color:var(--muted);">Sin tránsitos previstos en los próximos 15 min (margen 2°).</div>
-    <button id="manual-log-btn" class="btn btn-success" style="display:none; margin-top:10px; width:100%;" onclick="promptPhotoLog()">📸 Registrar captura ahora</button>
+  <!-- VISOR TELESCÓPICO -->
+  <div id="visor-container" class="visor-box">
+    <canvas id="skyCanvas" width="300" height="300"></canvas>
+    <div id="horizon-banner" class="horizon-banner"></div>
+    <div id="astro-info" class="astro-info">Calculando efemérides...</div>
   </div>
 
-  <!-- Lista de vuelos en aproximación -->
-  <div class="status-card">
-    <div style="font-size:0.8rem; font-weight:bold; margin-bottom:6px;">Vuelos cercanos en trayectoria (< 2°):</div>
+  <!-- ALERTA Y CUENTA REGRESIVA -->
+  <div id="alert-box" class="status-card">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <strong id="alert-title">Escaneando espacio aéreo...</strong>
+      <button id="manual-log-btn" class="btn btn-success" style="display:none; padding:5px 9px; font-size:0.74rem;" onclick="promptCurrentTransit()">📸 Registrar</button>
+    </div>
+    <div id="countdown-display" class="countdown-big" style="display:none;">00:00</div>
+    <div id="alert-detail" style="font-size:0.8rem; margin-top:4px; color:var(--muted);">Sin tránsitos previstos en los próximos 15 min (margen 2°).</div>
+  </div>
+
+  <!-- LISTA DE VUELOS EN APROXIMACIÓN -->
+  <div id="radar-list-card" class="status-card" style="flex:1;">
+    <div style="font-size:0.8rem; font-weight:bold; margin-bottom:6px;">Vuelos en ventana de aproximación (&lt; 2°):</div>
     <div id="flight-list" class="flight-list">Esperando datos de radar...</div>
   </div>
 
-  <!-- Historial de Tránsitos Fotografiados -->
-  <div class="status-card" style="flex:1;">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-      <span style="font-size:0.8rem; font-weight:bold; color:var(--success);">📸 Tránsitos Fotografiados (<span id="log-count">0</span>)</span>
-      <button class="btn" style="padding:4px 8px; font-size:0.7rem;" onclick="clearLogs()">Borrar</button>
+  <!-- DIARIO DE CAPTURAS GUARDADAS -->
+  <div id="logbook-card" class="status-card" style="display:none; flex:1;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <strong style="color:var(--accent);">📸 Tránsitos Fotografiados</strong>
+      <button class="btn" style="padding:4px 8px; font-size:0.72rem;" onclick="toggleLogbook()">Cerrar</button>
     </div>
-    <div id="photo-log-list" class="log-list">Aún no has registrado ninguna captura.</div>
-  </div>
-</div>
-
-<!-- MODAL DE CONFIRMACIÓN DE CAPTURA -->
-<div id="photo-modal" class="modal-overlay">
-  <div class="modal-card">
-    <h3>📸 ¡Tránsito Completado!</h3>
-    <p id="modal-flight-info">¿Has conseguido fotografiar el paso del vuelo?</p>
-    <div class="modal-btns">
-      <button class="btn" onclick="closeModal()">No, se escapó</button>
-      <button class="btn btn-success" onclick="confirmPhotoSave()">¡Sí, lo tengo!</button>
-    </div>
+    <div id="logbook-list" style="max-height:260px; overflow-y:auto;"></div>
   </div>
 </div>
 
 <script>
-let userPos = { lat: 37.36, lon: -4.85, alt: 250 };
+// === MOTOR ASTRONÓMICO INTEGRADO (SIN DEPENDENCIAS EXTERNAS QUE FALLEN) ===
+const RAD = Math.PI / 180;
+const DAY_MS = 86400000;
+const J1970 = 2440588;
+const J2000 = 2451545;
+const e = RAD * 23.4397;
+
+function toJulian(date) { return date.valueOf() / DAY_MS - 0.5 + J1970; }
+function toDays(date) { return toJulian(date) - J2000; }
+function rightAscension(l, b) { return Math.atan2(Math.sin(l) * Math.cos(e) - Math.tan(b) * Math.sin(e), Math.cos(l)); }
+function declination(l, b) { return Math.asin(Math.sin(b) * Math.cos(e) + Math.cos(b) * Math.sin(e) * Math.sin(l)); }
+function azimuth(H, phi, dec) { return Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi)); }
+function altitude(H, phi, dec) { return Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H)); }
+function siderealTime(d, lw) { return RAD * (280.16 + 360.9856235 * d) - lw; }
+
+function solarMeanAnomaly(d) { return RAD * (357.5291 + 0.98560028 * d); }
+function eclipticLongitude(M) {
+  const C = RAD * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+  const P = RAD * 102.9372;
+  return M + C + P + Math.PI;
+}
+
+function getSunPosition(date, lat, lng) {
+  const lw = RAD * -lng, phi = RAD * lat, d = toDays(date);
+  const M = solarMeanAnomaly(d), L = eclipticLongitude(M);
+  const dec = declination(L, 0), ra = rightAscension(L, 0);
+  const H = siderealTime(d, lw) - ra;
+  return { az: (azimuth(H, phi, dec) / RAD) + 180, el: altitude(H, phi, dec) / RAD };
+}
+
+function moonCoords(d) {
+  const L = RAD * (218.316 + 13.176396 * d);
+  const M = RAD * (134.963 + 13.064993 * d);
+  const F = RAD * (93.272 + 13.229350 * d);
+  const l = L + RAD * 6.289 * Math.sin(M);
+  const b = RAD * 5.128 * Math.sin(F);
+  const dt = 385001 - 20905 * Math.cos(M);
+  return { ra: rightAscension(l, b), dec: declination(l, b), dist: dt };
+}
+
+function getMoonPosition(date, lat, lng) {
+  const lw = RAD * -lng, phi = RAD * lat, d = toDays(date);
+  const c = moonCoords(d);
+  const H = siderealTime(d, lw) - c.ra;
+  let h = altitude(H, phi, c.dec);
+  h = h + RAD * 0.017 / Math.tan(h + RAD * 10.26 / (h + RAD * 5.10));
+  return { az: (azimuth(H, phi, c.dec) / RAD) + 180, el: h / RAD };
+}
+
+function getMoonIllumination(date) {
+  const d = toDays(date);
+  const M = solarMeanAnomaly(d), L = eclipticLongitude(M);
+  const s = { dec: declination(L, 0), ra: rightAscension(L, 0), dist: 149598000 };
+  const m = moonCoords(d);
+  const phi = Math.acos(Math.sin(s.dec) * Math.sin(m.dec) + Math.cos(s.dec) * Math.cos(m.dec) * Math.cos(s.ra - m.ra));
+  const inc = Math.atan2(s.dist * Math.sin(phi), m.dist - s.dist * Math.cos(phi));
+  const angle = Math.atan2(Math.cos(s.dec) * Math.sin(s.ra - m.ra), Math.sin(s.dec) * Math.cos(m.dec) - Math.cos(s.dec) * Math.sin(m.dec) * Math.cos(s.ra - m.ra));
+  return {
+    fraction: (1 + Math.cos(inc)) / 2,
+    phase: 0.5 + 0.5 * inc * (angle < 0 ? -1 : 1) / Math.PI
+  };
+}
+
+// === ESTADO GLOBAL ===
+let userPos = { lat: 37.362, lon: -4.848, alt: 250 }; // Herrera, Sevilla por defecto hasta GPS
 let targetAstro = 'sun';
 let bgActive = false;
 let audioCtx = null;
 let wakeLock = null;
 let lastAlarmTime = 0;
 let simulatedPlanes = [];
-let simModeActive = false;
-let latestFlights = [];
-let currentBestTransit = null;
-let pendingLogTransit = null;
-let fetchTimer = null;
-let uiTimer = null;
+let cachedFlights = [];
+let simAstroOverride = false;
+let activeTransitObj = null;
+let pendingCaptureObj = null;
+let fetchInterval = null;
+let uiInterval = null;
 
+// === NAVEGACIÓN Y GPS ===
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
@@ -244,7 +301,6 @@ function enterHub() {
   initAudio();
   showScreen('hub-screen');
   startGPS();
-  renderPhotoLogs();
 }
 
 function goHub() {
@@ -261,14 +317,15 @@ function startGPS() {
     navigator.geolocation.watchPosition(pos => {
       userPos.lat = pos.coords.latitude;
       userPos.lon = pos.coords.longitude;
-      userPos.alt = pos.coords.altitude || 100;
+      userPos.alt = pos.coords.altitude || 150;
       document.getElementById('gps-status').innerText = `📍 ${userPos.lat.toFixed(3)}, ${userPos.lon.toFixed(3)}`;
     }, () => {
-      document.getElementById('gps-status').innerText = "⚠️ GPS defecto (Herrera/SE)";
+      document.getElementById('gps-status').innerText = "⚠️ GPS off (Herrera/SEV)";
     }, { enableHighAccuracy: true });
   }
 }
 
+// === AUDIO Y SEGUNDO PLANO ===
 function initAudio() {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -300,225 +357,320 @@ function triggerAlarm(msg) {
   if (now - lastAlarmTime < 60000) return;
   lastAlarmTime = now;
   initAudio();
-  [880, 1174, 1318].forEach((freq, i) => {
+  [880, 1174].forEach((freq, i) => {
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.type = 'sine'; osc.frequency.value = freq;
-    gain.gain.setValueAtTime(0.35, audioCtx.currentTime + i * 0.22);
-    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + i * 0.22 + 0.18);
+    gain.gain.setValueAtTime(0.35, audioCtx.currentTime + i * 0.25);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + i * 0.25 + 0.2);
     osc.connect(gain); gain.connect(audioCtx.destination);
-    osc.start(audioCtx.currentTime + i * 0.22);
-    osc.stop(audioCtx.currentTime + i * 0.22 + 0.2);
+    osc.start(audioCtx.currentTime + i * 0.25);
+    osc.stop(audioCtx.currentTime + i * 0.25 + 0.22);
   });
-  if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 400]);
+  if (navigator.vibrate) navigator.vibrate([300, 100, 300]);
   if (bgActive && "Notification" in window && Notification.permission === "granted") {
     new Notification("🚨 ¡TRÁNSITO DETECTADO!", { body: msg });
   }
 }
 
-// Fetch con timeout y respaldo CORS automático
-async function fetchWithTimeout(url, ms = 6000) {
+// === CONEXIÓN MULTI-API ROBUSTA (CORS NATIVO + TÚNELES) ===
+async function fetchWithTimeout(url, ms = 6500) {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), ms);
   try {
-    const res = await fetch(url, { signal: controller.signal });
+    const response = await fetch(url, { signal: controller.signal, cache: 'no-store' });
     clearTimeout(id);
-    return res;
-  } catch (e) {
+    return response;
+  } catch (err) {
     clearTimeout(id);
-    throw e;
+    throw err;
   }
 }
 
-async function fetchFlightsData() {
+async function fetchFlightsFromAPIs() {
   const lat = userPos.lat.toFixed(4);
   const lon = userPos.lon.toFixed(4);
   const dist = 150;
 
-  const parseV2 = d => (d.ac || []).map(a => ({
+  const parseADSB = (d) => (d.ac || []).map(a => ({
     id: (a.flight || a.hex || 'N/A').trim(),
-    reg: a.r || 'Matrícula desc.',
     type: a.t || 'Aeronave',
-    lat: a.lat, lon: a.lon,
-    alt: (a.alt_baro === 'ground' ? 0 : (a.alt_baro || 30000)) * 0.3048,
+    reg: a.r || a.hex || '---',
+    lat: a.lat,
+    lon: a.lon,
+    alt: (a.alt_baro || 30000) * 0.3048,
     altFt: a.alt_baro || 30000,
     spd: (a.gs || 450) * 0.5144,
-    trk: a.track || 0
+    trk: a.track || 0,
+    ts: Date.now()
   }));
 
   const apis = [
-    { name: 'ADSB.lol', url: `https://api.adsb.lol/v2/point/${lat}/${lon}/${dist}`, parse: parseV2 },
-    { name: 'Airplanes.live', url: `https://api.airplanes.live/v2/point/${lat}/${lon}/${dist}`, parse: parseV2 },
-    { name: 'ADSB.one', url: `https://api.adsb.one/v2/point/${lat}/${lon}/${dist}`, parse: parseV2 },
-    { name: 'ADSB.lol (Proxy)', url: `https://corsproxy.io/?` + encodeURIComponent(`https://api.adsb.lol/v2/point/${lat}/${lon}/${dist}`), parse: parseV2 },
-    { name: 'Airplanes.live (Proxy)', url: `https://corsproxy.io/?` + encodeURIComponent(`https://api.airplanes.live/v2/point/${lat}/${lon}/${dist}`), parse: parseV2 },
     {
-      name: 'OpenSky Network',
+      name: 'OpenSky Direct',
       url: `https://opensky-network.org/api/states/all?lamin=${(userPos.lat-1.5).toFixed(2)}&lomin=${(userPos.lon-1.5).toFixed(2)}&lamax=${(userPos.lat+1.5).toFixed(2)}&lomax=${(userPos.lon+1.5).toFixed(2)}`,
       parse: d => (d.states || []).map(s => ({
         id: (s[1] || s[0] || 'N/A').trim(),
-        reg: s[0] || 'ICAO',
         type: 'Comercial',
-        lat: s[6], lon: s[5],
+        reg: s[0] || '---',
+        lat: s[6],
+        lon: s[5],
         alt: s[7] || 10000,
         altFt: Math.round((s[7] || 10000) * 3.28084),
         spd: s[9] || 230,
-        trk: s[10] || 0
+        trk: s[10] || 0,
+        ts: Date.now()
       }))
+    },
+    {
+      name: 'ADSB.lol (Proxy)',
+      url: `https://api.allorigins.win/raw?url=${encodeURIComponent(`https://api.adsb.lol/v2/point/${lat}/${lon}/${dist}`)}`,
+      parse: parseADSB
+    },
+    {
+      name: 'Airplanes.live (Proxy)',
+      url: `https://api.allorigins.win/raw?url=${encodeURIComponent(`https://api.airplanes.live/v2/point/${lat}/${lon}/${dist}`)}`,
+      parse: parseADSB
+    },
+    {
+      name: 'ADSB.one (Proxy)',
+      url: `https://corsproxy.io/?${encodeURIComponent(`https://api.adsb.one/v2/point/${lat}/${lon}/${dist}`)}`,
+      parse: parseADSB
     }
   ];
 
-  const apiPill = document.getElementById('api-status');
-  const planesPill = document.getElementById('planes-count');
+  const apiBadge = document.getElementById('api-status');
+  const countBadge = document.getElementById('plane-count');
 
   for (let api of apis) {
     try {
-      const res = await fetchWithTimeout(api.url, 5500);
-      if (res.ok) {
-        const data = await res.json();
+      const res = await fetchWithTimeout(api.url, 6500);
+      if (res && res.ok) {
+        const text = await res.text();
+        const data = JSON.parse(text);
         const valid = api.parse(data).filter(f => f.lat && f.lon && f.alt > 300);
-        apiPill.innerText = `🟢 API: ${api.name}`;
-        apiPill.classList.remove('err');
-        planesPill.innerText = `✈️ ${valid.length} aviones (150 km)`;
-        latestFlights = valid;
-        return;
+        if (valid.length > 0 || data.states !== undefined || data.ac !== undefined) {
+          cachedFlights = valid;
+          apiBadge.className = 'api-ok';
+          apiBadge.innerText = `🟢 API: ${api.name}`;
+          countBadge.innerText = `✈️ ${valid.length} aviones (150km)`;
+          return;
+        }
       }
-    } catch (e) {}
+    } catch (e) {
+      // Continúa con la siguiente API
+    }
   }
 
-  apiPill.innerText = `🔴 API: Reintentando red...`;
-  apiPill.classList.add('err');
-  planesPill.innerText = `✈️ ${latestFlights.length} aviones (caché)`;
+  apiBadge.className = 'api-err';
+  apiBadge.innerText = '🔴 API: Sin red (Reintentando...)';
 }
 
+function forceRefreshRadar() {
+  document.getElementById('api-status').className = 'api-err';
+  document.getElementById('api-status').innerText = '🔄 Reconectando...';
+  fetchFlightsFromAPIs();
+}
+
+// === CÁLCULOS DE ASTROS Y TIEMPO HASTA SALIDA ===
 function setTarget(t) {
   targetAstro = t;
-  simModeActive = false;
+  simAstroOverride = false;
   document.getElementById('target-sun').classList.toggle('btn-accent', t === 'sun');
   document.getElementById('target-moon').classList.toggle('btn-accent', t === 'moon');
-  updateRadarUI();
+  updateUI();
 }
 
 function getAstroPos(date) {
-  if (simModeActive) return { az: 180, el: 25 };
-  if (typeof SunCalc === 'undefined') return { az: 180, el: 30 };
-  const pos = targetAstro === 'sun'
-    ? SunCalc.getPosition(date, userPos.lat, userPos.lon)
-    : SunCalc.getMoonPosition(date, userPos.lat, userPos.lon);
-  return { az: (pos.azimuth * 180 / Math.PI) + 180, el: pos.altitude * 180 / Math.PI };
+  if (simAstroOverride) return { az: 210, el: 28 };
+  return targetAstro === 'sun' ? getSunPosition(date, userPos.lat, userPos.lon) : getMoonPosition(date, userPos.lat, userPos.lon);
 }
 
-function getNextRiseTime() {
+function getTimeUntilRise() {
   const now = Date.now();
-  for (let mins = 1; mins <= 1440; mins += 2) {
-    const checkDate = new Date(now + mins * 60000);
-    const pos = targetAstro === 'sun'
-      ? SunCalc.getPosition(checkDate, userPos.lat, userPos.lon)
-      : SunCalc.getMoonPosition(checkDate, userPos.lat, userPos.lon);
-    if ((pos.altitude * 180 / Math.PI) > 0) {
-      const h = Math.floor(mins / 60);
-      const m = mins % 60;
-      const horaStr = checkDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      return `Sale en ${h}h ${m}m (a las ${horaStr})`;
+  // Escaneamos las próximas 24 horas en saltos de 2 minutos
+  for (let min = 2; min <= 1440; min += 2) {
+    const future = new Date(now + min * 60000);
+    const pos = targetAstro === 'sun' ? getSunPosition(future, userPos.lat, userPos.lon) : getMoonPosition(future, userPos.lat, userPos.lon);
+    if (pos.el >= 0) {
+      const h = Math.floor(min / 60);
+      const m = min % 60;
+      const riseStr = future.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return `Sale en ${h}h ${m}m (a las ${riseStr})`;
     }
   }
-  return "Sin salida en las próximas 24h";
+  return "No sale en las próximas 24h";
 }
 
+// === PROYECCIÓN DE TRÁNSITOS ===
 function calcPlaneAngles(pLat, pLon, pAlt) {
   const R = 6371000;
-  const dLat = (pLat - userPos.lat) * Math.PI / 180;
-  const dLon = (pLon - userPos.lon) * Math.PI / 180;
-  const y = Math.sin(dLon) * Math.cos(pLat * Math.PI / 180);
-  const x = Math.cos(userPos.lat * Math.PI / 180) * Math.sin(pLat * Math.PI / 180) - Math.sin(userPos.lat * Math.PI / 180) * Math.cos(pLat * Math.PI / 180) * Math.cos(dLon);
-  const az = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
-  const dist = Math.sqrt(Math.pow(dLat * R, 2) + Math.pow(dLon * R * Math.cos(userPos.lat * Math.PI / 180), 2));
-  const el = Math.atan2(pAlt - userPos.alt, dist) * 180 / Math.PI;
+  const dLat = (pLat - userPos.lat) * RAD;
+  const dLon = (pLon - userPos.lon) * RAD;
+  const y = Math.sin(dLon) * Math.cos(pLat * RAD);
+  const x = Math.cos(userPos.lat * RAD) * Math.sin(pLat * RAD) - Math.sin(userPos.lat * RAD) * Math.cos(pLat * RAD) * Math.cos(dLon);
+  const az = (Math.atan2(y, x) / RAD + 360) % 360;
+  const dist = Math.sqrt(Math.pow(dLat * R, 2) + Math.pow(dLon * R * Math.cos(userPos.lat * RAD), 2));
+  const el = Math.atan2(pAlt - userPos.alt, dist) / RAD;
   return { az, el, dist: Math.sqrt(dist * dist + Math.pow(pAlt - userPos.alt, 2)) };
 }
 
 function predictTransit(flight) {
   const now = Date.now();
+  const elapsedSinceFetch = (now - flight.ts) / 1000;
+  const radTrk = flight.trk * RAD;
+  const curLat = flight.lat + (flight.spd * elapsedSinceFetch * Math.cos(radTrk)) / 111320;
+  const curLon = flight.lon + (flight.spd * elapsedSinceFetch * Math.sin(radTrk)) / (111320 * Math.cos(flight.lat * RAD));
+
   let bestMatch = null;
   for (let sec = 0; sec <= 900; sec += 2) {
-    const astro = getAstroPos(new Date(now + sec * 1000));
-    if (astro.el < -0.5) continue;
+    const futureDate = new Date(now + sec * 1000);
+    const astro = getAstroPos(futureDate);
+    if (astro.el < 0) continue;
+
     const distMoved = flight.spd * sec;
-    const radTrk = flight.trk * Math.PI / 180;
-    const fLat = flight.lat + (distMoved * Math.cos(radTrk)) / 111320;
-    const fLon = flight.lon + (distMoved * Math.sin(radTrk)) / (111320 * Math.cos(flight.lat * Math.PI / 180));
+    const fLat = curLat + (distMoved * Math.cos(radTrk)) / 111320;
+    const fLon = curLon + (distMoved * Math.sin(radTrk)) / (111320 * Math.cos(curLat * RAD));
     const pAng = calcPlaneAngles(fLat, fLon, flight.alt);
-    const dAz = (pAng.az - astro.az) * Math.cos(astro.el * Math.PI / 180);
+
+    const dAz = (pAng.az - astro.az) * Math.cos(astro.el * RAD);
     const dEl = pAng.el - astro.el;
     const sep = Math.sqrt(dAz * dAz + dEl * dEl);
+
     if (sep <= 2.0 && (!bestMatch || sep < bestMatch.sep)) {
       bestMatch = {
-        sec, sep, dAz, dEl,
-        dist: pAng.dist,
+        sec, sep, dAz, dEl, dist: pAng.dist,
         isDirect: sep <= 0.27,
-        exactTime: new Date(now + sec * 1000)
+        exactTime: futureDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
       };
     }
   }
   return bestMatch;
 }
 
+// === SIMULADOR ===
 function simulatePlane() {
-  simModeActive = true;
-  const astro = getAstroPos(new Date());
-  const distKm = 18;
-  const radAz = astro.az * Math.PI / 180;
+  const realAstro = targetAstro === 'sun' ? getSunPosition(new Date(), userPos.lat, userPos.lon) : getMoonPosition(new Date(), userPos.lat, userPos.lon);
+  if (realAstro.el < 0) {
+    simAstroOverride = true; // Eleva temporalmente el astro si es de noche para poder probar
+  }
+  const astro = getAstroPos(new Date(Date.now() + 75000));
+  const distKm = 16;
+  const radAz = astro.az * RAD;
   const targetLat = userPos.lat + (distKm * 1000 * Math.cos(radAz)) / 111320;
-  const targetLon = userPos.lon + (distKm * 1000 * Math.sin(radAz)) / (111320 * Math.cos(userPos.lat * Math.PI / 180));
-  const targetAlt = userPos.alt + (distKm * 1000 * Math.tan(astro.el * Math.PI / 180));
+  const targetLon = userPos.lon + (distKm * 1000 * Math.sin(radAz)) / (111320 * Math.cos(userPos.lat * RAD));
+  const targetAlt = userPos.alt + (distKm * 1000 * Math.tan(astro.el * RAD));
   const perpTrk = (astro.az + 90) % 360;
-  const timeToCross = 45;
-  const startLat = targetLat - (230 * timeToCross * Math.cos(perpTrk * Math.PI / 180)) / 111320;
-  const startLon = targetLon - (230 * timeToCross * Math.sin(perpTrk * Math.PI / 180)) / (111320 * Math.cos(targetLat * Math.PI / 180));
+  const startLat = targetLat - (230 * 75 * Math.cos(perpTrk * RAD)) / 111320;
+  const startLon = targetLon - (230 * 75 * Math.sin(perpTrk * RAD)) / (111320 * Math.cos(targetLat * RAD));
 
   simulatedPlanes = [{
-    id: "IBE3412 (SIM)", reg: "EC-MUA", type: "Airbus A350-900",
+    id: "IBE3412 (SIM)", type: "Airbus A350-900", reg: "EC-NDR",
     lat: startLat, lon: startLon, alt: targetAlt, altFt: Math.round(targetAlt * 3.28084),
-    spd: 230, trk: perpTrk, simTime: Date.now()
+    spd: 230, trk: perpTrk, ts: Date.now()
   }];
   lastAlarmTime = 0;
-  updateRadarUI();
+  updateUI();
 }
 
+// === DIARIO DE CAPTURAS (LOGBOOK) ===
+function promptCurrentTransit() {
+  if (!activeTransitObj) return;
+  pendingCaptureObj = { ...activeTransitObj };
+  document.getElementById('prompt-flight-desc').innerText = `${pendingCaptureObj.id} (${pendingCaptureObj.type}) • ${pendingCaptureObj.astroName} • ${pendingCaptureObj.exactTime}`;
+  document.getElementById('photo-prompt').style.display = 'block';
+}
+
+function dismissPhotoPrompt() {
+  document.getElementById('photo-prompt').style.display = 'none';
+  pendingCaptureObj = null;
+}
+
+function saveCapturedTransit() {
+  if (!pendingCaptureObj) return;
+  const logs = JSON.parse(localStorage.getItem('astro_transit_logs') || '[]');
+  logs.unshift({
+    id: pendingCaptureObj.id,
+    type: pendingCaptureObj.type,
+    reg: pendingCaptureObj.reg,
+    altFt: pendingCaptureObj.altFt,
+    distKm: (pendingCaptureObj.dist / 1000).toFixed(1),
+    sep: pendingCaptureObj.sep.toFixed(2),
+    astro: pendingCaptureObj.astroName,
+    date: new Date().toLocaleDateString(),
+    time: pendingCaptureObj.exactTime
+  });
+  localStorage.setItem('astro_transit_logs', JSON.stringify(logs));
+  dismissPhotoPrompt();
+  renderLogbook();
+  alert("✅ Tránsito guardado en tu Diario de Capturas.");
+}
+
+function toggleLogbook() {
+  const logCard = document.getElementById('logbook-card');
+  const visor = document.getElementById('visor-container');
+  const radarCard = document.getElementById('radar-list-card');
+  const isHidden = logCard.style.display === 'none';
+  logCard.style.display = isHidden ? 'block' : 'none';
+  visor.style.display = isHidden ? 'none' : 'block';
+  radarCard.style.display = isHidden ? 'none' : 'block';
+  if (isHidden) renderLogbook();
+}
+
+function renderLogbook() {
+  const logs = JSON.parse(localStorage.getItem('astro_transit_logs') || '[]');
+  const container = document.getElementById('logbook-list');
+  if (logs.length === 0) {
+    container.innerHTML = '<div style="color:var(--muted); font-size:0.8rem;">Aún no has guardado ningún tránsito fotografiado.</div>';
+    return;
+  }
+  container.innerHTML = logs.map(l => `
+    <div class="logbook-item">
+      <div style="display:flex; justify-content:space-between; font-weight:700; color:var(--accent);">
+        <span>✈️ ${l.id} (${l.reg})</span>
+        <span>${l.date} • ${l.time}</span>
+      </div>
+      <div style="color:var(--text); margin-top:3px;">Modelo: ${l.type} | Altitud: ${l.altFt} ft | Dist: ${l.distKm} km</div>
+      <div style="color:var(--muted); margin-top:2px;">Astro: ${l.astro} | Separación: ${l.sep}°</div>
+    </div>
+  `).join('');
+}
+
+// === DIBUJO DEL VISOR Y ACTUALIZACIÓN CADA SEGUNDO ===
 function drawVisor(astro, bestTransit) {
   const canvas = document.getElementById('skyCanvas');
   const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, 280, 280);
-  const cx = 140, cy = 140, scale = 60;
+  ctx.clearRect(0, 0, 300, 300);
+  const scale = 62;
 
   [2, 1].forEach(deg => {
-    ctx.beginPath(); ctx.arc(cx, cy, deg * scale, 0, Math.PI * 2);
+    ctx.beginPath(); ctx.arc(150, 150, deg * scale, 0, Math.PI * 2);
     ctx.strokeStyle = '#1e293b'; ctx.setLineDash([4, 4]); ctx.stroke();
-    ctx.fillStyle = '#64748b'; ctx.font = '10px sans-serif'; ctx.fillText(deg + '°', cx + 3, cy - deg * scale + 10);
+    ctx.fillStyle = '#475569'; ctx.font = '10px sans-serif'; ctx.fillText(deg + '°', 152, 150 - deg * scale + 10);
   });
   ctx.setLineDash([]);
 
   const astroRadius = 0.265 * scale;
   ctx.save();
-  if (astro.el < 0 && !simModeActive) ctx.globalAlpha = 0.3;
-
-  ctx.beginPath(); ctx.arc(cx, cy, astroRadius, 0, Math.PI * 2);
-  if (targetAstro === 'sun') {
+  ctx.beginPath(); ctx.arc(150, 150, astroRadius, 0, Math.PI * 2);
+  if (astro.el < 0) {
+    ctx.strokeStyle = '#475569'; ctx.setLineDash([3, 3]); ctx.stroke();
+  } else if (targetAstro === 'sun') {
     ctx.fillStyle = '#f59e0b'; ctx.shadowColor = '#f59e0b'; ctx.shadowBlur = 15; ctx.fill();
   } else {
     ctx.fillStyle = '#1e293b'; ctx.fill();
-    const illum = typeof SunCalc !== 'undefined' ? SunCalc.getMoonIllumination(new Date()) : { phase: 0.5, fraction: 1 };
+    const illum = getMoonIllumination(new Date());
     ctx.fillStyle = '#e2e8f0';
     ctx.beginPath();
-    ctx.arc(cx, cy, astroRadius, -Math.PI/2, Math.PI/2, illum.phase > 0.5);
-    ctx.ellipse(cx, cy, astroRadius * Math.abs(Math.cos(illum.phase * 2 * Math.PI)), astroRadius, 0, Math.PI/2, -Math.PI/2, illum.fraction > 0.5);
+    ctx.arc(150, 150, astroRadius, -Math.PI/2, Math.PI/2, illum.phase > 0.5);
+    ctx.ellipse(150, 150, astroRadius * Math.abs(Math.cos(illum.phase * 2 * Math.PI)), astroRadius, 0, Math.PI/2, -Math.PI/2, illum.fraction > 0.5);
     ctx.fill();
   }
   ctx.restore();
 
-  if (bestTransit) {
-    const px = cx + bestTransit.dAz * scale;
-    const py = cy - bestTransit.dEl * scale;
+  if (bestTransit && astro.el >= 0) {
+    const px = 150 + bestTransit.dAz * scale;
+    const py = 150 - bestTransit.dEl * scale;
     const planeAngDeg = (60 / bestTransit.dist) * (180 / Math.PI);
     const planePx = Math.max(5, planeAngDeg * scale);
     ctx.fillStyle = bestTransit.isDirect ? '#ef4444' : '#38bdf8';
@@ -530,152 +682,82 @@ function drawVisor(astro, bestTransit) {
   }
 }
 
-function updateRadarUI() {
-  simulatedPlanes.forEach((p, idx) => {
-    const dt = (Date.now() - p.simTime) / 1000;
-    p.simTime = Date.now();
-    p.lat += (p.spd * dt * Math.cos(p.trk * Math.PI / 180)) / 111320;
-    p.lon += (p.spd * dt * Math.sin(p.trk * Math.PI / 180)) / (111320 * Math.cos(p.lat * Math.PI / 180));
-  });
-
-  const astro = getAstroPos(new Date());
-  const illum = typeof SunCalc !== 'undefined' ? SunCalc.getMoonIllumination(new Date()) : { fraction: 1 };
+function updateUI() {
+  const now = new Date();
+  const astro = getAstroPos(now);
+  const illum = getMoonIllumination(now);
   const astroLabel = targetAstro === 'sun' ? '☀️ Sol' : `🌙 Luna (${Math.round(illum.fraction*100)}%)`;
 
-  document.getElementById('astro-info').innerText = `${astroLabel} | Az: ${astro.az.toFixed(1)}° | Elev: ${astro.el.toFixed(1)}°`;
-  const horizonEl = document.getElementById('horizon-info');
-  if (astro.el < 0 && !simModeActive) {
-    horizonEl.innerText = `⚠️ BAJO EL HORIZONTE — ${getNextRiseTime()}`;
-  } else if (simModeActive) {
-    horizonEl.innerText = `🧪 MODO SIMULACIÓN ACTIVO (Astro fijado a 25°)`;
+  const horizonBanner = document.getElementById('horizon-banner');
+  if (astro.el < 0) {
+    horizonBanner.style.display = 'block';
+    horizonBanner.innerHTML = `⚠️ <strong>${targetAstro === 'sun' ? 'El Sol' : 'La Luna'} está bajo el horizonte (${astro.el.toFixed(1)}°)</strong><br>⏳ ${getTimeUntilRise()}`;
   } else {
-    horizonEl.innerText = `✅ Visible sobre el horizonte`;
+    horizonBanner.style.display = 'none';
   }
 
-  const allFlights = [...latestFlights, ...simulatedPlanes];
+  document.getElementById('astro-info').innerText = `${astroLabel} | Azimut: ${astro.az.toFixed(1)}° | Elevación: ${astro.el.toFixed(1)}° ${simAstroOverride ? '(Modo Simulación)' : ''}`;
+
+  // Limpiar aviones simulados que ya pasaron hace más de 15 seg
+  simulatedPlanes = simulatedPlanes.filter(p => (Date.now() - p.ts) < 120000);
+  const allFlights = [...cachedFlights, ...simulatedPlanes];
+
   let closestTransit = null;
   let listHTML = '';
 
   allFlights.forEach(f => {
     const t = predictTransit(f);
     if (t) {
-      const candidate = { ...t, flight: f };
-      if (!closestTransit || t.sep < closestTransit.sep) closestTransit = candidate;
-      const m = Math.floor(t.sec / 60), s = Math.floor(t.sec % 60);
-      listHTML += `<div class="flight-item">
-        <span>✈️ <strong>${f.id}</strong> (${f.type}) · ${t.isDirect ? '🎯 IMPACTO' : t.sep.toFixed(2) + '°'}</span>
-        <span style="color:#fff; font-weight:bold;">-${m}m ${s}s</span>
-      </div>`;
+      const fullObj = { ...t, id: f.id, type: f.type, reg: f.reg, altFt: f.altFt, astroName: astroLabel };
+      if (!closestTransit || t.sep < closestTransit.sep) closestTransit = fullObj;
+      const m = Math.floor(t.sec / 60), s = t.sec % 60;
+      listHTML += `<div class="flight-item"><span>✈️ <strong>${f.id}</strong> (${t.isDirect ? '🎯 IMPACTO' : t.sep.toFixed(2) + '°'})</span><span style="color:var(--accent); font-weight:600;">-${m}m ${s}s</span></div>`;
     }
   });
 
-  document.getElementById('flight-list').innerHTML = listHTML || (astro.el < 0 && !simModeActive ? 'Esperando salida del astro sobre el horizonte.' : 'Ningún vuelo en rumbo de cruce (< 2°) en los próximos 15 min.');
+  document.getElementById('flight-list').innerHTML = listHTML || (astro.el < 0 ? 'Esperando a que el astro salga sobre el horizonte...' : 'Ningún vuelo en rumbo de aproximación (< 2°) en los próximos 15 min.');
 
   const alertBox = document.getElementById('alert-box');
   const cdDisplay = document.getElementById('countdown-display');
   const manualBtn = document.getElementById('manual-log-btn');
 
   if (closestTransit) {
-    currentBestTransit = closestTransit;
+    activeTransitObj = closestTransit;
     alertBox.classList.add('alert');
     cdDisplay.style.display = 'block';
-    manualBtn.style.display = 'block';
+    manualBtn.style.display = 'inline-block';
 
     const mins = String(Math.floor(closestTransit.sec / 60)).padStart(2, '0');
-    const secs = String(Math.floor(closestTransit.sec % 60)).padStart(2, '0');
-    cdDisplay.innerText = `⏳ -${mins}:${secs}`;
+    const secs = String(closestTransit.sec % 60).padStart(2, '0');
+    cdDisplay.innerText = `⏱️ -${mins}:${secs}`;
 
-    const title = closestTransit.isDirect
-      ? `🚨 ¡TRÁNSITO DIRECTO: ${closestTransit.flight.id}!`
-      : `⚠️ PASO CERCANO (${closestTransit.sep.toFixed(2)}°): ${closestTransit.flight.id}`;
-    const detail = `${closestTransit.flight.type} (${closestTransit.flight.reg}) | Dist: ${(closestTransit.dist/1000).toFixed(1)} km | Alt: ${closestTransit.flight.altFt} ft`;
-
+    const title = closestTransit.isDirect ? `🚨 ¡TRÁNSITO DIRECTO: ${closestTransit.id}!` : `⚠️ PASO CERCANO (${closestTransit.sep.toFixed(2)}°): ${closestTransit.id}`;
+    const detail = `Hora cruce: ${closestTransit.exactTime} • Dist: ${(closestTransit.dist/1000).toFixed(1)} km • Alt: ${closestTransit.altFt} ft`;
     document.getElementById('alert-title').innerText = title;
     document.getElementById('alert-detail').innerText = detail;
+
     triggerAlarm(`${title} en ${mins}:${secs}`);
 
-    if (closestTransit.sec <= 2 && !pendingLogTransit) {
-      pendingLogTransit = closestTransit;
-      if (simModeActive) { simulatedPlanes = []; simModeActive = false; }
-      promptPhotoLog();
+    // Cuando llega a 0 segundos, dispara automáticamente la pregunta de si se fotografió
+    if (closestTransit.sec <= 2 && (!pendingCaptureObj || pendingCaptureObj.id !== closestTransit.id)) {
+      promptCurrentTransit();
     }
   } else {
     alertBox.classList.remove('alert');
     cdDisplay.style.display = 'none';
     manualBtn.style.display = 'none';
-    document.getElementById('alert-title').innerText = astro.el < 0 && !simModeActive ? `Astro oculto bajo el horizonte` : `Escaneando espacio aéreo...`;
-    document.getElementById('alert-detail').innerText = 'Sin tránsitos previstos en los próximos 15 min (margen 2°).';
+    document.getElementById('alert-title').innerText = astro.el < 0 ? 'Astro oculto bajo el horizonte' : `Escaneando cielo (${allFlights.length} vuelos activos)...`;
+    document.getElementById('alert-detail').innerText = astro.el < 0 ? 'El radar se activará automáticamente en cuanto asome.' : 'Sin tránsitos previstos en los próximos 15 min (margen 2°).';
   }
 
   drawVisor(astro, closestTransit);
 }
 
-function promptPhotoLog() {
-  const item = pendingLogTransit || currentBestTransit;
-  if (!item) return;
-  pendingLogTransit = item;
-  document.getElementById('modal-flight-info').innerHTML =
-    `Vuelo <strong>${item.flight.id}</strong> (${item.flight.type})<br>Separación: <strong>${item.sep.toFixed(2)}°</strong> frente a ${targetAstro === 'sun' ? '☀️ Sol' : '🌙 Luna'}<br><br>¿Has conseguido fotografiarlo?`;
-  document.getElementById('photo-modal').classList.add('active');
-}
-
-function closeModal() {
-  document.getElementById('photo-modal').classList.remove('active');
-  pendingLogTransit = null;
-}
-
-function confirmPhotoSave() {
-  if (!pendingLogTransit) return;
-  const f = pendingLogTransit.flight;
-  const logs = JSON.parse(localStorage.getItem('astro_transit_logs') || '[]');
-  logs.unshift({
-    flightId: f.id,
-    type: f.type,
-    reg: f.reg,
-    altFt: f.altFt,
-    distKm: (pendingLogTransit.dist / 1000).toFixed(1),
-    sep: pendingLogTransit.sep.toFixed(2),
-    astro: targetAstro === 'sun' ? '☀️ Sol' : '🌙 Luna',
-    time: new Date().toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'medium' })
-  });
-  localStorage.setItem('astro_transit_logs', JSON.stringify(logs));
-  closeModal();
-  renderPhotoLogs();
-}
-
-function renderPhotoLogs() {
-  const logs = JSON.parse(localStorage.getItem('astro_transit_logs') || '[]');
-  document.getElementById('log-count').innerText = logs.length;
-  const container = document.getElementById('photo-log-list');
-  if (logs.length === 0) {
-    container.innerHTML = 'Aún no has registrado ninguna captura.';
-    return;
-  }
-  container.innerHTML = logs.map(l => `
-    <div class="log-item">
-      <div style="display:flex; justify-content:space-between;">
-        <strong>✈️ ${l.flightId} (${l.astro})</strong>
-        <span style="color:var(--accent); font-size:0.72rem;">${l.time}</span>
-      </div>
-      <div style="font-size:0.74rem; color:var(--muted); margin-top:3px;">
-        ${l.type} [${l.reg}] · Alt: ${l.altFt} ft · Dist: ${l.distKm} km · Sep: ${l.sep}°
-      </div>
-    </div>
-  `).join('');
-}
-
-function clearLogs() {
-  if (confirm("¿Borrar todo el historial de tránsitos fotografiados?")) {
-    localStorage.removeItem('astro_transit_logs');
-    renderPhotoLogs();
-  }
-}
-
 function startRadarLoops() {
-  fetchFlightsData();
-  updateRadarUI();
-  if (!fetchTimer) fetchTimer = setInterval(fetchFlightsData, 8000);
-  if (!uiTimer) uiTimer = setInterval(updateRadarUI, 1000);
+  fetchFlightsFromAPIs();
+  updateUI();
+  if (!fetchInterval) fetchInterval = setInterval(fetchFlightsFromAPIs, 10000); // Consulta APIs cada 10s
+  if (!uiInterval) uiInterval = setInterval(updateUI, 1000); // Cuenta regresiva y visor cada 1s
 }
 
 if ('serviceWorker' in navigator) {
