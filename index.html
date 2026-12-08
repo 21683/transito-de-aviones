@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0b0f19">
 <title>AstroPhoto Suite</title>
 <link rel="manifest" href="manifest.json">
-<script src="https://cloudflare.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/suncalc/1.9.0/suncalc.min.js"></script>
 <style>
   :root {
     --bg: #0b0f19;
@@ -38,6 +38,7 @@
   .main-logo-btn svg { width: 64px; height: 64px; stroke: var(--accent); }
   .app-title { margin-top: 20px; font-size: 1.5rem; font-weight: 700; letter-spacing: 1px; }
   .app-sub { color: var(--muted); font-size: 0.9rem; margin-top: 6px; }
+
   /* Pantalla 2: Hub con accesos directos y huecos */
   .hub-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid #1e293b; padding-bottom: 15px; }
   .gps-badge { font-size: 0.75rem; background: #1e293b; padding: 6px 10px; border-radius: 20px; color: var(--success); }
@@ -153,33 +154,36 @@
     <div id="flight-list" class="flight-list">Esperando datos de radar...</div>
   </div>
 </div>
-<script>
-// 1. MANIFEST DINÁMICO PARA INSTALAR COMO APP (ANDROID E iOS)
-const manifest = {
-  name: "AstroPhoto Suite", short_name: "AstroSuite", start_url: ".",
-  display: "standalone", background_color: "#0b0f19", theme_color: "#0b0f19",
-  icons: [{ src: "data:image/svg+xml,<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230b0f19'/><circle cx='50' cy='50' r='35' fill='none' stroke='%23f59e0b' stroke-width='8'/></svg>", sizes: "192x192", type: "image/svg+xml" }]
-};
-document.getElementById('manifest-placeholder').setAttribute('href', 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(manifest)));
 
-// 2. ESTADO GLOBAL COMPARTIDO
-let userPos = { lat: 40.4168, lon: -3.7038, alt: 650 }; // Por defecto Madrid hasta pillar GPS
+<script>
+let userPos = { lat: 37.36, lon: -4.85, alt: 250 }; // Por defecto zona Herrera/Sevilla hasta pillar GPS
 let targetAstro = 'sun';
 let bgActive = false;
 let audioCtx = null;
 let wakeLock = null;
-let activeAlert = null;
 let lastAlarmTime = 0;
 let simulatedPlanes = [];
+let radarInterval = null;
 
-// 3. NAVEGACIÓN Y GPS
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
 }
-function enterHub() { initAudio(); showScreen('hub-screen'); startGPS(); }
-function goHub() { showScreen('hub-screen'); }
-function openTransits() { showScreen('transit-screen'); startRadarLoop(); }
+
+function enterHub() {
+  initAudio();
+  showScreen('hub-screen');
+  startGPS();
+}
+
+function goHub() {
+  showScreen('hub-screen');
+}
+
+function openTransits() {
+  showScreen('transit-screen');
+  startRadarLoop();
+}
 
 function startGPS() {
   if ("geolocation" in navigator) {
@@ -188,13 +192,12 @@ function startGPS() {
       userPos.lon = pos.coords.longitude;
       userPos.alt = pos.coords.altitude || 100;
       document.getElementById('gps-status').innerText = `📍 ${userPos.lat.toFixed(3)}, ${userPos.lon.toFixed(3)}`;
-    }, err => {
+    }, () => {
       document.getElementById('gps-status').innerText = "⚠️ GPS denegado (Usando defecto)";
     }, { enableHighAccuracy: true });
   }
 }
 
-// 4. AUDIO EN SEGUNDO PLANO Y ALARMA CADA MINUTO
 function initAudio() {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -209,7 +212,6 @@ async function toggleBackgroundMode() {
     btn.classList.add('btn-accent');
     if ("Notification" in window) Notification.requestPermission();
     try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch(e){}
-    // Oscilador casi inaudible para evitar que iOS/Android duerman la pestaña
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     gain.gain.value = 0.001;
@@ -224,10 +226,9 @@ async function toggleBackgroundMode() {
 
 function triggerAlarm(msg) {
   const now = Date.now();
-  if (now - lastAlarmTime < 60000) return; // Repite cada 60 segundos exactos
+  if (now - lastAlarmTime < 60000) return;
   lastAlarmTime = now;
   initAudio();
-  // Pitido doble tipo radar
   [880, 1174].forEach((freq, i) => {
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
@@ -239,10 +240,182 @@ function triggerAlarm(msg) {
     osc.stop(audioCtx.currentTime + i * 0.25 + 0.22);
   });
   if (navigator.vibrate) navigator.vibrate([300, 100, 300]);
-  if (bgActive && Notification.permission === "granted") {
+  if (bgActive && "Notification" in window && Notification.permission === "granted") {
     new Notification("🚨 ¡TRÁNSITO DETECTADO!", { body: msg });
   }
 }
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js');
+
+async function fetchFlights() {
+  const lat = userPos.lat, lon = userPos.lon, dist = 150;
+  const apis = [
+    { url: `https://api.airplanes.live/v2/point/${lat}/${lon}/${dist}`, parse: d => (d.ac || []).map(a => ({ id: (a.flight || a.hex || '').trim(), lat: a.lat, lon: a.lon, alt: (a.alt_baro || 30000) * 0.3048, spd: (a.gs || 450) * 0.5144, trk: a.track || 0 })) },
+    { url: `https://api.adsb.lol/v2/point/${lat}/${lon}/${dist}`, parse: d => (d.ac || []).map(a => ({ id: (a.flight || a.hex || '').trim(), lat: a.lat, lon: a.lon, alt: (a.alt_baro || 30000) * 0.3048, spd: (a.gs || 450) * 0.5144, trk: a.track || 0 })) },
+    { url: `https://api.adsb.one/v2/point/${lat}/${lon}/${dist}`, parse: d => (d.ac || []).map(a => ({ id: (a.flight || a.hex || '').trim(), lat: a.lat, lon: a.lon, alt: (a.alt_baro || 30000) * 0.3048, spd: (a.gs || 450) * 0.5144, trk: a.track || 0 })) },
+    { url: `https://opensky-network.org/api/states/all?lamin=${lat-1.5}&lomin=${lon-1.5}&lamax=${lat+1.5}&lomax=${lon+1.5}`, parse: d => (d.states || []).map(s => ({ id: (s[1] || s[0] || '').trim(), lat: s[6], lon: s[5], alt: s[7] || 10000, spd: s[9] || 230, trk: s[10] || 0 })) }
+  ];
+
+  let results = [];
+  for (let api of apis) {
+    try {
+      const res = await fetch(api.url);
+      if (res.ok) {
+        const data = await res.json();
+        results = api.parse(data).filter(f => f.lat && f.lon && f.alt > 500);
+        if (results.length > 0) break;
+      }
+    } catch (e) {}
+  }
+  return [...results, ...simulatedPlanes];
 }
+
+function setTarget(t) {
+  targetAstro = t;
+  document.getElementById('target-sun').classList.toggle('btn-accent', t === 'sun');
+  document.getElementById('target-moon').classList.toggle('btn-accent', t === 'moon');
+  updateRadar();
+}
+
+function getAstroPos(date) {
+  if (typeof SunCalc === 'undefined') return { az: 180, el: 30 };
+  const pos = targetAstro === 'sun' ? SunCalc.getPosition(date, userPos.lat, userPos.lon) : SunCalc.getMoonPosition(date, userPos.lat, userPos.lon);
+  return { az: (pos.azimuth * 180 / Math.PI) + 180, el: pos.altitude * 180 / Math.PI };
+}
+
+function calcPlaneAngles(pLat, pLon, pAlt) {
+  const R = 6371000;
+  const dLat = (pLat - userPos.lat) * Math.PI / 180;
+  const dLon = (pLon - userPos.lon) * Math.PI / 180;
+  const y = Math.sin(dLon) * Math.cos(pLat * Math.PI / 180);
+  const x = Math.cos(userPos.lat * Math.PI / 180) * Math.sin(pLat * Math.PI / 180) - Math.sin(userPos.lat * Math.PI / 180) * Math.cos(pLat * Math.PI / 180) * Math.cos(dLon);
+  const az = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  const dist = Math.sqrt(Math.pow(dLat * R, 2) + Math.pow(dLon * R * Math.cos(userPos.lat * Math.PI / 180), 2));
+  const el = Math.atan2(pAlt - userPos.alt, dist) * 180 / Math.PI;
+  return { az, el, dist: Math.sqrt(dist * dist + Math.pow(pAlt - userPos.alt, 2)) };
+}
+
+function predictTransit(flight) {
+  const now = Date.now();
+  let bestMatch = null;
+  for (let sec = 0; sec <= 900; sec += 5) {
+    const astro = getAstroPos(new Date(now + sec * 1000));
+    if (astro.el < 0) continue;
+    const distMoved = flight.spd * sec;
+    const radTrk = flight.trk * Math.PI / 180;
+    const fLat = flight.lat + (distMoved * Math.cos(radTrk)) / 111320;
+    const fLon = flight.lon + (distMoved * Math.sin(radTrk)) / (111320 * Math.cos(flight.lat * Math.PI / 180));
+    const pAng = calcPlaneAngles(fLat, fLon, flight.alt);
+    const dAz = (pAng.az - astro.az) * Math.cos(astro.el * Math.PI / 180);
+    const dEl = pAng.el - astro.el;
+    const sep = Math.sqrt(dAz * dAz + dEl * dEl);
+    if (sep <= 2.0 && (!bestMatch || sep < bestMatch.sep)) {
+      bestMatch = { sec, sep, dAz, dEl, dist: pAng.dist, isDirect: sep <= 0.27 };
+    }
+  }
+  return bestMatch;
+}
+
+function simulatePlane() {
+  const astro = getAstroPos(new Date(Date.now() + 120000));
+  const distKm = 18;
+  const radAz = astro.az * Math.PI / 180;
+  const targetLat = userPos.lat + (distKm * 1000 * Math.cos(radAz)) / 111320;
+  const targetLon = userPos.lon + (distKm * 1000 * Math.sin(radAz)) / (111320 * Math.cos(userPos.lat * Math.PI / 180));
+  const targetAlt = userPos.alt + (distKm * 1000 * Math.tan(Math.max(5, astro.el) * Math.PI / 180));
+  const perpTrk = (astro.az + 90) % 360;
+  const startLat = targetLat - (230 * 120 * Math.cos(perpTrk * Math.PI / 180)) / 111320;
+  const startLon = targetLon - (230 * 120 * Math.sin(perpTrk * Math.PI / 180)) / (111320 * Math.cos(targetLat * Math.PI / 180));
+  simulatedPlanes = [{ id: "TEST-747", lat: startLat, lon: startLon, alt: targetAlt, spd: 230, trk: perpTrk, simTime: Date.now() }];
+  lastAlarmTime = 0;
+  updateRadar();
+}
+
+function drawVisor(astro, bestTransit) {
+  const canvas = document.getElementById('skyCanvas');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 300, 300);
+  const scale = 65;
+  [2, 1].forEach(deg => {
+    ctx.beginPath(); ctx.arc(150, 150, deg * scale, 0, Math.PI * 2);
+    ctx.strokeStyle = '#1e293b'; ctx.setLineDash([4, 4]); ctx.stroke();
+    ctx.fillStyle = '#475569'; ctx.font = '10px sans-serif'; ctx.fillText(deg + '°', 152, 150 - deg * scale + 10);
+  });
+  ctx.setLineDash([]);
+  const astroRadius = 0.265 * scale;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(150, 150, astroRadius, 0, Math.PI * 2);
+  if (targetAstro === 'sun') {
+    ctx.fillStyle = '#f59e0b'; ctx.shadowColor = '#f59e0b'; ctx.shadowBlur = 15; ctx.fill();
+  } else {
+    ctx.fillStyle = '#1e293b'; ctx.fill();
+    const illum = typeof SunCalc !== 'undefined' ? SunCalc.getMoonIllumination(new Date()) : { phase: 0.5, fraction: 1 };
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.arc(150, 150, astroRadius, -Math.PI/2, Math.PI/2, illum.phase > 0.5);
+    ctx.ellipse(150, 150, astroRadius * Math.abs(Math.cos(illum.phase * 2 * Math.PI)), astroRadius, 0, Math.PI/2, -Math.PI/2, illum.fraction > 0.5);
+    ctx.fill();
+  }
+  ctx.restore();
+  if (bestTransit) {
+    const px = 150 + bestTransit.dAz * scale;
+    const py = 150 - bestTransit.dEl * scale;
+    const planeAngDeg = (60 / bestTransit.dist) * (180 / Math.PI);
+    const planePx = Math.max(4, planeAngDeg * scale);
+    ctx.fillStyle = bestTransit.isDirect ? '#ef4444' : '#38bdf8';
+    ctx.beginPath();
+    ctx.moveTo(px, py - planePx/2);
+    ctx.lineTo(px + planePx/2, py + planePx/2);
+    ctx.lineTo(px - planePx/2, py + planePx/2);
+    ctx.fill();
+  }
+}
+
+async function updateRadar() {
+  simulatedPlanes.forEach(p => {
+    const dt = (Date.now() - p.simTime) / 1000;
+    p.simTime = Date.now();
+    p.lat += (p.spd * dt * Math.cos(p.trk * Math.PI / 180)) / 111320;
+    p.lon += (p.spd * dt * Math.sin(p.trk * Math.PI / 180)) / (111320 * Math.cos(p.lat * Math.PI / 180));
+  });
+  const astro = getAstroPos(new Date());
+  const illum = typeof SunCalc !== 'undefined' ? SunCalc.getMoonIllumination(new Date()) : { fraction: 1 };
+  document.getElementById('astro-info').innerText = `${targetAstro === 'sun' ? '☀️ Sol' : '🌙 Luna (' + Math.round(illum.fraction*100) + '%)'} | Az: ${astro.az.toFixed(1)}° | Elev: ${astro.el.toFixed(1)}°`;
+  const flights = await fetchFlights();
+  let closestTransit = null;
+  let listHTML = '';
+  flights.forEach(f => {
+    const t = predictTransit(f);
+    if (t) {
+      if (!closestTransit || t.sep < closestTransit.sep) closestTransit = { ...t, id: f.id };
+      listHTML += `<div class="flight-item"><span>✈️ <strong>${f.id}</strong> (${t.isDirect ? '🎯 IMPACTO' : t.sep.toFixed(2) + '°'})</span><span>en ${Math.round(t.sec/60)}m ${t.sec%60}s</span></div>`;
+    }
+  });
+  document.getElementById('flight-list').innerHTML = listHTML || 'Ningún vuelo en rumbo de aproximación (< 2°) en los próximos 15 min.';
+  const alertBox = document.getElementById('alert-box');
+  if (closestTransit) {
+    alertBox.classList.add('alert');
+    const mins = Math.floor(closestTransit.sec / 60);
+    const secs = closestTransit.sec % 60;
+    const title = closestTransit.isDirect ? `🚨 ¡TRÁNSITO DIRECTO: ${closestTransit.id}!` : `⚠️ PASO CERCANO (${closestTransit.sep.toFixed(2)}°): ${closestTransit.id}`;
+    const detail = `Cruce en ${mins}m ${secs}s | Distancia: ${(closestTransit.dist/1000).toFixed(1)} km`;
+    document.getElementById('alert-title').innerText = title;
+    document.getElementById('alert-detail').innerText = detail;
+    triggerAlarm(`${title} - ${detail}`);
+  } else {
+    alertBox.classList.remove('alert');
+    document.getElementById('alert-title').innerText = `Escaneando espacio aéreo (${flights.length} vuelos)...`;
+    document.getElementById('alert-detail').innerText = 'Sin tránsitos previstos en los próximos 15 min (margen 2°).';
+  }
+  drawVisor(astro, closestTransit);
+}
+
+function startRadarLoop() {
+  updateRadar();
+  if (!radarInterval) radarInterval = setInterval(updateRadar, 3000);
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
