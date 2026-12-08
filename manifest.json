@@ -1,16 +1,16 @@
 {
   "name": "AstroPhoto Suite",
   "short_name": "AstroSuite",
-  "description": "Caja de herramientas astronómicas y radar de tránsitos Sol/Luna",
+  "description": "Caja de herramientas para astrofotografía y predicción de tránsitos solares y lunares",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#0b0f19",
   "theme_color": "#0b0f19",
-  "orientation": "portrait",
   "icons": [
     {
-      "src": "./icon.svg",
+      "src": "icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
