@@ -11,6 +11,7 @@
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
 <script>
+// SunCalc autónomo integrado (cero dependencias externas)
 !function(){"use strict";var w=Math.PI,i=Math.sin,c=Math.cos,o=Math.tan,a=Math.asin,d=Math.atan2,s=Math.acos,p=w/180,e=864e5,n=2440588,r=2451545;function m(t){return new Date((t+.5-n)*e)}function D(t){return t.valueOf()/e-.5+n-r}var u=23.4397*p;function f(t,n){return d(i(t)*c(u)-o(n)*i(u),c(t))}function P(t,n){return a(i(n)*c(u)+c(n)*i(u)*i(t))}function l(t,n,e){return d(i(t),c(t)*i(n)-o(e)*c(n))}function h(t,n,e){return a(i(n)*i(e)+c(n)*c(e)*c(t))}function M(t,n){return p*(280.16+360.9856235*t)-n}function y(t){return p*(357.5291+.98560028*t)}function b(t){return t+p*(1.9148*i(t)+.02*i(2*t)+3e-4*i(3*t))+102.9372*p+w}function g(t){t=b(y(t));return{dec:P(t,0),ra:f(t,0)}}var H={getPosition:function(t,n,e){var a=p*-e,e=p*n,n=D(t),t=g(n),a=M(n,a)-t.ra;return{azimuth:l(a,e,t.dec),altitude:h(a,e,t.dec)}}},T=H.times=[[-.833,"sunrise","sunset"],[-.3,"sunriseEnd","sunsetStart"],[-6,"dawn","dusk"],[-12,"nauticalDawn","nauticalDusk"],[-18,"nightEnd","night"],[6,"goldenHourEnd","goldenHour"]];H.addTime=function(t,n,e){T.push([t,n,e])};function E(t,n,e){return 9e-4+(t+n)/(2*w)+e}function I(t,n,e){return r+t+.0053*i(n)-.0069*i(2*e)}function k(t,n,e,a,r,u,o){return I(E((e=e,a=a,s((i(t)-i(e)*i(a))/(c(e)*c(a)))),n,r),u,o)}function v(t){var n=p*(134.963+13.064993*t),e=p*(93.272+13.22935*t),t=p*(218.316+13.176396*t)+6.289*p*i(n),e=5.128*p*i(e),n=385001-20905*c(n);return{ra:f(t,e),dec:P(t,e),dist:n}}function q(t,n){return new Date(t.valueOf()+n*e/24)}H.getTimes=function(t,n,e,a){for(var r,u,o=p*-e,i=p*n,c=(a=a=a||0,-2.076*Math.sqrt(a)/60),t=D(t),d=Math.round(t-9e-4-o/(2*w)),t=E(0,o,d),s=y(t),f=b(s),l=P(f,0),h=I(t,s,f),M={solarNoon:m(h),nadir:m(h-.5)},g=0,v=T.length;g<v;g+=1)u=k(((r=T[g])[0]+c)*p,o,i,l,d,s,f),M[r[1]]=m(h-(u-h)),M[r[2]]=m(u);return M},H.getMoonPosition=function(t,n,e){var a=p*-e,r=p*n,u=D(t),e=v(u),n=M(u,a)-e.ra,t=h(n,r,e.dec),u=d(i(n),o(r)*c(e.dec)-i(e.dec)*c(n));return t+=((a=t)<0&&(a=0),2967e-7/Math.tan(a+.00312536/(a+.08901179))),{azimuth:l(n,r,e.dec),altitude:t,distance:e.dist,parallacticAngle:u}},H.getMoonIllumination=function(t){var n=D(t||new Date),e=g(n),t=v(n),n=s(i(e.dec)*i(t.dec)+c(e.dec)*c(t.dec)*c(e.ra-t.ra)),n=d(149598e3*i(n),t.dist-149598e3*c(n)),t=d(c(e.dec)*i(e.ra-t.ra),i(e.dec)*c(t.dec)-c(e.dec)*i(t.dec)*c(e.ra-t.ra));return{fraction:(1+c(n))/2,phase:.5+.5*n*(t<0?-1:1)/Math.PI,angle:t}},H.getMoonTimes=function(t,n,e,a){var r=new Date(t);a?r.setUTCHours(0,0,0,0):r.setHours(0,0,0,0);for(var u,o,i,c,d,s,f,l,h,M,g,v=.133*p,w=H.getMoonPosition(r,n,e).altitude-v,m=1;m<=24&&(l=H.getMoonPosition(q(r,m),n,e).altitude-v,f=((c=(w+(u=H.getMoonPosition(q(r,m+1),n,e).altitude-v))/2-l)*(s=-(d=(u-w)/2)/(2*c))+d)*s+l,(h=0)<=(l=d*d-4*c*l)&&(M=s-(g=Math.sqrt(l)/(2*Math.abs(c))),g=s+g,Math.abs(M)<=1&&h++,Math.abs(g)<=1&&h++,M<-1&&(M=g)),1===h?w<0?o=m+M:i=m+M:2===h&&(o=m+(f<0?g:M),i=m+(f<0?M:g)),!o||!i);m+=2)w=u;a={};return o&&(a.rise=q(r,o)),i&&(a.set=q(r,i)),o||i||(a[0<f?"alwaysUp":"alwaysDown"]=!0),a},"object"==typeof exports&&"undefined"!=typeof module?module.exports=H:"function"==typeof define&&define.amd?define(H):window.SunCalc=H}();
 </script>
 <style>
@@ -78,12 +79,11 @@
   .api-pill.err { color: var(--danger); }
   .planes-pill { color: var(--info); font-weight: 600; }
 
-  .diag-box {
-    display: none; background: #090d16; border: 1px solid #334155; border-radius: 12px;
-    padding: 10px; margin-bottom: 10px; font-size: 0.72rem; color: #cbd5e1;
+  .diag-panel {
+    display: none; background: #0f172a; border: 1px solid #334155; border-radius: 12px;
+    padding: 10px; margin-bottom: 10px; font-size: 0.72rem; color: var(--muted); line-height: 1.5;
   }
-  .diag-box.open { display: block; }
-  .diag-row { padding: 3px 0; border-bottom: 1px solid #1e293b; font-family: monospace; }
+  .diag-panel.active { display: block; }
 
   .controls-row { display: flex; gap: 8px; margin-bottom: 10px; }
   .controls-row .btn { flex: 1; }
@@ -116,12 +116,6 @@
   .modal-card p { font-size: 0.88rem; color: var(--text); margin-bottom: 16px; line-height: 1.4; }
   .modal-btns { display: flex; gap: 10px; }
   .modal-btns .btn { flex: 1; padding: 12px; font-size: 0.9rem; }
-
-  #install-banner {
-    display: none; position: fixed; bottom: 12px; left: 12px; right: 12px; max-width: 476px; margin: 0 auto;
-    background: #1e293b; border: 1px solid var(--accent); border-radius: 16px; padding: 12px 14px;
-    z-index: 900; justify-content: space-between; align-items: center; box-shadow: 0 10px 25px rgba(0,0,0,0.6);
-  }
 </style>
 </head>
 <body>
@@ -139,6 +133,7 @@
   </div>
   <div class="app-title">ASTRO SUITE</div>
   <div class="app-sub">Pulsa el diafragma para iniciar</div>
+  <button id="install-btn" class="btn btn-accent" style="display:none; margin-top:20px;" onclick="installPWA()">📲 Instalar App en el móvil</button>
 </div>
 
 <!-- PANTALLA 2: HUB DE HERRAMIENTAS -->
@@ -169,22 +164,23 @@
     <div class="app-tile empty"><div class="tile-icon">➕</div><div class="tile-name">Futuro</div></div>
     <div class="app-tile empty"><div class="tile-icon">➕</div><div class="tile-name">Futuro</div></div>
     <div class="app-tile empty"><div class="tile-icon">➕</div><div class="tile-name">Futuro</div></div>
+    <div class="app-tile empty"><div class="tile-icon">➕</div><div class="tile-name">Futuro</div></div>
   </div>
 </div>
 
 <!-- PANTALLA 3: MÓDULO TRÁNSITOS -->
 <div id="transit-screen" class="screen">
   <div class="nav-bar">
-    <button class="btn" onclick="goHub()">← Caja</button>
-    <strong>Tránsitos Sol / Luna</strong>
+    <button class="btn" onclick="goHub()">← Herramientas</button>
+    <strong>Tránsitos Sol/Luna</strong>
     <button id="bg-btn" class="btn" onclick="toggleBackgroundMode()">🔕 2º Plano</button>
   </div>
 
   <div class="telemetry-bar" onclick="toggleDiag()">
-    <span id="api-status" class="api-pill">🟡 Conectando radar...</span>
+    <span id="api-status" class="api-pill">🟡 Conectando APIs...</span>
     <span id="planes-count" class="planes-pill">✈️ 0 aviones (150 km)</span>
   </div>
-  <div id="diag-box" class="diag-box"></div>
+  <div id="diag-panel" class="diag-panel"></div>
 
   <div class="controls-row">
     <button id="target-sun" class="btn btn-accent" onclick="setTarget('sun')">☀️ Sol</button>
@@ -195,65 +191,71 @@
   <div class="visor-box">
     <canvas id="skyCanvas" width="280" height="280"></canvas>
     <div class="astro-status-box">
-      <div id="astro-info">Calculando posición celeste...</div>
+      <div id="astro-info">Calculando posición astronómica...</div>
       <span id="horizon-info" class="horizon-warn"></span>
     </div>
   </div>
 
   <div id="alert-box" class="status-card">
-    <div id="alert-title" style="font-weight:700;">Escaneando espacio aéreo...</div>
-    <div id="countdown-display" class="countdown-big" style="display:none;">⏳ -00:00</div>
-    <div id="alert-detail" style="font-size:0.8rem; color:var(--muted);">Buscando aeronaves en trayectoria...</div>
-    <button id="manual-log-btn" class="btn btn-success" style="display:none; width:100%; margin-top:10px;" onclick="promptPhotoLog()">📸 Registrar captura ahora</button>
+    <strong id="alert-title">Escaneando espacio aéreo...</strong>
+    <div id="countdown-display" class="countdown-big" style="display:none;">⏳ --:--</div>
+    <p id="alert-detail" style="font-size:0.8rem; color:var(--muted); margin-top:4px;">Sin tránsitos previstos en los próximos 15 min.</p>
+    <button id="manual-log-btn" class="btn btn-success" style="display:none; margin-top:10px; width:100%;" onclick="promptPhotoLog()">📸 Registrar captura ahora</button>
   </div>
 
   <div class="status-card">
-    <strong style="font-size:0.85rem;">🛫 Próximos cruces (&lt; 15 min)</strong>
-    <div id="flight-list" class="flight-list" style="margin-top:6px;">Sin vuelos en trayectoria directa ahora mismo.</div>
+    <strong style="font-size:0.85rem;">Radar de aproximación (15 min / &lt; 2°)</strong>
+    <div id="flight-list" class="flight-list" style="margin-top:6px;">Cargando tráfico aéreo...</div>
   </div>
 
   <div class="status-card">
     <div style="display:flex; justify-content:space-between; align-items:center;">
-      <strong style="font-size:0.85rem;">📸 Diario de capturas</strong>
+      <strong style="font-size:0.85rem;">📓 Diario de Tránsitos Capturados</strong>
       <button class="btn" style="padding:4px 8px; font-size:0.7rem;" onclick="clearLogs()">Borrar</button>
     </div>
-    <div id="log-list" class="log-list" style="margin-top:6px;">Aún no has registrado fotografías.</div>
+    <div id="log-list" class="log-list" style="margin-top:8px;">Sin capturas guardadas todavía.</div>
   </div>
 </div>
 
-<!-- MODAL CONFIRMACIÓN CAPTURA -->
+<!-- MODAL DE CONFIRMACIÓN -->
 <div id="photo-modal" class="modal-overlay">
   <div class="modal-card">
-    <h3>📸 ¡Tránsito en curso!</h3>
-    <p id="modal-flight-info"></p>
+    <h3>📸 ¡Tránsito Completado!</h3>
+    <p id="modal-flight-info">¿Has conseguido fotografiar el cruce?</p>
     <div class="modal-btns">
       <button class="btn btn-danger" onclick="closeModal()">No pude</button>
-      <button class="btn btn-success" onclick="confirmPhotoSave()">¡Sí, capturado!</button>
+      <button class="btn btn-success" onclick="confirmPhotoSave()">Sí, guardar</button>
     </div>
   </div>
-</div>
-
-<!-- BANNER INSTALACIÓN PWA -->
-<div id="install-banner">
-  <span style="font-size:0.8rem;">📲 Instalar <strong>Astro Suite</strong> como App</span>
-  <button id="install-btn" class="btn btn-accent" style="padding:6px 10px; font-size:0.75rem;">Instalar</button>
 </div>
 
 <script>
-// Coordenadas iniciales: Herrera (Sevilla)
-let userPos = { lat: 37.3614, lon: -4.8492, alt: 254 };
+let userPos = { lat: 37.361, lon: -4.848, alt: 254 }; // Herrera (Sevilla) por defecto
 let targetAstro = 'sun';
+let bgActive = false;
+let wakeLock = null;
+let audioCtx = null;
+let lastAlarmTime = 0;
 let latestFlights = [];
 let simulatedPlanes = [];
 let simModeActive = false;
-let bgActive = false;
-let audioCtx = null;
-let wakeLock = null;
-let lastAlarmTime = 0;
 let currentBestTransit = null;
 let pendingLogTransit = null;
-let radarInterval = null;
-let fetchInterval = null;
+let deferredPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('install-btn').style.display = 'inline-block';
+});
+
+async function installPWA() {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  document.getElementById('install-btn').style.display = 'none';
+}
 
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -271,8 +273,6 @@ function openTransits() {
   renderLogs();
   fetchFlightsData();
   updateRadarUI();
-  if (!radarInterval) radarInterval = setInterval(updateRadarUI, 1000);
-  if (!fetchInterval) fetchInterval = setInterval(fetchFlightsData, 12000);
 }
 
 function goHub() {
@@ -280,8 +280,7 @@ function goHub() {
 }
 
 function toggleDiag() {
-  document.getElementById('diag-box').classList.toggle('open');
-  fetchFlightsData();
+  document.getElementById('diag-panel').classList.toggle('active');
 }
 
 function startGPS() {
@@ -289,11 +288,11 @@ function startGPS() {
     navigator.geolocation.watchPosition(pos => {
       userPos.lat = pos.coords.latitude;
       userPos.lon = pos.coords.longitude;
-      userPos.alt = pos.coords.altitude || 254;
+      userPos.alt = pos.coords.altitude || 100;
       document.getElementById('gps-status').innerText = `📍 ${userPos.lat.toFixed(3)}, ${userPos.lon.toFixed(3)}`;
     }, () => {
-      document.getElementById('gps-status').innerText = "📍 Herrera, SE (fijo)";
-    }, { enableHighAccuracy: true, timeout: 8000 });
+      document.getElementById('gps-status').innerText = "⚠️ GPS defecto (Herrera/SE)";
+    }, { enableHighAccuracy: true });
   }
 }
 
@@ -344,11 +343,11 @@ function triggerAlarm(msg) {
   }
 }
 
-async function fetchWithTimeout(url, ms = 8500) {
+async function fetchWithTimeout(url, ms = 7500) {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), ms);
   try {
-    const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+    const res = await fetch(url, { signal: controller.signal, mode: 'cors', credentials: 'omit' });
     clearTimeout(id);
     return res;
   } catch (e) {
@@ -357,92 +356,83 @@ async function fetchWithTimeout(url, ms = 8500) {
   }
 }
 
-// Parseador universal para respuestas JSON directas o envueltas por proxies
-function extractJson(rawText) {
-  const outer = JSON.parse(rawText);
-  if (outer && typeof outer.contents === 'string') {
-    return JSON.parse(outer.contents);
-  }
-  return outer;
-}
-
 async function fetchFlightsData() {
   const lat = userPos.lat.toFixed(4);
   const lon = userPos.lon.toFixed(4);
   const dist = 150;
-  const ts = Date.now();
+  const cb = Date.now();
 
-  const adsbLolUrl = `https://api.adsb.lol/v2/point/${lat}/${lon}/${dist}`;
-  const airplanesLiveUrl = `https://api.airplanes.live/v2/point/${lat}/${lon}/${dist}`;
-  const adsbFiUrl = `https://opendata.adsb.fi/api/v2/lat/${lat}/lon/${lon}/dist/${dist}`;
-  const openSkyUrl = `https://opensky-network.org/api/states/all?lamin=${(userPos.lat-1.5).toFixed(2)}&lomin=${(userPos.lon-1.5).toFixed(2)}&lamax=${(userPos.lat+1.5).toFixed(2)}&lomax=${(userPos.lon+1.5).toFixed(2)}`;
+  const parseV2 = raw => {
+    const d = typeof raw === 'string' ? JSON.parse(raw) : (raw.contents ? JSON.parse(raw.contents) : raw);
+    return (d.ac || d.aircraft || []).map(a => ({
+      id: (a.flight || a.hex || 'N/A').trim(),
+      reg: a.r || 'Matrícula desc.',
+      type: a.t || 'Aeronave',
+      lat: a.lat, lon: a.lon,
+      alt: (a.alt_baro === 'ground' ? 0 : (a.alt_baro || 30000)) * 0.3048,
+      altFt: a.alt_baro || 30000,
+      spd: (a.gs || 450) * 0.5144,
+      trk: a.track || 0
+    }));
+  };
 
-  const parseV2 = d => (d.ac || d.aircraft || []).map(a => ({
-    id: (a.flight || a.hex || 'N/A').trim(),
-    reg: a.r || 'Matrícula desc.',
-    type: a.t || 'Aeronave',
-    lat: a.lat, lon: a.lon,
-    alt: (a.alt_baro === 'ground' ? 0 : (a.alt_baro || 30000)) * 0.3048,
-    altFt: a.alt_baro || 30000,
-    spd: (a.gs || 450) * 0.5144,
-    trk: a.track || 0
-  }));
+  const parseOpenSky = raw => {
+    const d = typeof raw === 'string' ? JSON.parse(raw) : (raw.contents ? JSON.parse(raw.contents) : raw);
+    return (d.states || []).map(s => ({
+      id: (s[1] || s[0] || 'N/A').trim(),
+      reg: s[0] || 'ICAO',
+      type: 'Comercial',
+      lat: s[6], lon: s[5],
+      alt: s[7] || 10000,
+      altFt: Math.round((s[7] || 10000) * 3.28084),
+      spd: s[9] || 230,
+      trk: s[10] || 0
+    }));
+  };
 
-  const parseOpenSky = d => (d.states || []).map(s => ({
-    id: (s[1] || s[0] || 'N/A').trim(),
-    reg: s[0] || 'ICAO',
-    type: 'Comercial',
-    lat: s[6], lon: s[5],
-    alt: s[7] || 10000,
-    altFt: Math.round((s[7] || 10000) * 3.28084),
-    spd: s[9] || 230,
-    trk: s[10] || 0
-  }));
+  const urlAdsbLol = `https://api.adsb.lol/v2/point/${lat}/${lon}/${dist}`;
+  const urlAdsbFi = `https://opendata.adsb.fi/api/v3/lat/${lat}/lon/${lon}/dist/${dist}`;
+  const urlOpenSky = `https://opensky-network.org/api/states/all?lamin=${(userPos.lat-1.5).toFixed(2)}&lomin=${(userPos.lon-1.5).toFixed(2)}&lamax=${(userPos.lat+1.5).toFixed(2)}&lomax=${(userPos.lon+1.5).toFixed(2)}`;
 
   const apis = [
-    { name: 'ADSB.lol Directo', url: adsbLolUrl, parse: parseV2 },
-    { name: 'ADSB.fi Directo', url: adsbFiUrl, parse: parseV2 },
-    { name: 'OpenSky Directo', url: openSkyUrl, parse: parseOpenSky },
-    { name: 'ADSB.lol (proxy.cors.dev)', url: `https://proxy.cors.dev/${adsbLolUrl}`, parse: parseV2 },
-    { name: 'ADSB.lol (codetabs)', url: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(adsbLolUrl)}`, parse: parseV2 },
-    { name: 'ADSB.lol (allorigins)', url: `https://api.allorigins.win/get?url=${encodeURIComponent(adsbLolUrl)}&_=${ts}`, parse: parseV2 },
-    { name: 'Airplanes.live (codetabs)', url: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(airplanesLiveUrl)}`, parse: parseV2 },
-    { name: 'OpenSky (allorigins)', url: `https://api.allorigins.win/get?url=${encodeURIComponent(openSkyUrl)}&_=${ts}`, parse: parseOpenSky }
+    { name: 'ADSB.fi (AllOrigins)', url: `https://api.allorigins.win/get?url=${encodeURIComponent(urlAdsbFi)}&t=${cb}`, parse: parseV2 },
+    { name: 'ADSB.lol (AllOrigins)', url: `https://api.allorigins.win/get?url=${encodeURIComponent(urlAdsbLol)}&t=${cb}`, parse: parseV2 },
+    { name: 'ADSB.lol (Codetabs)', url: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(urlAdsbLol)}`, parse: parseV2 },
+    { name: 'ADSB.fi (Codetabs)', url: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(urlAdsbFi)}`, parse: parseV2 },
+    { name: 'OpenSky (Directo)', url: urlOpenSky, parse: parseOpenSky },
+    { name: 'OpenSky (AllOrigins)', url: `https://api.allorigins.win/get?url=${encodeURIComponent(urlOpenSky)}&t=${cb}`, parse: parseOpenSky },
+    { name: 'ADSB.lol (Directo)', url: urlAdsbLol, parse: parseV2 },
+    { name: 'ADSB.fi (Directo)', url: urlAdsbFi, parse: parseV2 }
   ];
 
   const apiPill = document.getElementById('api-status');
   const planesPill = document.getElementById('planes-count');
-  const diagBox = document.getElementById('diag-box');
-  let diagLines = [`<div><strong>Diagnóstico (${new Date().toLocaleTimeString()})</strong> — Pulsa barra para ocultar</div>`];
+  const diagPanel = document.getElementById('diag-panel');
+  let diagLog = `<strong>Diagnóstico v8 (Pulsa para cerrar)</strong><br>Origen: <code>${window.location.origin}</code><br>`;
 
   for (let api of apis) {
     try {
-      const res = await fetchWithTimeout(api.url, 8000);
-      if (!res.ok) {
-        diagLines.push(`<div class="diag-row">❌ ${api.name}: HTTP ${res.status}</div>`);
-        continue;
+      const res = await fetchWithTimeout(api.url, 7000);
+      if (res.ok) {
+        const txt = await res.text();
+        const valid = api.parse(txt).filter(f => f.lat && f.lon && f.alt > 300);
+        diagLog += `✅ ${api.name}: OK (${valid.length} vuelos)<br>`;
+        diagPanel.innerHTML = diagLog;
+        apiPill.innerText = `🟢 API: ${api.name}`;
+        apiPill.classList.remove('err');
+        planesPill.innerText = `✈️ ${valid.length} aviones (150 km)`;
+        latestFlights = valid;
+        return;
+      } else {
+        diagLog += `❌ ${api.name}: HTTP ${res.status}<br>`;
       }
-      const txt = await res.text();
-      const data = extractJson(txt);
-      const valid = api.parse(data).filter(f => f.lat && f.lon && f.alt > 300);
-
-      diagLines.push(`<div class="diag-row">✅ ${api.name}: OK (${valid.length} vuelos)</div>`);
-      diagBox.innerHTML = diagLines.join('');
-
-      apiPill.innerText = `🟢 ${api.name}`;
-      apiPill.classList.remove('err');
-      planesPill.innerText = `✈️ ${valid.length} aviones (150 km)`;
-      latestFlights = valid;
-      return;
     } catch (e) {
-      const reason = e.name === 'AbortError' ? 'Timeout (8s)' : (e.message || 'CORS/Red');
-      diagLines.push(`<div class="diag-row">⚠️ ${api.name}: ${reason}</div>`);
+      diagLog += `❌ ${api.name}: ${e.name === 'AbortError' ? 'Timeout' : 'Bloqueo/Red'}<br>`;
     }
   }
 
-  diagLines.push(`<div style="margin-top:6px; color:#f59e0b;">💡 Si abres el archivo local (file://), súbelo a GitHub Pages (https://) o usa el botón 🧪 Simular.</div>`);
-  diagBox.innerHTML = diagLines.join('');
-  apiPill.innerText = `🔴 Sin red (pulsa detalle)`;
+  diagPanel.innerHTML = diagLog;
+  apiPill.innerText = `🔴 API: Sin red (pulsa aquí)`;
   apiPill.classList.add('err');
   planesPill.innerText = `✈️ ${latestFlights.length} aviones (caché)`;
 }
@@ -457,6 +447,7 @@ function setTarget(t) {
 
 function getAstroPos(date) {
   if (simModeActive) return { az: 180, el: 25 };
+  if (typeof SunCalc === 'undefined') return { az: 180, el: 30 };
   const pos = targetAstro === 'sun'
     ? SunCalc.getPosition(date, userPos.lat, userPos.lon)
     : SunCalc.getMoonPosition(date, userPos.lat, userPos.lon);
@@ -562,7 +553,7 @@ function drawVisor(astro, bestTransit) {
     ctx.fillStyle = '#f59e0b'; ctx.shadowColor = '#f59e0b'; ctx.shadowBlur = 15; ctx.fill();
   } else {
     ctx.fillStyle = '#1e293b'; ctx.fill();
-    const illum = SunCalc.getMoonIllumination(new Date());
+    const illum = typeof SunCalc !== 'undefined' ? SunCalc.getMoonIllumination(new Date()) : { phase: 0.5, fraction: 1 };
     ctx.fillStyle = '#e2e8f0';
     ctx.beginPath();
     ctx.arc(cx, cy, astroRadius, -Math.PI/2, Math.PI/2, illum.phase > 0.5);
@@ -586,7 +577,7 @@ function drawVisor(astro, bestTransit) {
 }
 
 function updateRadarUI() {
-  simulatedPlanes.forEach((p) => {
+  simulatedPlanes.forEach((p, idx) => {
     const dt = (Date.now() - p.simTime) / 1000;
     p.simTime = Date.now();
     p.lat += (p.spd * dt * Math.cos(p.trk * Math.PI / 180)) / 111320;
@@ -594,7 +585,7 @@ function updateRadarUI() {
   });
 
   const astro = getAstroPos(new Date());
-  const illum = SunCalc.getMoonIllumination(new Date());
+  const illum = typeof SunCalc !== 'undefined' ? SunCalc.getMoonIllumination(new Date()) : { fraction: 1 };
   const astroLabel = targetAstro === 'sun' ? '☀️ Sol' : `🌙 Luna (${Math.round(illum.fraction*100)}%)`;
 
   document.getElementById('astro-info').innerText = `${astroLabel} | Az: ${astro.az.toFixed(1)}° | Elev: ${astro.el.toFixed(1)}°`;
@@ -686,10 +677,9 @@ function confirmPhotoSave() {
   logs.unshift({
     date: new Date().toLocaleString(),
     astro: targetAstro === 'sun' ? '☀️ Sol' : '🌙 Luna',
-    flight: f.id,
+    id: f.id,
     type: f.type,
-    reg: f.reg,
-    sep: pendingLogTransit.sep.toFixed(2) + '°'
+    sep: pendingLogTransit.sep.toFixed(2)
   });
   localStorage.setItem('astro_transit_logs', JSON.stringify(logs));
   renderLogs();
@@ -698,44 +688,41 @@ function confirmPhotoSave() {
 
 function renderLogs() {
   const logs = JSON.parse(localStorage.getItem('astro_transit_logs') || '[]');
-  const box = document.getElementById('log-list');
+  const el = document.getElementById('log-list');
   if (!logs.length) {
-    box.innerHTML = 'Aún no has registrado fotografías.';
+    el.innerHTML = 'Sin capturas guardadas todavía.';
     return;
   }
-  box.innerHTML = logs.map(l => `<div class="log-item">
-    <strong>${l.astro} · ${l.flight}</strong> (${l.type} · ${l.reg})<br>
-    <span style="font-size:0.72rem; color:var(--muted);">Sep: ${l.sep} · ${l.date}</span>
+  el.innerHTML = logs.map(l => `<div class="log-item">
+    <strong>${l.astro} · ${l.id}</strong> (${l.type}) — Sep: ${l.sep}°<br>
+    <span style="font-size:0.7rem; color:var(--muted);">${l.date}</span>
   </div>`).join('');
 }
 
 function clearLogs() {
-  if (confirm('¿Borrar todo el historial de capturas?')) {
-    localStorage.removeItem('astro_transit_logs');
-    renderLogs();
-  }
+  localStorage.removeItem('astro_transit_logs');
+  renderLogs();
 }
 
-// Registro Service Worker + Prompt instalación PWA
+// Bucle radar (1s) y refresco API (15s)
+setInterval(() => {
+  if (document.getElementById('transit-screen').classList.contains('active')) {
+    updateRadarUI();
+  }
+}, 1000);
+
+setInterval(() => {
+  if (document.getElementById('transit-screen').classList.contains('active')) {
+    fetchFlightsData();
+  }
+}, 15000);
+
+// Registro PWA Service Worker
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   });
 }
-
-let deferredPrompt;
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  deferredPrompt = e;
-  const banner = document.getElementById('install-banner');
-  banner.style.display = 'flex';
-  document.getElementById('install-btn').onclick = async () => {
-    banner.style.display = 'none';
-    deferredPrompt.prompt();
-    await deferredPrompt.userChoice;
-    deferredPrompt = null;
-  };
-});
 </script>
 </body>
 </html>
