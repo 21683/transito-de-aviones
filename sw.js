@@ -1,9 +1,9 @@
-const CACHE_NAME = 'photosuite-v1';
+const CACHE_NAME = 'astrotransit-v5';
 const ASSETS = [
   './',
   './index.html',
-  './transitos.html',
-  './manifest.json'
+  './manifest.json',
+  './icon.svg'
 ];
 
 self.addEventListener('install', (e) => {
@@ -14,23 +14,19 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(self.clients.claim());
+  e.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
 });
 
 self.addEventListener('fetch', (e) => {
-  if (e.request.url.startsWith('http')) {
-    e.respondWith(
-      fetch(e.request).catch(() => caches.match(e.request))
-    );
+  if (e.request.url.includes('adsb.lol') || e.request.url.includes('opensky') || e.request.url.includes('proxy') || e.request.url.includes('allorigins')) {
+    return;
   }
-});
-
-self.addEventListener('notificationclick', (e) => {
-  e.notification.close();
-  e.waitUntil(
-    clients.matchAll({ type: 'window' }).then((clientList) => {
-      if (clientList.length > 0) return clientList[0].focus();
-      return clients.openWindow('./transitos.html');
-    })
+  e.respondWith(
+    caches.match(e.request).then((cached) => cached || fetch(e.request))
   );
 });
