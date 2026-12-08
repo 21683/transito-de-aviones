@@ -1,0 +1,18 @@
+{
+  "name": "AstroPhoto Suite Pro",
+  "short_name": "PhotoSuite",
+  "description": "Caja de herramientas modular para planificación fotográfica",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#090b10",
+  "theme_color": "#090b10",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "data:image/svg+xml;utf8,<svg xmlns='http://w3.org' viewBox='0 0 512 512'><rect width='512' height='512' rx='110' fill='%230f172a'/><circle cx='256' cy='256' r='160' fill='none' stroke='%23f59e0b' stroke-width='28'/><circle cx='256' cy='256' r='60' fill='%23f59e0b'/><path d='M256 40 L256 90 M256 422 L256 472 M40 256 L90 256 M422 256 L472 256' stroke='%2338bdf8' stroke-width='20' stroke-linecap='round'/></svg>",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

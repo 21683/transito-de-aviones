@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0f19">
+<title>AstroPhoto Suite</title>
+<link rel="manifest" href="manifest.json">
+<script src="https://cloudflare.com"></script>
+<style>
+  :root {
+    --bg: #0b0f19;
+    --card: #151c2c;
+    --accent: #f59e0b;
+    --text: #f8fafc;
+    --muted: #64748b;
+    --danger: #ef4444;
+    --success: #10b981;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+  body { background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+  .screen { display: none; padding: 20px; max-width: 500px; margin: 0 auto; min-height: 100vh; flex-direction: column; }
+  .screen.active { display: flex; }
+  
+  /* Pantalla 1: Icono de Entrada */
+  #splash-screen { justify-content: center; align-items: center; text-align: center; }
+  .main-logo-btn {
+    width: 130px; height: 130px; border-radius: 32px;
+    background: linear-gradient(135deg, #1e293b, #0f172a);
+    border: 2px solid var(--accent);
+    box-shadow: 0 0 30px rgba(245, 158, 11, 0.25);
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    cursor: pointer; transition: transform 0.2s;
+  }
+  .main-logo-btn:active { transform: scale(0.94); }
+  .main-logo-btn svg { width: 64px; height: 64px; stroke: var(--accent); }
+  .app-title { margin-top: 20px; font-size: 1.5rem; font-weight: 700; letter-spacing: 1px; }
+  .app-sub { color: var(--muted); font-size: 0.9rem; margin-top: 6px; }
+  /* Pantalla 2: Hub con accesos directos y huecos */
+  .hub-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid #1e293b; padding-bottom: 15px; }
+  .gps-badge { font-size: 0.75rem; background: #1e293b; padding: 6px 10px; border-radius: 20px; color: var(--success); }
+  .apps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; flex: 1; align-content: start; }
+  .app-tile {
+    aspect-ratio: 1; background: var(--card); border-radius: 20px;
+    border: 1px solid #1e293b; display: flex; flex-direction: column;
+    justify-content: center; align-items: center; text-align: center; padding: 10px;
+    cursor: pointer; transition: 0.2s;
+  }
+  .app-tile.featured { grid-column: span 3; aspect-ratio: auto; padding: 20px; border: 2px solid var(--accent); background: linear-gradient(145deg, #1e293b, #151c2c); flex-direction: row; gap: 15px; text-align: left; }
+  .app-tile.empty { border: 1px dashed #334155; background: transparent; opacity: 0.4; cursor: default; }
+  .tile-icon { font-size: 1.8rem; margin-bottom: 6px; }
+  .app-tile.featured .tile-icon { font-size: 2.5rem; margin-bottom: 0; }
+  .tile-name { font-size: 0.78rem; font-weight: 600; }
+  .app-tile.featured .tile-name { font-size: 1.1rem; color: var(--accent); }
+  .tile-desc { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+
+  /* Pantalla 3: Módulo Tránsitos */
+  .nav-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+  .btn { background: #1e293b; color: var(--text); border: none; padding: 10px 14px; border-radius: 12px; font-weight: 600; cursor: pointer; font-size: 0.85rem; }
+  .btn-accent { background: var(--accent); color: #000; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .visor-box { background: #000; border-radius: 20px; border: 1px solid #334155; padding: 15px; text-align: center; position: relative; margin-bottom: 15px; }
+  canvas { width: 100%; max-width: 280px; height: 280px; display: block; margin: 0 auto; }
+  .controls-row { display: flex; gap: 10px; margin-bottom: 15px; }
+  .controls-row .btn { flex: 1; }
+  .status-card { background: var(--card); border-radius: 16px; padding: 15px; margin-bottom: 12px; border-left: 4px solid var(--muted); }
+  .status-card.alert { border-left-color: var(--danger); background: rgba(239, 68, 68, 0.15); animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
+  .flight-list { font-size: 0.82rem; color: var(--muted); max-height: 150px; overflow-y: auto; }
+  .flight-item { padding: 8px 0; border-bottom: 1px solid #1e293b; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+
+<!-- PANTALLA 1: ICONO DE ENTRADA -->
+<div id="splash-screen" class="screen active">
+  <div class="main-logo-btn" onclick="enterHub()">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"></circle>
+      <circle cx="12" cy="12" r="4"></circle>
+      <line x1="21.17" y1="8" x2="12" y2="8"></line>
+      <line x1="3.95" y1="6.06" x2="8.54" y2="14"></line>
+      <line x1="10.88" y1="21.94" x2="15.46" y2="14"></line>
+    </svg>
+  </div>
+  <div class="app-title">ASTRO SUITE</div>
+  <div class="app-sub">Pulsa el diafragma para iniciar</div>
+</div>
+
+<!-- PANTALLA 2: HUB DE HERRAMIENTAS -->
+<div id="hub-screen" class="screen">
+  <div class="hub-header">
+    <div>
+      <strong>Caja de Herramientas</strong>
+      <div style="font-size:0.75rem; color:var(--muted);">Selecciona un módulo</div>
+    </div>
+    <div id="gps-status" class="gps-badge">📡 Buscando GPS...</div>
+  </div>
+
+  <div class="apps-grid">
+    <!-- Huecos superiores -->
+    <div class="app-tile empty"><div class="tile-icon">➕</div><div class="tile-name">Futuro</div></div>
+    <div class="app-tile empty"><div class="tile-icon">➕</div><div class="tile-name">Futuro</div></div>
+    <div class="app-tile empty"><div class="tile-icon">➕</div><div class="tile-name">Futuro</div></div>
+
+    <!-- LANZADOR PRINCIPAL DESTACADO EN EL CENTRO -->
+    <div class="app-tile featured" onclick="openTransits()">
+      <div class="tile-icon">✈️☀️</div>
+      <div>
+        <div class="tile-name">Tránsitos Sol y Luna</div>
+        <div class="tile-desc">Radar multi-API a 15 min, fase lunar real y alerta sonora en segundo plano.</div>
+      </div>
+    </div>
+
+    <!-- Huecos inferiores para futuras mini-apps -->
+    <div class="app-tile empty"><div class="tile-icon">➕</div><div class="tile-name">Futuro</div></div>
+    <div class="app-tile empty"><div class="tile-icon">➕</div><div class="tile-name">Futuro</div></div>
+    <div class="app-tile empty"><div class="tile-icon">➕</div><div class="tile-name">Futuro</div></div>
+    <div class="app-tile empty"><div class="tile-icon">➕</div><div class="tile-name">Futuro</div></div>
+    <div class="app-tile empty"><div class="tile-icon">➕</div><div class="tile-name">Futuro</div></div>
+    <div class="app-tile empty"><div class="tile-icon">➕</div><div class="tile-name">Futuro</div></div>
+  </div>
+</div>
+
+<!-- PANTALLA 3: MÓDULO DE TRÁNSITOS -->
+<div id="transit-screen" class="screen">
+  <div class="nav-bar">
+    <button class="btn" onclick="goHub()">← Menú</button>
+    <strong style="color:var(--accent);">Radar de Tránsitos</strong>
+    <button id="bg-btn" class="btn" onclick="toggleBackgroundMode()">🔕 2º Plano</button>
+  </div>
+
+  <div class="controls-row">
+    <button id="target-sun" class="btn btn-accent" onclick="setTarget('sun')">☀️ Sol</button>
+    <button id="target-moon" class="btn" onclick="setTarget('moon')">🌙 Luna</button>
+    <button class="btn" onclick="simulatePlane()">🧪 Simular</button>
+  </div>
+
+  <div class="visor-box">
+    <canvas id="skyCanvas" width="300" height="300"></canvas>
+    <div id="astro-info" style="font-size:0.75rem; color:var(--muted); margin-top:8px;">Calculando efemérides...</div>
+  </div>
+
+  <div id="alert-box" class="status-card">
+    <strong id="alert-title">Escaneando espacio aéreo (150 km)...</strong>
+    <div id="alert-detail" style="font-size:0.8rem; margin-top:4px; color:var(--muted);">Sin tránsitos previstos en los próximos 15 min (margen 2°).</div>
+  </div>
+
+  <div class="status-card" style="flex:1;">
+    <div style="font-size:0.8rem; font-weight:bold; margin-bottom:8px;">Vuelos cercanos monitoreados:</div>
+    <div id="flight-list" class="flight-list">Esperando datos de radar...</div>
+  </div>
+</div>
+<script>
+// 1. MANIFEST DINÁMICO PARA INSTALAR COMO APP (ANDROID E iOS)
+const manifest = {
+  name: "AstroPhoto Suite", short_name: "AstroSuite", start_url: ".",
+  display: "standalone", background_color: "#0b0f19", theme_color: "#0b0f19",
+  icons: [{ src: "data:image/svg+xml,<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230b0f19'/><circle cx='50' cy='50' r='35' fill='none' stroke='%23f59e0b' stroke-width='8'/></svg>", sizes: "192x192", type: "image/svg+xml" }]
+};
+document.getElementById('manifest-placeholder').setAttribute('href', 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(manifest)));
+
+// 2. ESTADO GLOBAL COMPARTIDO
+let userPos = { lat: 40.4168, lon: -3.7038, alt: 650 }; // Por defecto Madrid hasta pillar GPS
+let targetAstro = 'sun';
+let bgActive = false;
+let audioCtx = null;
+let wakeLock = null;
+let activeAlert = null;
+let lastAlarmTime = 0;
+let simulatedPlanes = [];
+
+// 3. NAVEGACIÓN Y GPS
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function enterHub() { initAudio(); showScreen('hub-screen'); startGPS(); }
+function goHub() { showScreen('hub-screen'); }
+function openTransits() { showScreen('transit-screen'); startRadarLoop(); }
+
+function startGPS() {
+  if ("geolocation" in navigator) {
+    navigator.geolocation.watchPosition(pos => {
+      userPos.lat = pos.coords.latitude;
+      userPos.lon = pos.coords.longitude;
+      userPos.alt = pos.coords.altitude || 100;
+      document.getElementById('gps-status').innerText = `📍 ${userPos.lat.toFixed(3)}, ${userPos.lon.toFixed(3)}`;
+    }, err => {
+      document.getElementById('gps-status').innerText = "⚠️ GPS denegado (Usando defecto)";
+    }, { enableHighAccuracy: true });
+  }
+}
+
+// 4. AUDIO EN SEGUNDO PLANO Y ALARMA CADA MINUTO
+function initAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+async function toggleBackgroundMode() {
+  initAudio();
+  bgActive = !bgActive;
+  const btn = document.getElementById('bg-btn');
+  if (bgActive) {
+    btn.innerText = "🔔 2º Plano ON";
+    btn.classList.add('btn-accent');
+    if ("Notification" in window) Notification.requestPermission();
+    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch(e){}
+    // Oscilador casi inaudible para evitar que iOS/Android duerman la pestaña
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    gain.gain.value = 0.001;
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start();
+  } else {
+    btn.innerText = "🔕 2º Plano";
+    btn.classList.remove('btn-accent');
+    if (wakeLock) wakeLock.release();
+  }
+}
+
+function triggerAlarm(msg) {
+  const now = Date.now();
+  if (now - lastAlarmTime < 60000) return; // Repite cada 60 segundos exactos
+  lastAlarmTime = now;
+  initAudio();
+  // Pitido doble tipo radar
+  [880, 1174].forEach((freq, i) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine'; osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.3, audioCtx.currentTime + i * 0.25);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + i * 0.25 + 0.2);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(audioCtx.currentTime + i * 0.25);
+    osc.stop(audioCtx.currentTime + i * 0.25 + 0.22);
+  });
+  if (navigator.vibrate) navigator.vibrate([300, 100, 300]);
+  if (bgActive && Notification.permission === "granted") {
+    new Notification("🚨 ¡TRÁNSITO DETECTADO!", { body: msg });
+  }
+}
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js');
+}
