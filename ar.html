@@ -492,19 +492,30 @@ async function initOrientationSensors() {
         document.getElementById('calib-banner').classList.add('active');
       }
     } else if (e.alpha !== null) {
-      heading = (360 - e.alpha) % 360;
+      const gammaComp = (e.beta && e.beta > 45 && e.beta < 135 && e.gamma) ? e.gamma * 0.35 : 0;
+      heading = (360 - e.alpha + gammaComp + 360) % 360;
     }
 
     if (heading !== null && !isNaN(heading)) {
       let diff = heading - camAzimuth;
       if (diff > 180) diff -= 360;
       if (diff < -180) diff += 360;
-      camAzimuth = (camAzimuth + diff * 0.28 + 360) % 360;
+
+      const absDiff = Math.abs(diff);
+      if (absDiff > 0.45) {
+        const smooth = absDiff > 12 ? 0.35 : (absDiff > 3 ? 0.14 : 0.05);
+        camAzimuth = (camAzimuth + diff * smooth + 360) % 360;
+      }
     }
 
     if (e.beta !== null && !isNaN(e.beta)) {
-      let rawEl = Math.max(-85, Math.min(85, e.beta - 90));
-      camElevation = camElevation + (rawEl - camElevation) * 0.28;
+      const rawEl = Math.max(-85, Math.min(85, e.beta - 90));
+      const elDiff = rawEl - camElevation;
+      const absElDiff = Math.abs(elDiff);
+      if (absElDiff > 0.35) {
+        const elSmooth = absElDiff > 10 ? 0.35 : (absElDiff > 2.5 ? 0.14 : 0.05);
+        camElevation = camElevation + elDiff * elSmooth;
+      }
     }
   };
 
