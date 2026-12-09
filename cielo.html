@@ -183,7 +183,7 @@ function initGyroSync() {
   }
 
   const degToRad = Math.PI / 180, radToDeg = 180 / Math.PI;
-  let lastAz = null;
+  let lastAz = null, lastEl = null;
 
   const handleOrient = (e) => {
     if (!gyroEnabled || !planetarium || e.beta === null || e.gamma === null) return;
@@ -197,15 +197,19 @@ function initGyroSync() {
     const az = (Math.atan2(vx, vy) * radToDeg + screenAngle + 360) % 360;
     const el = Math.asin(Math.max(-1, Math.min(1, vz))) * radToDeg;
 
-    if (lastAz === null) lastAz = az;
-    let diff = az - lastAz;
-    if (diff > 180) diff -= 360;
-    if (diff < -180) diff += 360;
-    if (Math.abs(diff) > 0.4) {
-      lastAz = (lastAz + diff * 0.25 + 360) % 360;
+    if (lastAz === null) { lastAz = az; lastEl = el; }
+    let diffAz = az - lastAz;
+    if (diffAz > 180) diffAz -= 360;
+    if (diffAz < -180) diffAz += 360;
+
+    if (Math.abs(diffAz) > 0.35 || Math.abs(el - lastEl) > 0.35) {
+      lastAz = (lastAz + diffAz * 0.25 + 360) % 360;
+      lastEl = lastEl + (el - lastEl) * 0.25;
+
       planetarium.az_off = lastAz - 180;
-      if (typeof planetarium.el_off !== 'undefined') {
-        planetarium.el_off = Math.max(-10, Math.min(85, el));
+      if (typeof planetarium.setAzimuth === 'function') planetarium.setAzimuth(lastAz);
+      if (planetarium.projection && typeof planetarium.projection.alt_off !== 'undefined') {
+        planetarium.projection.alt_off = Math.max(0, Math.min(85, lastEl));
       }
       planetarium.draw();
     }
