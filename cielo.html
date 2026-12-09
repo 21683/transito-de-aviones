@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -9,7 +8,6 @@
 <meta name="theme-color" content="#030612">
 <title>Cielo Profundo Pro · AstroPhoto Suite</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
-<script type="text/javascript" src="https://unistra.fr" charset="utf-8"></script>
 <style>
   :root {
     --bg: #030612; --panel: rgba(9, 15, 30, 0.86); --border: rgba(96, 165, 250, 0.28);
@@ -27,15 +25,15 @@
   body.red-night #aladin-lite-div { filter: sepia(100%) hue-rotate(-50deg) saturate(550%) brightness(0.65); }
 
   #frameOverlay { position: fixed; inset: 0; z-index: 5; pointer-events: none; display: flex; justify-content: center; align-items: center; }
-  #sensorBox { border: 2px solid var(--gold); box-shadow: 0 0 0 9999px rgba(2, 4, 10, 0.48), inset 0 0 18px rgba(251, 191, 36, 0.22); position: relative; transition: width 0.08s, height 0.08s; }
-  #sensorLabel { position: absolute; top: -22px; left: 0; background: var(--gold); color: #000; font-size: 0.66rem; font-weight: 800; padding: 2px 7px; border-radius: 6px; white-space: nowrap; }
-
+  #sensorBox { border: 1.8px solid rgba(251, 191, 36, 0.8); border-radius: 6px; position: relative; transition: width 0.08s, height 0.08s; }
+  #sensorLabel { position: absolute; top: -21px; left: 0; background: rgba(251, 191, 36, 0.9); color: #000; font-size: 0.65rem; font-weight: 800; padding: 2px 7px; border-radius: 5px; white-space: nowrap; }
+</style>
+<style>
   .hud-top { position: fixed; top: 10px; left: 10px; right: 10px; z-index: 20; display: flex; justify-content: space-between; align-items: center; gap: 5px; }
   .pill { background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(10px); padding: 6px 10px; border-radius: 13px; font-size: 0.72rem; font-weight: 700; color: var(--text); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
   .pill.active { background: rgba(56, 189, 248, 0.25); border-color: var(--accent); }
   .pill.red-btn { border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
-</style>
-<style>
+
   .search-wrap { position: fixed; top: 48px; left: 10px; right: 10px; z-index: 20; display: flex; gap: 6px; }
   #skySearchInput { flex: 1; background: rgba(7, 12, 26, 0.92); border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 13px; font-size: 0.82rem; outline: none; backdrop-filter: blur(10px); }
   #skySearchInput:focus { border-color: var(--accent); }
@@ -76,7 +74,7 @@
 
 <div class="hud-top">
   <a href="index.html" class="pill">← Suite</a>
-  <button id="survey-btn" class="pill active" onclick="toggleSurvey()">🌌 Cielo Real DSS2</button>
+  <button id="survey-btn" class="pill active" onclick="toggleSurvey()">✨ Vía Láctea Real</button>
   <button id="cam-btn" class="pill" onclick="toggleLiveCam()">📷 Cámara: OFF</button>
   <button class="pill red-btn" onclick="toggleRedNight()">🔴 Noche</button>
 </div>
@@ -103,10 +101,10 @@
       <button class="sensor-btn" id="sens-apsc" onclick="setSensor('apsc')">APS-C</button>
       <button class="sensor-btn" id="sens-m43" onclick="setSensor('m43')">M 4/3</button>
     </div>
-    <span id="coords-pill" class="focal-sub">🔭 Listo · Arrastra con el dedo</span>
+    <span id="coords-pill" class="focal-sub">🔭 Cargando cielo real...</span>
   </div>
   <div class="focal-header">
-    <div><span id="focal-display" class="focal-big">50 mm</span> <span id="equiv-display" class="focal-sub">(Full Frame · Encuadre: 39.6° × 27.0°)</span></div>
+    <div><span id="focal-display" class="focal-big">50 mm</span> <span id="equiv-display" class="focal-sub">(Full Frame · 39.6° × 27.0°)</span></div>
     <span id="local-clock" class="focal-sub">--:--</span>
   </div>
   <div class="slider-row"><span>8mm</span><input type="range" id="focalSlider" min="0" max="1000" value="425" oninput="onSliderChange(this.value)"><span>600</span></div>
@@ -131,39 +129,47 @@ const camLabels = new Array('📷 Cámara: OFF', '📷 Cámara: 45%', '📷 Cám
 let camStreamStarted = false;
 let surveyIdx = 0;
 const surveys = new Array(
-  { id: 'P/DSS2/color', name: '🌌 Cielo Real DSS2' },
-  { id: 'P/Mellinger/color', name: '✨ Vía Láctea Panorámica' },
+  { id: 'P/Mellinger/color', name: '✨ Vía Láctea Real' },
+  { id: 'P/DSS2/color', name: '🌌 Cielo Profundo DSS2' },
   { id: 'P/2MASS/color', name: '🔥 Infrarrojo 2MASS' }
 );
 
-window.addEventListener('load', () => {
-  if (typeof A !== 'undefined') {
-    A.init.then(() => {
-      aladin = A.aladin('#aladin-lite-div', {
-        survey: 'P/DSS2/color',
-        fov: 65,
-        target: 'M42',
-        cooFrame: 'ICRSd',
-        showReticle: true,
-        reticleColor: '#38bdf8',
-        reticleSize: 22,
-        showCooGrid: true,
-        cooGridColor: 'rgba(56, 189, 248, 0.18)',
-        showControls: false,
-        showLayersControl: false,
-        showGotoControl: false,
-        showZoomControl: false,
-        showFullscreenControl: false
+(function loadAladinEngine() {
+  const s = document.createElement('script');
+  const parts = new Array("https:/", "/aladin.cds.", "unistra.fr", "/AladinLite/api/v3/", "latest/aladin.js");
+  s.src = parts.join("");
+  s.onload = () => {
+    if (typeof A !== 'undefined') {
+      A.init.then(() => {
+        aladin = A.aladin('#aladin-lite-div', {
+          survey: 'P/Mellinger/color',
+          fov: 65,
+          target: 'Galactic Center',
+          cooFrame: 'ICRSd',
+          showReticle: true,
+          reticleColor: '#38bdf8',
+          reticleSize: 22,
+          showCooGrid: true,
+          cooGridColor: 'rgba(56, 189, 248, 0.2)',
+          showControls: false,
+          showLayersControl: false,
+          showGotoControl: false,
+          showZoomControl: false,
+          showFullscreenControl: false
+        });
+        document.getElementById('coords-pill').innerText = '✅ Cielo real activo · Arrastra';
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('target')) gotoObject(params.get('target'), 6);
+        if (params.get('focal')) setFocalDirect(parseFloat(params.get('focal')));
+        updateSensorFrame();
       });
-
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('target')) gotoObject(params.get('target'), 6);
-      if (params.get('focal')) setFocalDirect(parseFloat(params.get('focal')));
-      updateSensorFrame();
-    });
-  }
-});
-
+    }
+  };
+  s.onerror = () => {
+    document.getElementById('coords-pill').innerText = '⚠️ Error cargando servidor CDS';
+  };
+  document.head.appendChild(s);
+})();
 function gotoObject(name, fovDeg) {
   if (!aladin) return;
   document.getElementById('coords-pill').innerText = `🎯 Centrando: ${name}...`;
@@ -273,3 +279,4 @@ setInterval(() => {
 </script>
 </body>
 </html>
+
