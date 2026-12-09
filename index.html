@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0b0f19">
+<meta name="theme-color" content="#070b14">
 <title>AstroPhoto Suite</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -15,138 +15,126 @@
 </script>
 <style>
   :root {
-    --bg: #0b0f19;
-    --card: #151c2c;
+    --bg: #070b14;
+    --card: rgba(19, 27, 46, 0.85);
+    --card-border: rgba(148, 163, 184, 0.14);
     --accent: #f59e0b;
+    --accent-glow: rgba(245, 158, 11, 0.25);
     --text: #f8fafc;
     --muted: #94a3b8;
     --danger: #ef4444;
     --success: #10b981;
     --info: #38bdf8;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-  body { background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { background: radial-gradient(circle at 50% 0%, #111b33 0%, var(--bg) 75%); color: var(--text); min-height: 100vh; overflow-x: hidden; }
   .screen { display: none; padding: 16px; max-width: 500px; margin: 0 auto; min-height: 100vh; flex-direction: column; }
   .screen.active { display: flex; }
 
-  /* Pantalla 1: Icono de Entrada */
   #splash-screen { justify-content: center; align-items: center; text-align: center; }
   .main-logo-btn {
-    width: 130px; height: 130px; border-radius: 32px;
-    background: linear-gradient(135deg, #1e293b, #0f172a);
+    width: 136px; height: 136px; border-radius: 36px;
+    background: linear-gradient(145deg, #1e293b, #090d16);
     border: 2px solid var(--accent);
-    box-shadow: 0 0 30px rgba(245, 158, 11, 0.25);
+    box-shadow: 0 12px 35px rgba(0,0,0,0.6), 0 0 32px var(--accent-glow);
     display: flex; flex-direction: column; justify-content: center; align-items: center;
-    cursor: pointer; transition: transform 0.2s;
+    cursor: pointer; transition: transform 0.18s ease, box-shadow 0.18s ease;
   }
-  .main-logo-btn:active { transform: scale(0.94); }
-  .main-logo-btn svg { width: 64px; height: 64px; stroke: var(--accent); }
-  .app-title { margin-top: 20px; font-size: 1.5rem; font-weight: 700; letter-spacing: 1px; }
+  .main-logo-btn:active { transform: scale(0.93); }
+  .main-logo-btn svg { width: 66px; height: 66px; stroke: var(--accent); filter: drop-shadow(0 0 8px var(--accent-glow)); }
+  .app-title { margin-top: 22px; font-size: 1.55rem; font-weight: 800; letter-spacing: 2px; background: linear-gradient(90deg, #fff, #cbd5e1); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
   .app-sub { color: var(--muted); font-size: 0.9rem; margin-top: 6px; }
-  #install-btn { display: none; margin-top: 22px; background: var(--accent); color: #000; border: none; padding: 10px 18px; border-radius: 20px; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
+  #install-btn { display: none; margin-top: 24px; background: linear-gradient(135deg, #f59e0b, #d97706); color: #000; border: none; padding: 11px 20px; border-radius: 24px; font-weight: 700; font-size: 0.85rem; cursor: pointer; box-shadow: 0 4px 15px var(--accent-glow); }
 
-  /* Pantalla 2: Hub */
-  .hub-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; border-bottom: 1px solid #1e293b; padding-bottom: 12px; }
-  .gps-badge { font-size: 0.75rem; background: #1e293b; padding: 6px 10px; border-radius: 20px; color: var(--success); }
+  .hub-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; border-bottom: 1px solid var(--card-border); padding-bottom: 14px; }
+  .gps-badge { font-size: 0.74rem; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3); padding: 6px 11px; border-radius: 20px; color: var(--success); font-weight: 600; }
   .apps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; flex: 1; align-content: start; }
-  .app-tile {
-    aspect-ratio: 1; background: var(--card); border-radius: 20px;
-    border: 1px solid #1e293b; display: flex; flex-direction: column;
-    justify-content: center; align-items: center; text-align: center; padding: 8px;
-    cursor: pointer; transition: 0.2s;
-  }
-  .app-tile.featured { grid-column: span 3; aspect-ratio: auto; padding: 18px; border: 2px solid var(--accent); background: linear-gradient(145deg, #1e293b, #151c2c); flex-direction: row; gap: 15px; text-align: left; }
-  .app-tile.empty { border: 1px dashed #334155; background: transparent; opacity: 0.4; cursor: default; }
+  .app-tile { aspect-ratio: 1; background: var(--card); border-radius: 22px; border: 1px solid var(--card-border); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 8px; cursor: pointer; transition: transform 0.16s ease, border-color 0.2s; backdrop-filter: blur(8px); }
+  .app-tile:active { transform: scale(0.96); }
+  .app-tile.featured { grid-column: span 3; aspect-ratio: auto; padding: 20px; border: 1.5px solid rgba(245, 158, 11, 0.65); background: linear-gradient(135deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.95)); box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255,255,255,0.08); flex-direction: row; gap: 16px; text-align: left; }
+  .app-tile.empty { border: 1px dashed rgba(148, 163, 184, 0.2); background: rgba(15, 23, 42, 0.3); opacity: 0.45; cursor: default; }
   .tile-icon { font-size: 1.8rem; margin-bottom: 6px; }
-  .app-tile.featured .tile-icon { font-size: 2.5rem; margin-bottom: 0; }
+  .app-tile.featured .tile-icon { font-size: 2.6rem; margin-bottom: 0; }
   .tile-name { font-size: 0.78rem; font-weight: 600; }
-  .app-tile.featured .tile-name { font-size: 1.1rem; color: var(--accent); }
-  .tile-desc { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
-
-  /* Pantalla 3: Módulo Tránsitos */
+  .app-tile.featured .tile-name { font-size: 1.12rem; font-weight: 700; color: var(--accent); }
+  .tile-desc { font-size: 0.76rem; color: var(--muted); margin-top: 4px; line-height: 1.35; }
   .nav-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 6px; }
-  .btn { background: #1e293b; color: var(--text); border: none; padding: 9px 12px; border-radius: 12px; font-weight: 600; cursor: pointer; font-size: 0.82rem; }
-  .btn-accent { background: var(--accent); color: #000; }
-  .btn-success { background: var(--success); color: #000; }
-  .btn-danger { background: var(--danger); color: #fff; }
+  .btn { background: rgba(30, 41, 59, 0.9); color: var(--text); border: 1px solid var(--card-border); padding: 9px 13px; border-radius: 14px; font-weight: 600; cursor: pointer; font-size: 0.82rem; transition: transform 0.14s, background 0.2s; }
+  .btn:active { transform: scale(0.95); }
+  .btn-accent { background: linear-gradient(135deg, #f59e0b, #d97706); color: #000; border-color: #fbbf24; font-weight: 700; }
+  .btn-success { background: linear-gradient(135deg, #10b981, #059669); color: #000; border-color: #34d399; font-weight: 700; }
+  .btn-danger { background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; border-color: #f87171; }
 
-  .telemetry-bar {
-    display: flex; justify-content: space-between; align-items: center;
-    background: #111827; border: 1px solid #1e293b; border-radius: 12px;
-    padding: 8px 12px; margin-bottom: 10px; font-size: 0.74rem; cursor: pointer;
-  }
+  .telemetry-bar { display: flex; justify-content: space-between; align-items: center; background: rgba(13, 19, 34, 0.9); border: 1px solid var(--card-border); border-radius: 14px; padding: 9px 13px; margin-bottom: 10px; font-size: 0.74rem; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.25); }
   .api-pill { color: var(--success); font-weight: 600; }
   .api-pill.err { color: var(--danger); }
   .planes-pill { color: var(--info); font-weight: 600; }
 
-  #diag-panel {
-    display: none; background: #0f172a; border: 1px solid #334155; border-radius: 12px;
-    padding: 10px; margin-bottom: 10px; font-size: 0.74rem; color: var(--muted);
-  }
+  #diag-panel { display: none; background: rgba(11, 17, 30, 0.95); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 14px; padding: 11px; margin-bottom: 10px; font-size: 0.74rem; color: var(--muted); }
   #diag-panel.active { display: block; }
-  .diag-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #1e293b; }
+  .diag-row { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid rgba(148, 163, 184, 0.1); }
+  .controls-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .controls-row .btn { flex: 1; padding: 10px; }
 
-  .controls-row { display: flex; gap: 8px; margin-bottom: 10px; }
-  .controls-row .btn { flex: 1; }
-
-  .visor-box { background: #000; border-radius: 20px; border: 1px solid #334155; padding: 12px; text-align: center; position: relative; margin-bottom: 12px; }
-  canvas { width: 100%; max-width: 260px; height: 260px; display: block; margin: 0 auto; }
-  .astro-status-box { margin-top: 8px; padding-top: 8px; border-top: 1px solid #1e293b; font-size: 0.78rem; }
+  .visor-box { background: radial-gradient(circle at center, #090e1a 0%, #020409 100%); border-radius: 24px; border: 1px solid rgba(148, 163, 184, 0.22); padding: 14px; text-align: center; position: relative; margin-bottom: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.5), inset 0 0 24px rgba(0,0,0,0.8); cursor: pointer; transition: border-color 0.2s, transform 0.15s; }
+  .visor-box:active { transform: scale(0.99); border-color: var(--accent); }
+  .visor-hint { position: absolute; top: 10px; right: 12px; font-size: 0.68rem; color: var(--muted); background: rgba(15, 23, 42, 0.75); border: 1px solid var(--card-border); padding: 3px 8px; border-radius: 10px; pointer-events: none; }
+  #skyCanvas { width: 100%; max-width: 270px; height: 270px; display: block; margin: 0 auto; }
+  .astro-status-box { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(148, 163, 184, 0.12); font-size: 0.79rem; }
   .horizon-warn { color: var(--accent); font-weight: 600; margin-top: 4px; display: block; }
 
-  .status-card { background: var(--card); border-radius: 16px; padding: 14px; margin-bottom: 10px; border-left: 4px solid var(--muted); }
-  .status-card.alert { border-left-color: var(--danger); background: rgba(239, 68, 68, 0.16); animation: pulse 1.5s infinite; }
-  @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.8; } 100% { opacity: 1; } }
-  .countdown-big { font-size: 1.7rem; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; margin: 6px 0; letter-spacing: 1px; }
+  #fullscreen-visor { display: none; position: fixed; inset: 0; z-index: 1000; background: radial-gradient(circle at center, #080d19 0%, #000000 100%); flex-direction: column; justify-content: space-between; align-items: center; padding: 16px; }
+  #fullscreen-visor.active { display: flex; }
+  .fs-header { width: 100%; max-width: 600px; display: flex; justify-content: space-between; align-items: center; z-index: 2; }
+  .fs-badge { font-size: 0.75rem; color: var(--muted); background: rgba(15, 23, 42, 0.85); border: 1px solid var(--card-border); padding: 6px 12px; border-radius: 14px; }
+  .fs-canvas-wrap { flex: 1; width: 100%; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+  #fsCanvas { display: block; max-width: 100%; max-height: 100%; }
+  .fs-footer { width: 100%; max-width: 600px; text-align: center; font-size: 0.8rem; color: var(--text); background: rgba(15, 23, 42, 0.85); border: 1px solid var(--card-border); padding: 10px 14px; border-radius: 16px; }
 
-  .flight-list, .log-list { font-size: 0.8rem; color: var(--muted); max-height: 140px; overflow-y: auto; }
-  .flight-item { padding: 7px 0; border-bottom: 1px solid #1e293b; display: flex; justify-content: space-between; align-items: center; }
-  .log-item { padding: 8px; background: #0f172a; border-radius: 10px; margin-bottom: 6px; border-left: 3px solid var(--success); color: var(--text); }
+  .status-card { background: var(--card); border-radius: 18px; padding: 15px; margin-bottom: 11px; border: 1px solid var(--card-border); border-left: 4px solid var(--muted); box-shadow: 0 6px 18px rgba(0,0,0,0.28); backdrop-filter: blur(8px); }
+  .status-card.alert { border-left-color: var(--danger); border-color: rgba(239, 68, 68, 0.4); background: linear-gradient(145deg, rgba(127, 29, 29, 0.35), rgba(30, 27, 46, 0.9)); animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.84; } 100% { opacity: 1; } }
+  .countdown-big { font-size: 1.85rem; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; margin: 6px 0; letter-spacing: 1px; text-shadow: 0 0 16px rgba(239, 68, 68, 0.45); }
+  .flight-list, .log-list { font-size: 0.8rem; color: var(--muted); max-height: 145px; overflow-y: auto; }
+  .flight-item { padding: 8px 0; border-bottom: 1px solid rgba(148, 163, 184, 0.1); display: flex; justify-content: space-between; align-items: center; }
+  .log-item { padding: 9px 10px; background: rgba(10, 15, 28, 0.85); border-radius: 12px; margin-bottom: 6px; border-left: 3px solid var(--success); color: var(--text); }
 
-  /* Modal confirmación fotografía */
-  .modal-overlay {
-    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.82);
-    z-index: 999; justify-content: center; align-items: center; padding: 20px;
-  }
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1100; justify-content: center; align-items: center; padding: 20px; backdrop-filter: blur(4px); }
   .modal-overlay.active { display: flex; }
-  .modal-card {
-    background: var(--card); border: 2px solid var(--accent); border-radius: 22px;
-    padding: 20px; width: 100%; max-width: 380px; text-align: center;
-  }
+  .modal-card { background: #131c31; border: 2px solid var(--accent); border-radius: 24px; padding: 22px; width: 100%; max-width: 380px; text-align: center; box-shadow: 0 20px 45px rgba(0,0,0,0.7); }
   .modal-card h3 { color: var(--accent); margin-bottom: 8px; }
-  .modal-card p { font-size: 0.88rem; color: var(--text); margin-bottom: 16px; line-height: 1.4; }
+  .modal-card p { font-size: 0.88rem; color: var(--text); margin-bottom: 16px; line-height: 1.45; }
   .modal-btns { display: flex; gap: 10px; }
   .modal-btns .btn { flex: 1; padding: 12px; font-size: 0.9rem; }
 </style>
 </head>
 <body>
 
-<!-- PANTALLA 1: ICONO DE ENTRADA -->
 <div id="splash-screen" class="screen active">
-  <div class="main-logo-btn" onclick="enterHub()">
-    <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="10"></circle>
-      <circle cx="12" cy="12" r="4"></circle>
-      <line x1="21.17" y1="8" x2="12" y2="8"></line>
-      <line x1="3.95" y1="6.06" x2="8.54" y2="14"></line>
-      <line x1="10.88" y1="21.94" x2="15.46" y2="14"></line>
+  <button class="main-logo-btn" onclick="enterHub()" aria-label="Iniciar AstroPhoto Suite">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"/>
+      <line x1="14.31" y1="8" x2="20.05" y2="17.94"/>
+      <line x1="9.69" y1="8" x2="21.17" y2="8"/>
+      <line x1="7.38" y1="12" x2="13.12" y2="2.06"/>
+      <line x1="9.69" y1="16" x2="3.95" y2="6.06"/>
+      <line x1="14.31" y1="16" x2="2.83" y2="16"/>
+      <line x1="16.62" y1="12" x2="10.88" y2="21.94"/>
     </svg>
-  </div>
+  </button>
   <div class="app-title">ASTRO SUITE</div>
   <div class="app-sub">Pulsa el diafragma para iniciar</div>
   <button id="install-btn" onclick="installPWA()">📲 Instalar App en el móvil</button>
 </div>
 
-<!-- PANTALLA 2: HUB DE HERRAMIENTAS -->
 <div id="hub-screen" class="screen">
   <div class="hub-header">
     <div>
-      <strong>Caja de Herramientas</strong>
-      <div style="font-size:0.75rem; color:var(--muted);">Selecciona un módulo</div>
+      <h2 style="font-size:1.15rem; font-weight:700;">Caja de Herramientas</h2>
+      <span style="font-size:0.75rem; color:var(--muted);">Selecciona un módulo</span>
     </div>
     <div id="gps-status" class="gps-badge">📡 Buscando GPS...</div>
   </div>
-
   <div class="apps-grid">
     <div class="app-tile empty"><div class="tile-icon">➕</div><div class="tile-name">Futuro</div></div>
     <div class="app-tile empty"><div class="tile-icon">➕</div><div class="tile-name">Futuro</div></div>
@@ -168,12 +156,11 @@
   </div>
 </div>
 
-<!-- PANTALLA 3: MÓDULO TRÁNSITOS -->
 <div id="transits-screen" class="screen">
   <div class="nav-bar">
     <button class="btn" onclick="backToHub()">← Caja</button>
-    <span id="wakelock-pill" style="font-size:0.72rem; color:var(--muted);">☀️ Pantalla</span>
-    <button id="bg-btn" class="btn" onclick="toggleBackgroundMode()">🔕 2º Plano</button>
+    <span id="wakelock-pill" style="font-size:0.73rem; color:var(--muted); font-weight:600;">☀️ Pantalla</span>
+    <button class="btn" id="bg-btn" onclick="toggleBackgroundMode()">🔕 2º Plano</button>
   </div>
 
   <div class="telemetry-bar" onclick="toggleDiag()">
@@ -183,48 +170,59 @@
 
   <div id="diag-panel">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-      <strong style="color:#fff;">Puente Cloudflare Worker</strong>
-      <button class="btn btn-accent" style="padding:4px 8px; font-size:0.72rem;" onclick="fetchFlightsData()">↻ Refrescar</button>
+      <strong style="color:var(--text);">Puente Cloudflare Worker</strong>
+      <button class="btn" style="padding:4px 8px; font-size:0.72rem;" onclick="fetchFlightsData()">↻ Refrescar</button>
     </div>
     <div id="diag-list">Esperando primera consulta...</div>
   </div>
 
   <div class="controls-row">
-    <button id="target-sun" class="btn btn-accent" onclick="setTarget('sun')">☀️ Sol</button>
-    <button id="target-moon" class="btn" onclick="setTarget('moon')">🌙 Luna</button>
+    <button class="btn btn-accent" id="target-sun" onclick="setTarget('sun')">☀️ Sol</button>
+    <button class="btn" id="target-moon" onclick="setTarget('moon')">🌙 Luna</button>
     <button class="btn" onclick="simulatePlane()">🧪 Simular</button>
   </div>
 
-  <div class="visor-box">
+  <div class="visor-box" onclick="openFullscreenVisor()" title="Toca para ampliar a pantalla completa">
+    <span class="visor-hint">⛶ Ampliar (2°)</span>
     <canvas id="skyCanvas" width="280" height="280"></canvas>
     <div class="astro-status-box">
-      <div id="astro-info">Calculando posición del astro...</div>
+      <div id="astro-info" style="font-weight:700;">Calculando posición del astro...</div>
       <span id="horizon-info" class="horizon-warn"></span>
     </div>
   </div>
 
   <div id="alert-box" class="status-card">
-    <strong id="alert-title">Escaneando espacio aéreo...</strong>
+    <div id="alert-title" style="font-weight:700; font-size:0.95rem;">Escaneando espacio aéreo...</div>
     <div id="countdown-display" class="countdown-big" style="display:none;">⏳ -00:00</div>
     <div id="alert-detail" style="font-size:0.8rem; color:var(--muted); margin-top:4px;">Sin tránsitos previstos en los próximos 15 min (margen 2°).</div>
     <button id="manual-log-btn" class="btn btn-success" style="display:none; width:100%; margin-top:10px;" onclick="promptPhotoLog()">📸 Registrar captura ahora</button>
   </div>
 
   <div class="status-card">
-    <strong style="font-size:0.85rem;">✈️ Aviones en ruta de cruce (&lt; 2° a 15 min)</strong>
-    <div id="flight-list" class="flight-list" style="margin-top:6px;">Ninguno detectado aún.</div>
+    <div style="font-weight:700; font-size:0.88rem; margin-bottom:6px;">✈️ Aviones en ruta de cruce (&lt; 2° a 15 min)</div>
+    <div id="flight-list" class="flight-list">Ninguno detectado aún.</div>
   </div>
 
   <div class="status-card">
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <strong style="font-size:0.85rem;">📓 Diario de Tránsitos Capturados</strong>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <span style="font-weight:700; font-size:0.88rem;">📓 Diario de Tránsitos Capturados</span>
       <button class="btn" style="padding:4px 8px; font-size:0.7rem;" onclick="clearLogs()">Borrar</button>
     </div>
-    <div id="log-list" class="log-list" style="margin-top:6px;">Sin capturas registradas todavía.</div>
+    <div id="log-list" class="log-list">Sin capturas registradas todavía.</div>
   </div>
 </div>
 
-<!-- MODAL DE CONFIRMACIÓN DE FOTOGRAFÍA -->
+<div id="fullscreen-visor">
+  <div class="fs-header">
+    <button class="btn" onclick="closeFullscreenVisor()">← Atrás</button>
+    <span class="fs-badge">Campo amplio · Anillos hasta 2.0°</span>
+  </div>
+  <div class="fs-canvas-wrap">
+    <canvas id="fsCanvas"></canvas>
+  </div>
+  <div id="fs-status" class="fs-footer">Calculando tránsito...</div>
+</div>
+
 <div id="photo-modal" class="modal-overlay">
   <div class="modal-card">
     <h3>📸 ¡Tránsito Completado!</h3>
@@ -235,9 +233,9 @@
     </div>
   </div>
 </div>
-
 <script>
-const WORKER_URL = "https://astro-radar.tonilinos.workers.dev/";
+const WORKER_URL = "https://astro-radar.tonilinos.workers.dev";
+
 
 let userPos = { lat: 37.362, lon: -4.849, alt: 100 };
 let targetAstro = 'sun';
@@ -252,8 +250,8 @@ let wakeLock = null;
 let currentBestTransit = null;
 let pendingLogTransit = null;
 let deferredPrompt = null;
+let fullscreenVisorActive = false;
 
-// Tracking de alertas escalonadas por vuelo
 const alertedFlights = {};
 
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -326,7 +324,19 @@ function openTransits() {
 }
 
 function backToHub() {
+  closeFullscreenVisor();
   showScreen('hub-screen');
+}
+
+function openFullscreenVisor() {
+  fullscreenVisorActive = true;
+  document.getElementById('fullscreen-visor').classList.add('active');
+  updateRadarUI();
+}
+
+function closeFullscreenVisor() {
+  fullscreenVisorActive = false;
+  document.getElementById('fullscreen-visor').classList.remove('active');
 }
 
 function toggleDiag() {
@@ -345,7 +355,6 @@ function startGPS() {
     }, { enableHighAccuracy: true });
   }
 }
-
 function initAudio() {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -373,7 +382,7 @@ async function toggleBackgroundMode() {
 
 function playBeepPattern(urgent = false) {
   initAudio();
-  const freqs = urgent ? [987, 1318, 987, 1568] : [880, 1174, 1318];
+  const freqs = urgent ? new Array(987, 1318, 987, 1568) : new Array(523, 659);
   freqs.forEach((freq, i) => {
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
@@ -421,7 +430,6 @@ function evaluateFlightAlerts(transit) {
   const st = alertedFlights[key];
   const minsStr = `${Math.floor(sec / 60)}m ${Math.floor(sec % 60)}s`;
 
-  // 1. Aviso inmediato al detectar posible tránsito (< 15 min)
   if (!st.detected) {
     st.detected = true;
     st.lastMinutePing = now;
@@ -434,7 +442,6 @@ function evaluateFlightAlerts(transit) {
     return;
   }
 
-  // 2. Aviso crítico al bajar de 5 minutos (<= 300s)
   if (sec <= 300 && !st.fiveMinAlert) {
     st.fiveMinAlert = true;
     st.lastMinutePing = now;
@@ -447,7 +454,6 @@ function evaluateFlightAlerts(transit) {
     return;
   }
 
-  // 3. Aviso final a los 30 segundos
   if (sec <= 30 && !st.thirtySecAlert) {
     st.thirtySecAlert = true;
     st.lastMinutePing = now;
@@ -460,7 +466,6 @@ function evaluateFlightAlerts(transit) {
     return;
   }
 
-  // 4. Recordatorio periódico cada minuto (60s)
   if (now - st.lastMinutePing >= 60000) {
     st.lastMinutePing = now;
     playBeepPattern(sec <= 300);
@@ -471,7 +476,6 @@ function evaluateFlightAlerts(transit) {
     );
   }
 }
-
 async function fetchFlightsData() {
   const lat = userPos.lat.toFixed(4);
   const lon = userPos.lon.toFixed(4);
@@ -494,26 +498,17 @@ async function fetchFlightsData() {
 
     if (data && data.ok && Array.isArray(data.planes)) {
       const now = Date.now();
-      latestFlights = data.planes.map(p => ({
-        ...p,
-        fetchedAt: now
-      }));
+      latestFlights = data.planes.map(p => ({ ...p, fetchedAt: now }));
       lastFetchTimestamp = now;
 
       const srcs = data.activeSources || [];
-      const srcSummary = srcs.length > 0
-        ? srcs.map(s => `${s.name} (${s.count})`).join(' · ')
-        : 'Cloudflare Worker';
+      const srcSummary = srcs.length > 0 ? srcs.map(s => `${s.name} (${s.count})`).join(' · ') : 'Cloudflare Worker';
 
       apiPill.innerText = `🟢 Worker OK (${srcs.length} fuentes) · ↻ 15s`;
       apiPill.classList.remove('err');
       planesPill.innerText = `✈️ ${latestFlights.length} aviones (150 km)`;
 
-      diagList.innerHTML = `
-        <div class="diag-row"><span>Servidor</span><span style="color:var(--success)">Conectado (${new Date().toLocaleTimeString()})</span></div>
-        <div class="diag-row"><span>Fuentes activas</span><span>${srcSummary}</span></div>
-        <div class="diag-row"><span>Total sin duplicados</span><span>${latestFlights.length} aeronaves</span></div>
-      `;
+      diagList.innerHTML = `<div class="diag-row"><span>Servidor</span><span style="color:var(--success)">Conectado (${new Date().toLocaleTimeString()})</span></div><div class="diag-row"><span>Fuentes activas</span><span>${srcSummary}</span></div><div class="diag-row"><span>Total sin duplicados</span><span>${latestFlights.length} aeronaves</span></div>`;
       return;
     }
     throw new Error('Formato inválido');
@@ -592,6 +587,8 @@ function predictTransit(rawFlight) {
   const flight = getExtrapolatedFlight(rawFlight);
   const now = Date.now();
   let bestMatch = null;
+  let points = [];
+
   for (let sec = 0; sec <= 900; sec += 2) {
     const astro = getAstroPos(new Date(now + sec * 1000));
     if (astro.el < -0.5) continue;
@@ -603,18 +600,25 @@ function predictTransit(rawFlight) {
     const dAz = (pAng.az - astro.az) * Math.cos(astro.el * Math.PI / 180);
     const dEl = pAng.el - astro.el;
     const sep = Math.sqrt(dAz * dAz + dEl * dEl);
+
+    if (sep <= 2.5) points.push({ sec, dAz, dEl, dist: pAng.dist });
+
     if (sep <= 2.0 && (!bestMatch || sep < bestMatch.sep)) {
-      bestMatch = {
-        sec, sep, dAz, dEl,
-        dist: pAng.dist,
-        isDirect: sep <= 0.27,
-        exactTime: new Date(now + sec * 1000)
-      };
+      bestMatch = { sec, sep, dAz, dEl, dist: pAng.dist, isDirect: sep <= 0.27, exactTime: new Date(now + sec * 1000) };
     }
   }
+
+  if (bestMatch) {
+    const astroNow = getAstroPos(new Date(now));
+    const pNow = calcPlaneAngles(flight.lat, flight.lon, flight.alt);
+    bestMatch.nowDAz = (pNow.az - astroNow.az) * Math.cos(astroNow.el * Math.PI / 180);
+    bestMatch.nowDEl = pNow.el - astroNow.el;
+    bestMatch.nowDist = pNow.dist;
+    bestMatch.pathPoints = points;
+  }
+
   return bestMatch;
 }
-
 function simulatePlane() {
   simModeActive = true;
   const astro = getAstroPos(new Date());
@@ -623,7 +627,7 @@ function simulatePlane() {
   const targetLat = userPos.lat + (distKm * 1000 * Math.cos(radAz)) / 111320;
   const targetLon = userPos.lon + (distKm * 1000 * Math.sin(radAz)) / (111320 * Math.cos(userPos.lat * Math.PI / 180));
   const targetAlt = userPos.alt + (distKm * 1000 * Math.tan(astro.el * Math.PI / 180));
-  const perpTrk = (astro.az + 90) % 360;
+  const perpTrk = (astro.az + 65) % 360;
   const timeToCross = 45;
   const startLat = targetLat - (230 * timeToCross * Math.cos(perpTrk * Math.PI / 180)) / 111320;
   const startLon = targetLon - (230 * timeToCross * Math.sin(perpTrk * Math.PI / 180)) / (111320 * Math.cos(targetLat * Math.PI / 180));
@@ -637,48 +641,176 @@ function simulatePlane() {
   updateRadarUI();
 }
 
-function drawVisor(astro, bestTransit) {
-  const canvas = document.getElementById('skyCanvas');
-  const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, 280, 280);
-  const cx = 140, cy = 140, scale = 60;
-
-  [2, 1].forEach(deg => {
-    ctx.beginPath(); ctx.arc(cx, cy, deg * scale, 0, Math.PI * 2);
-    ctx.strokeStyle = '#1e293b'; ctx.setLineDash([4, 4]); ctx.stroke();
-    ctx.fillStyle = '#64748b'; ctx.font = '10px sans-serif'; ctx.fillText(deg + '°', cx + 3, cy - deg * scale + 10);
-  });
-  ctx.setLineDash([]);
-
-  const astroRadius = 0.265 * scale;
+function drawAircraftSilhouette(ctx, x, y, sizePx, headingRad, color) {
   ctx.save();
-  if (astro.el < 0 && !simModeActive) ctx.globalAlpha = 0.3;
+  ctx.translate(x, y);
+  ctx.rotate(headingRad);
+  ctx.fillStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 8;
 
-  ctx.beginPath(); ctx.arc(cx, cy, astroRadius, 0, Math.PI * 2);
+  const s = Math.max(8, sizePx);
+  const halfSpan = s * 0.5;
+  const halfLen = s * 0.48;
+
+  ctx.beginPath();
+  ctx.moveTo(0, -halfLen);
+  ctx.lineTo(s * 0.06, -halfLen * 0.25);
+  ctx.lineTo(halfSpan, halfLen * 0.12);
+  ctx.lineTo(halfSpan, halfLen * 0.26);
+  ctx.lineTo(s * 0.06, halfLen * 0.12);
+  ctx.lineTo(s * 0.04, halfLen * 0.72);
+  ctx.lineTo(halfSpan * 0.36, halfLen * 0.94);
+  ctx.lineTo(halfSpan * 0.36, halfLen);
+  ctx.lineTo(0, halfLen * 0.88);
+  ctx.lineTo(-halfSpan * 0.36, halfLen);
+  ctx.lineTo(-halfSpan * 0.36, halfLen * 0.94);
+  ctx.lineTo(-s * 0.04, halfLen * 0.72);
+  ctx.lineTo(-s * 0.06, halfLen * 0.12);
+  ctx.lineTo(-halfSpan, halfLen * 0.26);
+  ctx.lineTo(-halfSpan, halfLen * 0.12);
+  ctx.lineTo(-s * 0.06, -halfLen * 0.25);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function renderOpticalCanvas(canvas, astro, bestTransit, isFullScreen) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  const cx = w / 2;
+  const cy = h / 2;
+  const maxR = Math.min(cx, cy) - 10;
+
+  ctx.clearRect(0, 0, w, h);
+
+  const astroDegRadius = 0.265;
+  const scale = isFullScreen ? (maxR / 2.0) : ((maxR * 0.50) / astroDegRadius);
+
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cx - maxR, cy); ctx.lineTo(cx + maxR, cy);
+  ctx.moveTo(cx, cy - maxR); ctx.lineTo(cx, cy + maxR);
+  ctx.stroke();
+
+  const rings = isFullScreen ? [0.5, 1.0, 1.5, 2.0] : [0.5];
+  rings.forEach(deg => {
+    const rPx = deg * scale;
+    if (rPx > maxR + 4) return;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
+    ctx.strokeStyle = deg === 0.5 ? 'rgba(56, 189, 248, 0.55)' : 'rgba(148, 163, 184, 0.25)';
+    ctx.lineWidth = deg === 0.5 ? 1.4 : 1;
+    ctx.setLineDash([5, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = deg === 0.5 ? '#38bdf8' : '#64748b';
+    ctx.font = isFullScreen ? '600 12px system-ui' : '600 11px system-ui';
+    ctx.fillText(deg.toFixed(1) + '°', cx + 5, cy - rPx + (deg === 0.5 ? 13 : -4));
+  });
+
+  const astroRadius = astroDegRadius * scale;
+  ctx.save();
+  if (astro.el < 0 && !simModeActive) ctx.globalAlpha = 0.32;
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, astroRadius, 0, Math.PI * 2);
   if (targetAstro === 'sun') {
-    ctx.fillStyle = '#f59e0b'; ctx.shadowColor = '#f59e0b'; ctx.shadowBlur = 15; ctx.fill();
+    const grad = ctx.createRadialGradient(cx, cy, astroRadius * 0.2, cx, cy, astroRadius);
+    grad.addColorStop(0, '#fef08a');
+    grad.addColorStop(0.7, '#f59e0b');
+    grad.addColorStop(1, '#d97706');
+    ctx.fillStyle = grad;
+    ctx.shadowColor = 'rgba(245, 158, 11, 0.6)';
+    ctx.shadowBlur = 22;
+    ctx.fill();
   } else {
-    ctx.fillStyle = '#1e293b'; ctx.fill();
+    ctx.fillStyle = '#1e293b';
+    ctx.fill();
     const illum = typeof SunCalc !== 'undefined' ? SunCalc.getMoonIllumination(new Date()) : { phase: 0.5, fraction: 1 };
     ctx.fillStyle = '#e2e8f0';
+    ctx.shadowColor = 'rgba(226, 232, 240, 0.35)';
+    ctx.shadowBlur = 16;
     ctx.beginPath();
-    ctx.arc(cx, cy, astroRadius, -Math.PI/2, Math.PI/2, illum.phase > 0.5);
-    ctx.ellipse(cx, cy, astroRadius * Math.abs(Math.cos(illum.phase * 2 * Math.PI)), astroRadius, 0, Math.PI/2, -Math.PI/2, illum.fraction > 0.5);
+    ctx.arc(cx, cy, astroRadius, -Math.PI / 2, Math.PI / 2, illum.phase > 0.5);
+    ctx.ellipse(cx, cy, astroRadius * Math.abs(Math.cos(illum.phase * 2 * Math.PI)), astroRadius, 0, Math.PI / 2, -Math.PI / 2, illum.fraction > 0.5);
     ctx.fill();
   }
   ctx.restore();
 
   if (bestTransit) {
-    const px = cx + bestTransit.dAz * scale;
-    const py = cy - bestTransit.dEl * scale;
-    const planeAngDeg = (60 / bestTransit.dist) * (180 / Math.PI);
-    const planePx = Math.max(5, planeAngDeg * scale);
-    ctx.fillStyle = bestTransit.isDirect ? '#ef4444' : '#38bdf8';
-    ctx.beginPath();
-    ctx.moveTo(px, py - planePx/2);
-    ctx.lineTo(px + planePx/2, py + planePx/2);
-    ctx.lineTo(px - planePx/2, py + planePx/2);
-    ctx.fill();
+    const pts = bestTransit.pathPoints || [];
+    const color = bestTransit.isDirect ? '#ef4444' : '#38bdf8';
+
+    if (pts.length >= 2) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, maxR, 0, Math.PI * 2);
+      ctx.clip();
+
+      const dx = pts[pts.length - 1].dAz - pts[0].dAz;
+      const dy = -(pts[pts.length - 1].dEl - pts[0].dEl);
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+
+      const xCross = cx + bestTransit.dAz * scale;
+      const yCross = cy - bestTransit.dEl * scale;
+
+      ctx.beginPath();
+      ctx.moveTo(xCross - ux * maxR * 2, yCross - uy * maxR * 2);
+      ctx.lineTo(xCross + ux * maxR * 2, yCross + uy * maxR * 2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = isFullScreen ? 2.2 : 1.8;
+      ctx.setLineDash([6, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.beginPath();
+      ctx.arc(xCross, yCross, isFullScreen ? 4.5 : 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    let headingRad = 0;
+    if (pts.length >= 2) {
+      const dx = pts[pts.length - 1].dAz - pts[0].dAz;
+      const dy = -(pts[pts.length - 1].dEl - pts[0].dEl);
+      headingRad = Math.atan2(dx, -dy);
+    }
+
+    const inViewNow = Math.hypot(bestTransit.nowDAz, bestTransit.nowDEl) <= (isFullScreen ? 2.0 : 0.65);
+    const drawDAz = inViewNow ? bestTransit.nowDAz : bestTransit.dAz;
+    const drawDEl = inViewNow ? bestTransit.nowDEl : bestTransit.dEl;
+    const distMeters = inViewNow ? bestTransit.nowDist : bestTransit.dist;
+
+    const px = cx + drawDAz * scale;
+    const py = cy - drawDEl * scale;
+
+    const planeAngDeg = (45 / Math.max(1000, distMeters)) * (180 / Math.PI);
+    const planePx = planeAngDeg * scale;
+
+    drawAircraftSilhouette(ctx, px, py, planePx, headingRad, color);
+  }
+}
+function drawVisor(astro, bestTransit) {
+  const skyCanvas = document.getElementById('skyCanvas');
+  renderOpticalCanvas(skyCanvas, astro, bestTransit, false);
+
+  if (fullscreenVisorActive) {
+    const fsCanvas = document.getElementById('fsCanvas');
+    const wrap = fsCanvas.parentElement;
+    const side = Math.floor(Math.min(wrap.clientWidth, wrap.clientHeight) - 8);
+    if (side > 50 && (fsCanvas.width !== side || fsCanvas.height !== side)) {
+      fsCanvas.width = side;
+      fsCanvas.height = side;
+    }
+    renderOpticalCanvas(fsCanvas, astro, bestTransit, true);
   }
 }
 
@@ -698,7 +830,7 @@ function updateRadarUI() {
 
   const astro = getAstroPos(new Date());
   const illum = typeof SunCalc !== 'undefined' ? SunCalc.getMoonIllumination(new Date()) : { fraction: 1 };
-  const astroLabel = targetAstro === 'sun' ? '☀️ Sol' : `🌙 Luna (${Math.round(illum.fraction*100)}%)`;
+  const astroLabel = targetAstro === 'sun' ? '☀️ Sol' : `🌙 Luna (${Math.round(illum.fraction * 100)}%)`;
 
   document.getElementById('astro-info').innerText = `${astroLabel} | Az: ${astro.az.toFixed(1)}° | Elev: ${astro.el.toFixed(1)}°`;
   const horizonEl = document.getElementById('horizon-info');
@@ -721,10 +853,7 @@ function updateRadarUI() {
       evaluateFlightAlerts(candidate);
       if (!closestTransit || t.sep < closestTransit.sep) closestTransit = candidate;
       const m = Math.floor(t.sec / 60), s = Math.floor(t.sec % 60);
-      listHTML += `<div class="flight-item">
-        <span>✈️ <strong>${f.id}</strong> (${f.type}) · ${t.isDirect ? '🎯 IMPACTO' : t.sep.toFixed(2) + '°'}</span>
-        <span style="color:#fff; font-weight:bold;">-${m}m ${s}s</span>
-      </div>`;
+      listHTML += `<div class="flight-item"><span>✈️ <strong>${f.id}</strong> (${f.type}) · ${t.isDirect ? '🎯 IMPACTO' : t.sep.toFixed(2) + '°'}</span><span style="color:#fff; font-weight:bold;">-${m}m ${s}s</span></div>`;
     }
   });
 
@@ -733,6 +862,7 @@ function updateRadarUI() {
   const alertBox = document.getElementById('alert-box');
   const cdDisplay = document.getElementById('countdown-display');
   const manualBtn = document.getElementById('manual-log-btn');
+  const fsStatus = document.getElementById('fs-status');
 
   if (closestTransit) {
     currentBestTransit = closestTransit;
@@ -747,10 +877,11 @@ function updateRadarUI() {
     const title = closestTransit.isDirect
       ? `🚨 ¡TRÁNSITO DIRECTO: ${closestTransit.flight.id}!`
       : `⚠️ PASO CERCANO (${closestTransit.sep.toFixed(2)}°): ${closestTransit.flight.id}`;
-    const detail = `${closestTransit.flight.type} (${closestTransit.flight.reg}) | Dist: ${(closestTransit.dist/1000).toFixed(1)} km | Alt: ${closestTransit.flight.altFt} ft`;
+    const detail = `${closestTransit.flight.type} (${closestTransit.flight.reg}) | Dist: ${(closestTransit.dist / 1000).toFixed(1)} km | Alt: ${closestTransit.flight.altFt} ft`;
 
     document.getElementById('alert-title').innerText = title;
     document.getElementById('alert-detail').innerText = detail;
+    if (fsStatus) fsStatus.innerHTML = `<strong>${closestTransit.flight.id}</strong> · Sep: <strong>${closestTransit.sep.toFixed(2)}°</strong> · Cruce en <strong>-${mins}:${secs}</strong>`;
 
     if (closestTransit.sec <= 2 && !pendingLogTransit) {
       pendingLogTransit = closestTransit;
@@ -763,6 +894,7 @@ function updateRadarUI() {
     manualBtn.style.display = 'none';
     document.getElementById('alert-title').innerText = astro.el < 0 && !simModeActive ? `Astro oculto bajo el horizonte` : `Escaneando espacio aéreo...`;
     document.getElementById('alert-detail').innerText = 'Sin tránsitos previstos en los próximos 15 min (margen 2°).';
+    if (fsStatus) fsStatus.innerText = `${astroLabel} · Az ${astro.az.toFixed(1)}° · Elev ${astro.el.toFixed(1)}° · Sin tránsitos (< 2°)`;
   }
 
   drawVisor(astro, closestTransit);
@@ -806,12 +938,7 @@ function renderLogs() {
     container.innerHTML = 'Sin capturas registradas todavía.';
     return;
   }
-  container.innerHTML = logs.map(l => `
-    <div class="log-item">
-      <strong>${l.astro} · ${l.flightId}</strong> (${l.type})<br>
-      <span style="font-size:0.72rem; color:var(--muted);">${l.date} · Sep: ${l.sep} · Mat: ${l.reg}</span>
-    </div>
-  `).join('');
+  container.innerHTML = logs.map(l => `<div class="log-item"><strong>${l.astro} · ${l.flightId}</strong> (${l.type})<br><span style="font-size:0.72rem; color:var(--muted);">${l.date} · Sep: ${l.sep} · Mat: ${l.reg}</span></div>`).join('');
 }
 
 function clearLogs() {
