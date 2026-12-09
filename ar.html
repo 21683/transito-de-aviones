@@ -112,11 +112,12 @@
 
 <div class="sensor-bar">
   <div class="sensor-group">
-    <button class="sensor-btn active" id="sens-ff" onclick="setSensor('ff')">Full Frame</button>
+    <button class="sensor-btn active" id="sens-ff" onclick="setSensor('ff')">FF</button>
     <button class="sensor-btn" id="sens-apsc" onclick="setSensor('apsc')">APS-C</button>
-    <button class="sensor-btn" id="sens-m43" onclick="setSensor('m43')">M 4/3</button>
+    <button class="sensor-btn" id="sens-m43" onclick="setSensor('m43')">M4/3</button>
   </div>
-  <div id="native-focal-pill" class="pill">📱 Base: ~26mm</div>
+  <button id="mw-toggle-btn" class="pill" onclick="toggleMilkyWay()" style="border-color:#a855f7; background:rgba(168,85,247,0.3);">🌌 Vía Láctea</button>
+  <div id="native-focal-pill" class="pill">📱 ~26mm</div>
 </div>
 
 <div id="calib-banner">
@@ -613,6 +614,17 @@ function updateFocalUI() {
     video.style.transform = `scale(${Math.max(0.32, zoomRatio).toFixed(3)})`;
   }
 }
+let showMilkyWay = true;
+
+function toggleMilkyWay() {
+  showMilkyWay = !showMilkyWay;
+  const btn = document.getElementById('mw-toggle-btn');
+  if (btn) {
+    btn.style.borderColor = showMilkyWay ? '#a855f7' : 'rgba(148, 163, 184, 0.26)';
+    btn.style.background = showMilkyWay ? 'rgba(168, 85, 247, 0.3)' : 'rgba(11, 17, 30, 0.85)';
+  }
+}
+
 function getEffectiveCamAz() {
   return (camAzimuth + calibAzOffset + 360) % 360;
 }
@@ -621,6 +633,123 @@ function getEffectiveCamEl() {
   return Math.max(-89, Math.min(89, camElevation + calibElOffset));
 }
 
+function raDecToHorizontal(date, raHours, decDeg, latDeg, lonDeg) {
+  const rad = Math.PI / 180;
+  const jd = date.valueOf() / 86400000 + 2440587.5;
+  const d = jd - 2451545.0;
+  const gmst = (18.697374558 + 24.06570982441908 * d) % 24;
+  let lstHours = (gmst + lonDeg / 15) % 24;
+  if (lstHours < 0) lstHours += 24;
+
+  const haRad = (lstHours - raHours) * 15 * rad;
+  const decRad = decDeg * rad;
+  const latRad = latDeg * rad;
+
+  const sinAlt = Math.sin(decRad) * Math.sin(latRad) + Math.cos(decRad) * Math.cos(latRad) * Math.cos(haRad);
+  const altRad = Math.asin(Math.max(-1, Math.min(1, sinAlt)));
+
+  const y = -Math.sin(haRad) * Math.cos(decRad);
+  const x = Math.sin(decRad) * Math.cos(latRad) - Math.cos(decRad) * Math.sin(latRad) * Math.cos(haRad);
+  const azDeg = (Math.atan2(y, x) / rad + 360) % 360;
+
+  return { az: azDeg, el: altRad / rad };
+}
+
+const GALACTIC_NODES = new Array(
+  { ra: 0.9, dec: 60.5, w: 0.4, core: false },
+  { ra: 2.5, dec: 58.0, w: 0.45, core: false },
+  { ra: 4.2, dec: 48.0, w: 0.4, core: false },
+  { ra: 5.5, dec: 32.0, w: 0.35, core: false },
+  { ra: 6.6, dec: 12.0, w: 0.35, core: false },
+  { ra: 7.5, dec: -12.0, w: 0.4, core: false },
+  { ra: 8.8, dec: -38.0, w: 0.5, core: false },
+  { ra: 10.7, dec: -59.0, w: 0.65, core: false },
+  { ra: 12.8, dec: -62.5, w: 0.75, core: false },
+  { ra: 15.2, dec: -55.0, w: 0.85, core: false },
+  { ra: 16.8, dec: -42.0, w: 1.0, core: false },
+  { ra: 17.76, dec: -29.0, w: 1.35, core: true },
+  { ra: 18.3, dec: -16.0, w: 1.15, core: false },
+  { ra: 18.9, dec: -2.0, w: 0.95, core: false },
+  { ra: 19.6, dec: 14.0, w: 0.85, core: false },
+  { ra: 20.3, dec: 30.0, w: 0.8, core: false },
+  { ra: 21.1, dec: 44.0, w: 0.7, core: false },
+  { ra: 22.3, dec: 54.0, w: 0.55, core: false },
+  { ra: 23.6, dec: 59.5, w: 0.45, core: false }
+);
+
+function drawMilkyWayAR(ctx, refDate, width, height, hFovDeg) {
+  if (!showMilkyWay) return;
+
+  const projected = GALACTIC_NODES.map(node => {
+    const hz = raDecToHorizontal(refDate, node.ra, node.dec, userPos.lat, userPos.lon);
+    const pt = projectToScreen(hz.az, hz.el, width, height, hFovDeg);
+    return { ...node, hz, pt };
+  });
+
+  const pxPerDeg = width / hFovDeg;
+  const baseBandPx = Math.max(18, 9.5 * pxPerDeg);
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  for (let i = 0; i < projected.length - 1; i++) {
+    const a = projected.at(i);
+    const b = projected.at(i + 1);
+    if (!a.pt.inFront && !b.pt.inFront) continue;
+    if (Math.abs(a.pt.x - b.pt.x) > width * 1.4) continue;
+
+    const avgW = (a.w + b.w) * 0.5;
+    const bandWidth = baseBandPx * avgW;
+
+    const outerGrad = ctx.createLinearGradient(a.pt.x, a.pt.y, b.pt.x, b.pt.y);
+    outerGrad.addColorStop(0, `rgba(99, 102, 241, ${0.16 * avgW})`);
+    outerGrad.addColorStop(1, `rgba(168, 85, 247, ${0.16 * avgW})`);
+    ctx.strokeStyle = outerGrad;
+    ctx.lineWidth = bandWidth;
+    ctx.beginPath();
+    ctx.moveTo(a.pt.x, a.pt.y);
+    ctx.lineTo(b.pt.x, b.pt.y);
+    ctx.stroke();
+
+    const innerGrad = ctx.createLinearGradient(a.pt.x, a.pt.y, b.pt.x, b.pt.y);
+    innerGrad.addColorStop(0, `rgba(226, 232, 240, ${0.18 * avgW})`);
+    innerGrad.addColorStop(1, `rgba(253, 230, 138, ${0.2 * avgW})`);
+    ctx.strokeStyle = innerGrad;
+    ctx.lineWidth = bandWidth * 0.42;
+    ctx.beginPath();
+    ctx.moveTo(a.pt.x, a.pt.y);
+    ctx.lineTo(b.pt.x, b.pt.y);
+    ctx.stroke();
+  }
+
+  projected.forEach(item => {
+    if (!item.pt.inFront || !item.core) return;
+    if (item.pt.x < -100 || item.pt.x > width + 100 || item.pt.y < -100 || item.pt.y > height + 100) return;
+
+    const coreR = Math.max(26, 7.5 * pxPerDeg);
+    const radGrad = ctx.createRadialGradient(item.pt.x, item.pt.y, coreR * 0.08, item.pt.x, item.pt.y, coreR);
+    radGrad.addColorStop(0, 'rgba(254, 240, 138, 0.58)');
+    radGrad.addColorStop(0.45, 'rgba(245, 158, 11, 0.26)');
+    radGrad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+
+    ctx.fillStyle = radGrad;
+    ctx.beginPath();
+    ctx.arc(item.pt.x, item.pt.y, coreR, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+    ctx.lineWidth = 3;
+    ctx.font = '800 12px system-ui';
+    ctx.textAlign = 'center';
+    const labelTxt = `🌌 Centro Galáctico (${item.hz.el.toFixed(1)}°)`;
+    ctx.strokeText(labelTxt, item.pt.x, item.pt.y - 12);
+    ctx.fillStyle = '#fde047';
+    ctx.fillText(labelTxt, item.pt.x, item.pt.y - 12);
+  });
+
+  ctx.restore();
+}
 function getAstroAngles(date, isSun) {
   const pos = isSun
     ? SunCalc.getPosition(date, userPos.lat, userPos.lon)
@@ -677,7 +806,7 @@ function drawHorizonLine(ctx, width, height, hFovDeg) {
 
 function drawAstroPath(ctx, refDate, isSun, mainColor, width, height, hFovDeg) {
   const baseMs = refDate.getTime();
-  const points = [];
+  const points = new Array();
 
   for (let offsetMin = -720; offsetMin <= 720; offsetMin += 15) {
     const t = new Date(baseMs + offsetMin * 60000);
@@ -903,6 +1032,10 @@ function renderARLoop() {
 
   drawHorizonLine(ctx, w, h, hFovDeg);
 
+  const activeDate = getActiveDate();
+
+  drawMilkyWayAR(ctx, activeDate, w, h, hFovDeg);
+
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
@@ -910,7 +1043,6 @@ function renderARLoop() {
   ctx.moveTo(w / 2, h / 2 - 14); ctx.lineTo(w / 2, h / 2 + 14);
   ctx.stroke();
 
-  const activeDate = getActiveDate();
   const sunPos = getAstroAngles(activeDate, true);
   const moonPos = getAstroAngles(activeDate, false);
 
