@@ -1,6 +1,7 @@
 {
   "name": "AstroPhoto Suite",
   "short_name": "AstroSuite",
+  "description": "Caja de herramientas de astrofotografía y predictor de tránsitos Sol/Luna",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0b0f19",
