@@ -481,42 +481,68 @@ async function initOrientationSensors() {
   }
 
   let gotAbsolute = false;
+  const degToRad = Math.PI / 180;
+  const radToDeg = 180 / Math.PI;
+
+  const computeCameraPointing3D = (alphaDeg, betaDeg, gammaDeg) => {
+    const a = alphaDeg * degToRad;
+    const b = betaDeg * degToRad;
+    const g = gammaDeg * degToRad;
+
+    const cA = Math.cos(a), sA = Math.sin(a);
+    const cB = Math.cos(b), sB = Math.sin(b);
+    const cG = Math.cos(g), sG = Math.sin(g);
+
+    // Vector de la cámara trasera (0, 0, -1) en coordenadas del dispositivo multiplicado por matriz ZXY
+    const vx = -cA * sG - sA * sB * cG;
+    const vy = -sA * sG + cA * sB * cG;
+    const vz = -cB * cG;
+
+    // Azimut real (0° Norte, 90° Este, 180° Sur, 270° Oeste)
+    let az = Math.atan2(vx, vy) * radToDeg;
+    az = (az + 360) % 360;
+
+    // Elevación real (-90° nadir a +90° cenit)
+    const el = Math.asin(Math.max(-1, Math.min(1, vz))) * radToDeg;
+
+    return { az, el };
+  };
 
   const handleOrient = (e, isAbs) => {
     if (isAbs && e.alpha !== null) gotAbsolute = true;
     if (!isAbs && gotAbsolute && typeof e.webkitCompassHeading !== 'number') return;
+    if (e.beta === null || e.gamma === null) return;
 
-    let heading = null;
+    const screenAngle = (window.screen && window.screen.orientation)
+      ? window.screen.orientation.angle
+      : (window.orientation || 0);
+
+    let alphaVal = e.alpha;
     if (typeof e.webkitCompassHeading === 'number') {
-      heading = e.webkitCompassHeading;
-      if (e.webkitCompassAccuracy && e.webkitCompassAccuracy > 25 && !manualDragActive) {
-        document.getElementById('calib-banner').classList.add('active');
-      }
-    } else if (e.alpha !== null) {
-      const gammaComp = (e.beta && e.beta > 45 && e.beta < 135 && e.gamma) ? e.gamma * 0.35 : 0;
-      heading = (360 - e.alpha + gammaComp + 360) % 360;
+      alphaVal = (360 - e.webkitCompassHeading) % 360;
+    }
+    if (alphaVal === null || isNaN(alphaVal)) return;
+
+    const vec = computeCameraPointing3D(alphaVal, e.beta, e.gamma);
+    const finalAz = (vec.az + screenAngle + 360) % 360;
+    const finalEl = vec.el;
+
+    // Suavizado vectorial sin saltos
+    let diffAz = finalAz - camAzimuth;
+    if (diffAz > 180) diffAz -= 360;
+    if (diffAz < -180) diffAz += 360;
+
+    const absAz = Math.abs(diffAz);
+    if (absAz > 0.35) {
+      const sAz = absAz > 15 ? 0.35 : (absAz > 3 ? 0.15 : 0.06);
+      camAzimuth = (camAzimuth + diffAz * sAz + 360) % 360;
     }
 
-    if (heading !== null && !isNaN(heading)) {
-      let diff = heading - camAzimuth;
-      if (diff > 180) diff -= 360;
-      if (diff < -180) diff += 360;
-
-      const absDiff = Math.abs(diff);
-      if (absDiff > 0.45) {
-        const smooth = absDiff > 12 ? 0.35 : (absDiff > 3 ? 0.14 : 0.05);
-        camAzimuth = (camAzimuth + diff * smooth + 360) % 360;
-      }
-    }
-
-    if (e.beta !== null && !isNaN(e.beta)) {
-      const rawEl = Math.max(-85, Math.min(85, e.beta - 90));
-      const elDiff = rawEl - camElevation;
-      const absElDiff = Math.abs(elDiff);
-      if (absElDiff > 0.35) {
-        const elSmooth = absElDiff > 10 ? 0.35 : (absElDiff > 2.5 ? 0.14 : 0.05);
-        camElevation = camElevation + elDiff * elSmooth;
-      }
+    const diffEl = finalEl - camElevation;
+    const absEl = Math.abs(diffEl);
+    if (absEl > 0.3) {
+      const sEl = absEl > 15 ? 0.35 : (absEl > 3 ? 0.15 : 0.06);
+      camElevation = camElevation + diffEl * sEl;
     }
   };
 
