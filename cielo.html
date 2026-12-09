@@ -188,6 +188,72 @@ const BG_STARS = new Array();
     BG_STARS.push({ ra: rnd() * 24, dec: Math.asin(rnd() * 2 - 1) * 180 / Math.PI, r: 0.6 + rnd() * 1.1, a: 0.25 + rnd() * 0.55 });
   }
 })();
+const GALACTIC_NODES = new Array(
+  { ra: 0.9, dec: 60.5, w: 0.5 }, { ra: 2.5, dec: 58.0, w: 0.55 },
+  { ra: 4.2, dec: 48.0, w: 0.48 }, { ra: 5.5, dec: 32.0, w: 0.42 },
+  { ra: 6.6, dec: 12.0, w: 0.42 }, { ra: 7.5, dec: -12.0, w: 0.5 },
+  { ra: 8.8, dec: -38.0, w: 0.65 }, { ra: 10.7, dec: -59.0, w: 0.8 },
+  { ra: 12.8, dec: -62.5, w: 0.9 }, { ra: 15.2, dec: -55.0, w: 1.0 },
+  { ra: 16.8, dec: -42.0, w: 1.2 }, { ra: 17.76, dec: -29.0, w: 1.45 },
+  { ra: 18.3, dec: -16.0, w: 1.25 }, { ra: 18.9, dec: -2.0, w: 1.05 },
+  { ra: 19.6, dec: 14.0, w: 0.92 }, { ra: 20.3, dec: 30.0, w: 0.85 },
+  { ra: 21.1, dec: 44.0, w: 0.72 }, { ra: 22.3, dec: 54.0, w: 0.58 },
+  { ra: 23.6, dec: 59.5, w: 0.5 }
+);
+
+const mwImg = new Image();
+mwImg.crossOrigin = "anonymous";
+let mwImgReady = false;
+mwImg.onload = () => { mwImgReady = true; };
+mwImg.onerror = () => {
+  if (!mwImg.dataset.fb) {
+    mwImg.dataset.fb = "1";
+    mwImg.src = "https://wikimedia.org";
+  }
+};
+mwImg.src = "milkyway.jpg";
+
+function drawTexturedQuad(ctx, img, sx, sy, sw, sh, p0, p1, p2, p3) {
+  const drawTri = (x0, y0, x1, y1, x2, y2, u0, v0, u1, v1, u2, v2) => {
+    ctx.save();
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.closePath(); ctx.clip();
+    const denom = (u0 * (v1 - v2) - v0 * (u1 - u2) + (u1 * v2 - u2 * v1));
+    if (Math.abs(denom) < 1e-5) { ctx.restore(); return; }
+    const a = (x0 * (v1 - v2) - v0 * (x1 - x2) + (x1 * v2 - x2 * v1)) / denom;
+    const b = (y0 * (v1 - v2) - v0 * (y1 - y2) + (y1 * v2 - y2 * v1)) / denom;
+    const c = (u0 * (x1 - x2) - x0 * (u1 - u2) + (x1 * u2 - x2 * u1)) / denom;
+    const d = (u0 * (y1 - y2) - y0 * (u1 - u2) + (y1 * u2 - y2 * u1)) / denom;
+    const e = (u0 * (v1 * x2 - v2 * x1) - v0 * (u1 * x2 - u2 * x1) + x0 * (u1 * v2 - u2 * v1)) / denom;
+    const f = (u0 * (v1 * y2 - v2 * y1) - v0 * (u1 * y2 - u2 * y1) + y0 * (u1 * v2 - u2 * v1)) / denom;
+    ctx.transform(a, b, c, d, e, f); ctx.drawImage(img, 0, 0); ctx.restore();
+  };
+  drawTri(p0.x, p0.y, p1.x, p1.y, p2.x, p2.y, sx, sy, sx + sw, sy, sx + sw, sy + sh);
+  drawTri(p0.x, p0.y, p2.x, p2.y, p3.x, p3.y, sx, sy, sx + sw, sy + sh, sx, sy + sh);
+}
+
+function drawMilkyWayReal(ctx, now, w, h, hFovDeg) {
+  if (!mwImgReady || !mwImg.naturalWidth) return;
+  const proj = GALACTIC_NODES.map(n => {
+    const hz = raDecToHorizontal(now, n.ra, n.dec, userPos.lat, userPos.lon);
+    return { w: n.w, pt: projectToScreen(hz.az, hz.el, w, h, hFovDeg) };
+  });
+  const halfH = Math.max(46, 19 * (w / hFovDeg));
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  ctx.globalAlpha = 0.85;
+  const segs = proj.length - 1, sW = mwImg.naturalWidth / segs, sH = mwImg.naturalHeight;
+  for (let i = 0; i < segs; i++) {
+    const a = proj.at(i), b = proj.at(i + 1);
+    if ((!a.pt.inFront && !b.pt.inFront) || Math.abs(a.pt.x - b.pt.x) > w * 1.4) continue;
+    const dx = b.pt.x - a.pt.x, dy = b.pt.y - a.pt.y, len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    const hA = halfH * Math.max(0.75, a.w * 0.9), hB = halfH * Math.max(0.75, b.w * 0.9);
+    drawTexturedQuad(ctx, mwImg, i * sW, 0, sW, sH,
+      { x: a.pt.x + nx * hA, y: a.pt.y + ny * hA }, { x: b.pt.x + nx * hB, y: b.pt.y + ny * hB },
+      { x: b.pt.x - nx * hB, y: b.pt.y - ny * hB }, { x: a.pt.x - nx * hA, y: a.pt.y - ny * hA });
+  }
+  ctx.restore();
+}
 function getPlanetHorizontal(date, planetId, latDeg, lonDeg) {
   const rad = Math.PI / 180, d = (date.valueOf() / 86400000 + 2440587.5) - 2451545.0;
   const planets = {
@@ -426,6 +492,8 @@ function renderSkyLoop() {
   ctx.clearRect(0, 0, w, h);
   const now = new Date(), hFovDeg = getHorizontalFOVDeg(getEffectiveFF());
   const effAz = (camAzimuth + manualAzOffset + 360) % 360, effEl = Math.max(-89, Math.min(89, camElevation + manualElOffset));
+  drawMilkyWayReal(ctx, now, w, h, hFovDeg);
+
 
   // Estrellas de fondo realistas
   BG_STARS.forEach(s => {
