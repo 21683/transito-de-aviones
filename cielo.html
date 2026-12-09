@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -6,98 +7,93 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#030612">
-<title>Cielo SkyTonight AR · AstroPhoto Suite</title>
+<title>Cielo Profundo Pro · AstroPhoto Suite</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
-<script>
-!function(){"use strict";var w=Math.PI,i=Math.sin,c=Math.cos,o=Math.tan,a=Math.asin,d=Math.atan2,s=Math.acos,p=w/180,e=864e5,n=2440588,r=2451545;function m(t){return new Date((t+.5-n)*e)}function D(t){return t.valueOf()/e-.5+n-r}var u=23.4397*p;function f(t,n){return d(i(t)*c(u)-o(n)*i(u),c(t))}function P(t,n){return a(i(n)*c(u)+c(n)*i(u)*i(t))}function l(t,n,e){return d(i(t),c(t)*i(n)-o(e)*c(n))}function h(t,n,e){return a(i(n)*i(e)+c(n)*c(e)*c(t))}function M(t,n){return p*(280.16+360.9856235*t)-n}function y(t){return p*(357.5291+.98560028*t)}function b(t){return t+p*(1.9148*i(t)+.02*i(2*t)+3e-4*i(3*t))+102.9372*p+w}function g(t){t=b(y(t));return{dec:P(t,0),ra:f(t,0)}}var H={getPosition:function(t,n,e){var a=p*-e,e=p*n,n=D(t),t=g(n),a=M(n,a)-t.ra;return{azimuth:l(a,e,t.dec),altitude:h(a,e,t.dec)}}};function v(t){var n=p*(134.963+13.064993*t),e=p*(93.272+13.22935*t),t=p*(218.316+13.176396*t)+6.289*p*i(n),e=5.128*p*i(e),n=385001-20905*c(n);return{ra:f(t,e),dec:P(t,e),dist:n}}H.getMoonPosition=function(t,n,e){var a=p*-e,r=p*n,u=D(t),e=v(u),n=M(u,a)-e.ra,t=h(n,r,e.dec),u=d(i(n),o(r)*c(e.dec)-i(e.dec)*c(n));return t+=((a=t)<0&&(a=0),2967e-7/Math.tan(a+.00312536/(a+.08901179))),{azimuth:l(n,r,e.dec),altitude:t,distance:e.dist,parallacticAngle:u}},H.getMoonIllumination=function(t){var n=D(t||new Date),e=g(n),t=v(n),n=s(i(e.dec)*i(t.dec)+c(e.dec)*c(t.dec)*c(e.ra-t.ra)),n=d(149598e3*i(n),t.dist-149598e3*c(n)),t=d(c(e.dec)*i(e.ra-t.ra),i(e.dec)*c(t.dec)-c(e.dec)*i(t.dec)*c(e.ra-t.ra));return{fraction:(1+c(n))/2,phase:.5+.5*n*(t<0?-1:1)/Math.PI,angle:t}},window.SunCalc=H}();
-</script>
+<script type="text/javascript" src="https://unistra.fr" charset="utf-8"></script>
 <style>
   :root {
-    --bg: #030612; --panel: rgba(9, 15, 32, 0.86); --border: rgba(96, 165, 250, 0.25);
-    --accent: #38bdf8; --neon: #60a5fa; --gold: #fbbf24; --polar: #10b981; --target: #f43f5e;
-    --text: #f8fafc; --muted: #94a3b8;
+    --bg: #030612; --panel: rgba(9, 15, 30, 0.86); --border: rgba(96, 165, 250, 0.28);
+    --accent: #38bdf8; --gold: #fbbf24; --polar: #10b981; --text: #f8fafc; --muted: #94a3b8;
   }
   body.red-night {
-    --bg: #0a0000; --panel: rgba(24, 2, 2, 0.9); --border: rgba(239, 68, 68, 0.35);
-    --accent: #ef4444; --neon: #dc2626; --gold: #f87171; --polar: #ef4444; --target: #fca5a5;
-    --text: #fecaca; --muted: #b91c1c;
+    --bg: #0a0000; --panel: rgba(24, 2, 2, 0.92); --border: rgba(239, 68, 68, 0.4);
+    --accent: #ef4444; --gold: #f87171; --polar: #ef4444; --text: #fecaca; --muted: #b91c1c;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
   html, body { width: 100%; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
-  #camera-wrap { position: fixed; inset: 0; background: radial-gradient(circle at 50% 40%, #0b152c 0%, #030612 85%); overflow: hidden; }
-  body.red-night #camera-wrap { background: #080000; }
-  #camVideo { width: 100%; height: 100%; object-fit: cover; opacity: 0.48; transform-origin: center center; transition: transform 0.08s linear, opacity 0.2s; }
-  body.red-night #camVideo { filter: sepia(100%) hue-rotate(-50deg) saturate(500%) brightness(0.6); }
-  #skyCanvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 3; touch-action: none; }
+
+  #camVideo { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; z-index: 1; pointer-events: none; transition: opacity 0.25s; }
+  #aladin-lite-div { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; mix-blend-mode: screen; }
+  body.red-night #aladin-lite-div { filter: sepia(100%) hue-rotate(-50deg) saturate(550%) brightness(0.65); }
+
+  #frameOverlay { position: fixed; inset: 0; z-index: 5; pointer-events: none; display: flex; justify-content: center; align-items: center; }
+  #sensorBox { border: 2px solid var(--gold); box-shadow: 0 0 0 9999px rgba(2, 4, 10, 0.48), inset 0 0 18px rgba(251, 191, 36, 0.22); position: relative; transition: width 0.08s, height 0.08s; }
+  #sensorLabel { position: absolute; top: -22px; left: 0; background: var(--gold); color: #000; font-size: 0.66rem; font-weight: 800; padding: 2px 7px; border-radius: 6px; white-space: nowrap; }
+
+  .hud-top { position: fixed; top: 10px; left: 10px; right: 10px; z-index: 20; display: flex; justify-content: space-between; align-items: center; gap: 5px; }
+  .pill { background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(10px); padding: 6px 10px; border-radius: 13px; font-size: 0.72rem; font-weight: 700; color: var(--text); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+  .pill.active { background: rgba(56, 189, 248, 0.25); border-color: var(--accent); }
+  .pill.red-btn { border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
 </style>
 <style>
-  .hud-top { position: fixed; top: 10px; left: 10px; right: 10px; z-index: 12; display: flex; justify-content: space-between; align-items: center; gap: 5px; }
-  .pill { background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(10px); padding: 6px 9px; border-radius: 13px; font-size: 0.71rem; font-weight: 700; color: var(--text); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
-  .pill.active { background: rgba(56, 189, 248, 0.24); border-color: var(--accent); }
-  .pill.red-btn { border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
-  .search-wrap { position: fixed; top: 47px; left: 10px; right: 10px; z-index: 15; }
-  .search-row { display: flex; gap: 6px; }
-  #celestialSearch { flex: 1; background: rgba(7, 12, 26, 0.92); border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 13px; font-size: 0.8rem; outline: none; user-select: text; }
-  #searchResults { display: none; margin-top: 4px; background: rgba(7, 12, 26, 0.97); border: 1px solid var(--accent); border-radius: 14px; max-height: 185px; overflow-y: auto; }
-  #searchResults.active { display: block; }
-  .search-item { padding: 9px 12px; border-bottom: 1px solid rgba(148, 163, 184, 0.14); font-size: 0.79rem; display: flex; justify-content: space-between; cursor: pointer; }
-  #astro-card { display: none; position: fixed; bottom: 156px; left: 10px; right: 10px; z-index: 14; background: rgba(11, 19, 38, 0.94); border: 1.5px solid var(--accent); border-radius: 18px; padding: 11px 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.75); }
-  #astro-card.active { display: block; }
-  .hud-bottom { position: fixed; bottom: 10px; left: 10px; right: 10px; z-index: 12; background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(10px); border-radius: 18px; padding: 9px 12px; }
+  .search-wrap { position: fixed; top: 48px; left: 10px; right: 10px; z-index: 20; display: flex; gap: 6px; }
+  #skySearchInput { flex: 1; background: rgba(7, 12, 26, 0.92); border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 13px; font-size: 0.82rem; outline: none; backdrop-filter: blur(10px); }
+  #skySearchInput:focus { border-color: var(--accent); }
+
+  .quick-bar { position: fixed; top: 90px; left: 10px; right: 10px; z-index: 18; display: flex; gap: 5px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .quick-bar::-webkit-scrollbar { display: none; }
+  .q-chip { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 5px 10px; border-radius: 11px; font-size: 0.7rem; font-weight: 700; white-space: nowrap; cursor: pointer; backdrop-filter: blur(8px); }
+  .q-chip:active { background: var(--accent); color: #000; }
+
+  .hud-bottom { position: fixed; bottom: 10px; left: 10px; right: 10px; z-index: 20; background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(12px); border-radius: 18px; padding: 10px 12px; }
   .sensor-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 6px; }
-  .sensor-group { display: flex; background: rgba(3, 6, 18, 0.75); border: 1px solid var(--border); border-radius: 10px; padding: 2px; }
-  .sensor-btn { background: transparent; border: none; color: var(--muted); padding: 4px 8px; border-radius: 8px; font-size: 0.67rem; font-weight: 700; cursor: pointer; }
+  .sensor-group { display: flex; background: rgba(3, 6, 18, 0.8); border: 1px solid var(--border); border-radius: 10px; padding: 2px; }
+  .sensor-btn { background: transparent; border: none; color: var(--muted); padding: 4px 8px; border-radius: 8px; font-size: 0.68rem; font-weight: 700; cursor: pointer; }
   .sensor-btn.active { background: var(--accent); color: #000; }
-  .focal-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
-  .focal-big { font-size: 1.1rem; font-weight: 800; color: var(--accent); }
-  .focal-sub { font-size: 0.67rem; color: var(--muted); }
+
+  .focal-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; }
+  .focal-big { font-size: 1.15rem; font-weight: 800; color: var(--accent); }
+  .focal-sub { font-size: 0.68rem; color: var(--muted); }
   .slider-row { display: flex; align-items: center; gap: 8px; }
-  .slider-row span { font-size: 0.67rem; color: var(--muted); font-weight: 700; width: 30px; text-align: center; }
+  .slider-row span { font-size: 0.68rem; color: var(--muted); font-weight: 700; width: 30px; text-align: center; }
   input[type=range] { flex: 1; -webkit-appearance: none; height: 5px; background: rgba(148, 163, 184, 0.3); border-radius: 5px; outline: none; }
-  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 21px; height: 21px; border-radius: 50%; background: var(--accent); border: 2px solid #fff; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--gold); border: 2px solid #fff; cursor: pointer; }
   .presets-row { display: flex; justify-content: space-between; gap: 4px; margin-top: 6px; }
-  .preset-btn { flex: 1; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); color: var(--text); padding: 4px 0; border-radius: 8px; font-size: 0.66rem; font-weight: 600; cursor: pointer; }
-  #start-overlay { position: fixed; inset: 0; z-index: 100; background: radial-gradient(circle at center, #0f1c3d 0%, #030612 85%); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 24px; }
-  .start-btn { background: linear-gradient(135deg, #38bdf8, #2563eb); color: #fff; border: none; padding: 14px 26px; border-radius: 18px; font-size: 0.95rem; font-weight: 800; cursor: pointer; margin-top: 18px; }
+  .preset-btn { flex: 1; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: var(--text); padding: 4px 0; border-radius: 8px; font-size: 0.67rem; font-weight: 600; cursor: pointer; }
+  .aladin-logo, .aladin-location, .aladin-fov, .aladin-reticleControl, .aladin-layersControl-container, .aladin-gotoControl-container { display: none !important; }
 </style>
 </head>
 <body>
-<div id="start-overlay">
-  <div style="font-size:3.4rem; margin-bottom:12px;">✨🔭🌌</div>
-  <h2 style="font-size:1.4rem; font-weight:800; margin-bottom:8px;">Cielo SkyTonight AR</h2>
-  <p style="font-size:0.84rem; color:var(--muted); max-width:340px;">Sensores 3D de fusión, exploración táctil libre, fichas de astros al tocar, Estrella Polar, cámara transparente y zoom 8–600mm.</p>
-  <button class="start-btn" onclick="startSkyApp()">Explorar el Cielo</button>
-  <a href="index.html" style="margin-top:16px; color:var(--muted); font-size:0.8rem; text-decoration:none;">← Volver a Astro Suite</a>
-</div>
 
-<div id="camera-wrap"><video id="camVideo" autoplay playsinline muted></video></div>
-<canvas id="skyCanvas"></canvas>
+<video id="camVideo" autoplay playsinline muted></video>
+<div id="aladin-lite-div"></div>
+
+<div id="frameOverlay">
+  <div id="sensorBox">
+    <div id="sensorLabel">Full Frame · 50mm</div>
+  </div>
+</div>
 
 <div class="hud-top">
   <a href="index.html" class="pill">← Suite</a>
-  <button id="mode-btn" class="pill active" onclick="toggleControlMode()">🧭 Giroscopio</button>
-  <button id="cam-btn" class="pill active" onclick="cycleCamOpacity()">📷 50%</button>
-  <button id="red-btn" class="pill red-btn" onclick="toggleRedNight()">🔴 Noche</button>
+  <button id="survey-btn" class="pill active" onclick="toggleSurvey()">🌌 Cielo Real DSS2</button>
+  <button id="cam-btn" class="pill" onclick="toggleLiveCam()">📷 Cámara: OFF</button>
+  <button class="pill red-btn" onclick="toggleRedNight()">🔴 Noche</button>
 </div>
 
 <div class="search-wrap">
-  <div class="search-row">
-    <input type="text" id="celestialSearch" placeholder="🔍 Toca un astro en el cielo o búscalo aquí..." oninput="onSearchInput(this.value)">
-    <button class="pill" onclick="inspectBodyById('polaris', true)" style="border-color:var(--polar); color:var(--polar);">⭐ Polar</button>
-  </div>
-  <div id="searchResults"></div>
+  <input type="text" id="skySearchInput" placeholder="🔍 Buscar objeto real (M31, M42, Polaris, NGC7000, Vega...)" onkeydown="if(event.key==='Enter') searchUniverse()">
+  <button class="pill active" onclick="searchUniverse()">Ir</button>
 </div>
 
-<div id="astro-card">
-  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-    <strong id="card-title" style="font-size:0.95rem; color:var(--accent);">Astro</strong>
-    <button onclick="closeAstroCard()" style="background:rgba(255,255,255,0.12); border:none; color:#fff; padding:3px 8px; border-radius:8px; font-size:0.72rem;">✕</button>
-  </div>
-  <div id="card-meta" style="font-size:0.74rem; color:var(--muted); margin-bottom:8px;">Datos en tiempo real</div>
-  <div style="display:flex; gap:8px;">
-    <button id="card-guide-btn" onclick="toggleGuideForInspected()" style="flex:1; background:var(--target); color:#fff; border:none; padding:7px; border-radius:10px; font-weight:800; font-size:0.76rem; cursor:pointer;">🎯 Activar Flecha Guía</button>
-    <button onclick="centerInspectedInTouchMode()" style="background:rgba(56,189,248,0.2); color:var(--accent); border:1px solid var(--accent); padding:7px 11px; border-radius:10px; font-weight:700; font-size:0.75rem; cursor:pointer;">👁️ Centrar</button>
-  </div>
+<div class="quick-bar">
+  <button class="q-chip" style="border-color:var(--polar); color:var(--polar);" onclick="gotoObject('Polaris', 15)">⭐ Estrella Polar</button>
+  <button class="q-chip" onclick="gotoObject('Galactic Center', 45)">🌌 Centro Galáctico</button>
+  <button class="q-chip" onclick="gotoObject('M31', 4.5)">🌀 Andrómeda (M31)</button>
+  <button class="q-chip" onclick="gotoObject('M42', 3.0)">🔥 Neb. Orión (M42)</button>
+  <button class="q-chip" onclick="gotoObject('M45', 4.0)">✨ Pléyades (M45)</button>
+  <button class="q-chip" onclick="gotoObject('NGC 7000', 5.0)">🦅 Norteamérica</button>
+  <button class="q-chip" onclick="gotoObject('M8', 3.5)">🌸 Neb. Laguna (M8)</button>
 </div>
 
 <div class="hud-bottom">
@@ -107,484 +103,173 @@
       <button class="sensor-btn" id="sens-apsc" onclick="setSensor('apsc')">APS-C</button>
       <button class="sensor-btn" id="sens-m43" onclick="setSensor('m43')">M 4/3</button>
     </div>
-    <span id="orient-pill" class="focal-sub">🧭 Az: --° · El: --°</span>
+    <span id="coords-pill" class="focal-sub">🔭 Listo · Arrastra con el dedo</span>
   </div>
   <div class="focal-header">
-    <div><span id="focal-display" class="focal-big">26 mm</span> <span id="equiv-display" class="focal-sub">(Full Frame · FOV: 69.4°)</span></div>
-    <span id="moon-night-pill" class="focal-sub">🌙 --% · ⏱️ Real</span>
+    <div><span id="focal-display" class="focal-big">50 mm</span> <span id="equiv-display" class="focal-sub">(Full Frame · Encuadre: 39.6° × 27.0°)</span></div>
+    <span id="local-clock" class="focal-sub">--:--</span>
   </div>
-  <div class="slider-row"><span>8mm</span><input type="range" id="focalSlider" min="0" max="1000" value="272" oninput="onSliderChange(this.value)"><span>600</span></div>
+  <div class="slider-row"><span>8mm</span><input type="range" id="focalSlider" min="0" max="1000" value="425" oninput="onSliderChange(this.value)"><span>600</span></div>
   <div class="presets-row">
-    <button class="preset-btn" onclick="setFocalDirect(14)">14mm</button><button class="preset-btn" onclick="setFocalDirect(24)">24mm</button>
-    <button class="preset-btn" onclick="setFocalDirect(50)">50mm</button><button class="preset-btn" onclick="setFocalDirect(135)">135mm</button>
-    <button class="preset-btn" onclick="setFocalDirect(300)">300mm</button><button class="preset-btn" onclick="setFocalDirect(600)">600mm</button>
+    <button class="preset-btn" onclick="setFocalDirect(14)">14mm</button>
+    <button class="preset-btn" onclick="setFocalDirect(24)">24mm</button>
+    <button class="preset-btn" onclick="setFocalDirect(50)">50mm</button>
+    <button class="preset-btn" onclick="setFocalDirect(135)">135mm</button>
+    <button class="preset-btn" onclick="setFocalDirect(300)">300mm</button>
+    <button class="preset-btn" onclick="setFocalDirect(600)">600mm</button>
   </div>
 </div>
 <script>
-let userPos = { lat: 37.362, lon: -4.849 };
-let camAzimuth = 180, camElevation = 30;
-let manualAzOffset = 0, manualElOffset = 0;
-let controlMode = 'gyro';
-
+let aladin = null;
 let sensorType = 'ff';
-const cropFactors = { ff: 1.0, apsc: 1.5, m43: 2.0 }, sensorNames = { ff: 'Full Frame', apsc: 'APS-C', m43: 'Micro 4/3' };
-let nativePhoneFFEquiv = 26, currentFocal = 26, hardwareZoomSupported = false, videoTrack = null, maxHardwareZoom = 1;
-
-let camOpacityStep = 1;
-const camOpacities = new Array(0.0, 0.48, 0.88), camLabels = new Array('📷 OFF', '📷 50%', '📷 90%');
-
-let inspectedId = null, guidingId = null, lastRenderedItems = new Array();
-
-const CELESTIAL_CATALOG = new Array(
-  { id: 'polaris', name: 'Estrella Polar (Polaris)', type: 'Estrella Polar · Norte Celeste', ra: 2.530, dec: 89.264, mag: 1.98, col: '#fef08a', polar: true },
-  { id: 'sun', name: 'Sol', type: 'Estrella del Sistema Solar', dynamic: 'sun', mag: -26.7, col: '#fbbf24' },
-  { id: 'moon', name: 'Luna', type: 'Satélite Natural', dynamic: 'moon', mag: -12.6, col: '#e2e8f0' },
-  { id: 'mercury', name: 'Mercurio', type: 'Planeta', dynamic: 'mercury', mag: 0.2, col: '#cbd5e1' },
-  { id: 'venus', name: 'Venus', type: 'Planeta', dynamic: 'venus', mag: -4.1, col: '#fef9c3' },
-  { id: 'mars', name: 'Marte', type: 'Planeta Rojo', dynamic: 'mars', mag: 0.7, col: '#f87171' },
-  { id: 'jupiter', name: 'Júpiter', type: 'Planeta Gigante', dynamic: 'jupiter', mag: -2.2, col: '#fde68a' },
-  { id: 'saturn', name: 'Saturno', type: 'Planeta Anillado', dynamic: 'saturn', mag: 0.6, col: '#fcd34d' },
-  { id: 'm31', name: 'Galaxia de Andrómeda (M31)', type: 'Galaxia Espiral · 2.5M años luz', ra: 0.712, dec: 41.269, mag: 3.4, col: '#c084fc', dso: true },
-  { id: 'm42', name: 'Nebulosa de Orión (M42)', type: 'Nebulosa de Emisión', ra: 5.588, dec: -5.391, mag: 4.0, col: '#f472b6', dso: true },
-  { id: 'm45', name: 'Las Pléyades (M45)', type: 'Cúmulo Abierto · Siete Hermanas', ra: 3.783, dec: 24.117, mag: 1.6, col: '#7dd3fc', dso: true },
-  { id: 'm8', name: 'Nebulosa Laguna (M8)', type: 'Nebulosa · Sagitario', ra: 18.063, dec: -24.383, mag: 6.0, col: '#fb7185', dso: true },
-  { id: 'gc', name: 'Centro Galáctico (Sagitario A*)', type: 'Núcleo de la Vía Láctea', ra: 17.761, dec: -29.008, mag: 2.0, col: '#fbbf24', dso: true },
-  { id: 'm13', name: 'Cúmulo de Hércules (M13)', type: 'Cúmulo Globular', ra: 16.695, dec: 36.460, mag: 5.8, col: '#e0e7ff', dso: true },
-  { id: 'sirius', name: 'Sirio (Can Mayor)', type: 'Estrella más brillante · Mag -1.46', ra: 6.752, dec: -16.716, mag: -1.46, col: '#bae6fd' },
-  { id: 'vega', name: 'Vega (Lira)', type: 'Estrella Azul-Blanca · Mag 0.03', ra: 18.615, dec: 38.784, mag: 0.03, col: '#bae6fd' },
-  { id: 'arcturus', name: 'Arturo (Boyero)', type: 'Gigante Naranja · Mag -0.05', ra: 14.261, dec: 19.182, mag: -0.05, col: '#fdba74' },
-  { id: 'capella', name: 'Capella (Auriga)', type: 'Estrella Amarilla · Mag 0.08', ra: 5.278, dec: 45.998, mag: 0.08, col: '#fef08a' },
-  { id: 'rigel', name: 'Rigel (Orión)', type: 'Supergigante Azul · Mag 0.13', ra: 5.242, dec: -8.202, mag: 0.13, col: '#93c5fd' },
-  { id: 'procyon', name: 'Proción (Can Menor)', type: 'Estrella Blanco-Amarilla', ra: 7.655, dec: 5.225, mag: 0.34, col: '#fef9c3' },
-  { id: 'betelgeuse', name: 'Betelgeuse (Orión)', type: 'Supergigante Roja · Mag 0.42', ra: 5.919, dec: 7.407, mag: 0.42, col: '#fca5a5' },
-  { id: 'altair', name: 'Altair (Águila)', type: 'Estrella Blanca · Triángulo Verano', ra: 19.846, dec: 8.868, mag: 0.76, col: '#f8fafc' },
-  { id: 'aldebaran', name: 'Aldebarán (Tauro)', type: 'Gigante Naranja · Ojo del Toro', ra: 4.598, dec: 16.509, mag: 0.86, col: '#fdba74' },
-  { id: 'antares', name: 'Antares (Escorpio)', type: 'Supergigante Roja · Corazón Escorpión', ra: 16.490, dec: -26.432, mag: 1.06, col: '#f87171' },
-  { id: 'spica', name: 'Espiga (Virgo)', type: 'Estrella Azul · Mag 0.97', ra: 13.420, dec: -11.161, mag: 0.97, col: '#93c5fd' },
-  { id: 'pollux', name: 'Pólux (Géminis)', type: 'Gigante Naranja · Mag 1.14', ra: 7.755, dec: 28.026, mag: 1.14, col: '#fed7aa' },
-  { id: 'deneb', name: 'Deneb (Cisne)', type: 'Supergigante Blanca · Mag 1.25', ra: 20.690, dec: 45.280, mag: 1.25, col: '#f8fafc' },
-  { id: 'regulus', name: 'Régulo (León)', type: 'Estrella Azul-Blanca · Mag 1.35', ra: 10.139, dec: 11.967, mag: 1.35, col: '#bae6fd' }
-);
-const CONSTELLATIONS = new Array(
-  { name: 'Osa Menor', cRa: 15.0, cDec: 78.0, lines: new Array(new Array(2.53, 89.26, 17.53, 86.58), new Array(17.53, 86.58, 16.76, 82.03), new Array(16.76, 82.03, 15.73, 77.79), new Array(15.73, 77.79, 14.84, 74.15), new Array(14.84, 74.15, 15.34, 71.83), new Array(15.34, 71.83, 16.29, 75.75), new Array(16.29, 75.75, 15.73, 77.79)) },
-  { name: 'Osa Mayor', cRa: 11.8, cDec: 55.0, lines: new Array(new Array(11.06, 61.75, 11.03, 56.38), new Array(11.03, 56.38, 11.90, 53.69), new Array(11.90, 53.69, 12.25, 57.03), new Array(12.25, 57.03, 11.06, 61.75), new Array(12.25, 57.03, 12.90, 55.96), new Array(12.90, 55.96, 13.40, 54.92), new Array(13.40, 54.92, 13.79, 49.31)) },
-  { name: 'Casiopea', cRa: 1.0, cDec: 60.0, lines: new Array(new Array(0.15, 59.15, 0.67, 56.53), new Array(0.67, 56.53, 0.94, 60.71), new Array(0.94, 60.71, 1.43, 60.23), new Array(1.43, 60.23, 1.90, 63.67)) },
-  { name: 'Orión', cRa: 5.55, cDec: 0.0, lines: new Array(new Array(5.92, 7.41, 5.42, 6.35), new Array(5.42, 6.35, 5.24, -8.20), new Array(5.24, -8.20, 5.79, -9.67), new Array(5.79, -9.67, 5.92, 7.41), new Array(5.53, -0.30, 5.60, -1.20), new Array(5.60, -1.20, 5.68, -1.94), new Array(5.42, 6.35, 5.53, -0.30), new Array(5.92, 7.41, 5.68, -1.94)) },
-  { name: 'Tauro', cRa: 4.5, cDec: 18.0, lines: new Array(new Array(4.60, 16.51, 4.48, 15.62), new Array(4.48, 15.62, 4.33, 15.63), new Array(4.33, 15.63, 4.48, 19.18), new Array(4.48, 19.18, 4.60, 16.51), new Array(4.60, 16.51, 5.63, 21.14), new Array(4.48, 19.18, 5.44, 28.61)) },
-  { name: 'Géminis', cRa: 7.2, cDec: 24.0, lines: new Array(new Array(7.58, 31.89, 7.75, 28.03), new Array(7.58, 31.89, 6.63, 16.40), new Array(7.75, 28.03, 7.07, 20.57), new Array(6.63, 16.40, 6.38, 22.51)) },
-  { name: 'León', cRa: 10.6, cDec: 16.0, lines: new Array(new Array(10.14, 11.97, 10.12, 16.76), new Array(10.12, 16.76, 10.33, 19.84), new Array(10.33, 19.84, 10.28, 23.42), new Array(10.28, 23.42, 9.76, 23.77), new Array(10.33, 19.84, 11.24, 20.52), new Array(11.24, 20.52, 11.82, 14.57), new Array(11.82, 14.57, 10.14, 11.97)) },
-  { name: 'Cisne', cRa: 20.4, cDec: 40.0, lines: new Array(new Array(20.69, 45.28, 20.37, 40.26), new Array(20.37, 40.26, 19.51, 27.96), new Array(19.75, 45.13, 20.37, 40.26), new Array(20.37, 40.26, 20.77, 33.97)) },
-  { name: 'Lira', cRa: 18.8, cDec: 36.0, lines: new Array(new Array(18.62, 38.78, 18.74, 37.60), new Array(18.74, 37.60, 18.98, 36.90), new Array(18.98, 36.90, 18.91, 32.69), new Array(18.91, 32.69, 18.83, 33.36), new Array(18.83, 33.36, 18.74, 37.60)) },
-  { name: 'Escorpio', cRa: 16.8, cDec: -30.0, lines: new Array(new Array(16.09, -19.81, 16.00, -22.62), new Array(16.00, -22.62, 15.98, -26.11), new Array(16.00, -22.62, 16.49, -26.43), new Array(16.49, -26.43, 16.84, -34.29), new Array(16.84, -34.29, 17.20, -43.24), new Array(17.20, -43.24, 17.62, -42.99)) },
-  { name: 'Sagitario', cRa: 18.7, cDec: -28.0, lines: new Array(new Array(18.35, -29.83, 18.46, -25.42), new Array(18.46, -25.42, 18.92, -26.30), new Array(18.92, -26.30, 19.04, -29.88), new Array(19.04, -29.88, 18.35, -29.83)) },
-  { name: 'Pegaso', cRa: 23.0, cDec: 22.0, lines: new Array(new Array(23.06, 15.21, 23.08, 28.08), new Array(23.08, 28.08, 0.14, 29.09), new Array(0.14, 29.09, 0.22, 15.18), new Array(0.22, 15.18, 23.06, 15.21)) }
+const cropFactors = { ff: 1.0, apsc: 1.5, m43: 2.0 };
+const sensorNames = { ff: 'Full Frame', apsc: 'APS-C', m43: 'Micro 4/3' };
+let currentFocal = 50;
+let camStep = 0;
+const camOpacities = new Array(0, 0.45, 0.85);
+const camLabels = new Array('📷 Cámara: OFF', '📷 Cámara: 45%', '📷 Cámara: 85%');
+let camStreamStarted = false;
+let surveyIdx = 0;
+const surveys = new Array(
+  { id: 'P/DSS2/color', name: '🌌 Cielo Real DSS2' },
+  { id: 'P/Mellinger/color', name: '✨ Vía Láctea Panorámica' },
+  { id: 'P/2MASS/color', name: '🔥 Infrarrojo 2MASS' }
 );
 
-const BG_STARS = new Array();
-(function() {
-  let s = 918273;
-  const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
-  for (let i = 0; i < 260; i++) {
-    BG_STARS.push({ ra: rnd() * 24, dec: Math.asin(rnd() * 2 - 1) * 180 / Math.PI, r: 0.6 + rnd() * 1.1, a: 0.25 + rnd() * 0.55 });
+window.addEventListener('load', () => {
+  if (typeof A !== 'undefined') {
+    A.init.then(() => {
+      aladin = A.aladin('#aladin-lite-div', {
+        survey: 'P/DSS2/color',
+        fov: 65,
+        target: 'M42',
+        cooFrame: 'ICRSd',
+        showReticle: true,
+        reticleColor: '#38bdf8',
+        reticleSize: 22,
+        showCooGrid: true,
+        cooGridColor: 'rgba(56, 189, 248, 0.18)',
+        showControls: false,
+        showLayersControl: false,
+        showGotoControl: false,
+        showZoomControl: false,
+        showFullscreenControl: false
+      });
+
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('target')) gotoObject(params.get('target'), 6);
+      if (params.get('focal')) setFocalDirect(parseFloat(params.get('focal')));
+      updateSensorFrame();
+    });
   }
-})();
-const GALACTIC_NODES = new Array(
-  { ra: 0.9, dec: 60.5, w: 0.5 }, { ra: 2.5, dec: 58.0, w: 0.55 },
-  { ra: 4.2, dec: 48.0, w: 0.48 }, { ra: 5.5, dec: 32.0, w: 0.42 },
-  { ra: 6.6, dec: 12.0, w: 0.42 }, { ra: 7.5, dec: -12.0, w: 0.5 },
-  { ra: 8.8, dec: -38.0, w: 0.65 }, { ra: 10.7, dec: -59.0, w: 0.8 },
-  { ra: 12.8, dec: -62.5, w: 0.9 }, { ra: 15.2, dec: -55.0, w: 1.0 },
-  { ra: 16.8, dec: -42.0, w: 1.2 }, { ra: 17.76, dec: -29.0, w: 1.45 },
-  { ra: 18.3, dec: -16.0, w: 1.25 }, { ra: 18.9, dec: -2.0, w: 1.05 },
-  { ra: 19.6, dec: 14.0, w: 0.92 }, { ra: 20.3, dec: 30.0, w: 0.85 },
-  { ra: 21.1, dec: 44.0, w: 0.72 }, { ra: 22.3, dec: 54.0, w: 0.58 },
-  { ra: 23.6, dec: 59.5, w: 0.5 }
-);
+});
 
-const mwImg = new Image();
-let mwImgReady = false;
-mwImg.onload = () => { mwImgReady = true; };
-mwImg.src = "milkyway.jpg";
-
-function drawTexturedQuad(ctx, img, sx, sy, sw, sh, p0, p1, p2, p3) {
-  const drawTri = (x0, y0, x1, y1, x2, y2, u0, v0, u1, v1, u2, v2) => {
-    ctx.save();
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.closePath(); ctx.clip();
-    const denom = (u0 * (v1 - v2) - v0 * (u1 - u2) + (u1 * v2 - u2 * v1));
-    if (Math.abs(denom) < 1e-5) { ctx.restore(); return; }
-    const a = (x0 * (v1 - v2) - v0 * (x1 - x2) + (x1 * v2 - x2 * v1)) / denom;
-    const b = (y0 * (v1 - v2) - v0 * (y1 - y2) + (y1 * v2 - y2 * v1)) / denom;
-    const c = (u0 * (x1 - x2) - x0 * (u1 - u2) + (x1 * u2 - x2 * u1)) / denom;
-    const d = (u0 * (y1 - y2) - y0 * (u1 - u2) + (y1 * u2 - y2 * u1)) / denom;
-    const e = (u0 * (v1 * x2 - v2 * x1) - v0 * (u1 * x2 - u2 * x1) + x0 * (u1 * v2 - u2 * v1)) / denom;
-    const f = (u0 * (v1 * y2 - v2 * y1) - v0 * (u1 * y2 - u2 * y1) + y0 * (u1 * v2 - u2 * v1)) / denom;
-    ctx.transform(a, b, c, d, e, f); ctx.drawImage(img, 0, 0); ctx.restore();
-  };
-  drawTri(p0.x, p0.y, p1.x, p1.y, p2.x, p2.y, sx, sy, sx + sw, sy, sx + sw, sy + sh);
-  drawTri(p0.x, p0.y, p2.x, p2.y, p3.x, p3.y, sx, sy, sx + sw, sy + sh, sx, sy + sh);
-}
-
-function drawMilkyWayReal(ctx, now, w, h, hFovDeg) {
-  if (!mwImgReady || !mwImg.naturalWidth) return;
-  const proj = GALACTIC_NODES.map(n => {
-    const hz = raDecToHorizontal(now, n.ra, n.dec, userPos.lat, userPos.lon);
-    return { w: n.w, pt: projectToScreen(hz.az, hz.el, w, h, hFovDeg) };
+function gotoObject(name, fovDeg) {
+  if (!aladin) return;
+  document.getElementById('coords-pill').innerText = `🎯 Centrando: ${name}...`;
+  aladin.gotoObject(name, {
+    success: () => {
+      if (fovDeg) aladin.setFoV(fovDeg);
+      document.getElementById('coords-pill').innerText = `✅ ${name} centrado`;
+    },
+    error: () => {
+      document.getElementById('coords-pill').innerText = `⚠️ No encontrado: ${name}`;
+    }
   });
-  const halfH = Math.max(48, 20 * (w / hFovDeg));
-  ctx.save();
-  ctx.globalCompositeOperation = 'screen';
-  ctx.globalAlpha = 0.9;
-  const segs = proj.length - 1, sW = mwImg.naturalWidth / segs, sH = mwImg.naturalHeight;
-  for (let i = 0; i < segs; i++) {
-    const a = proj.at(i), b = proj.at(i + 1);
-    if ((!a.pt.inFront && !b.pt.inFront) || Math.abs(a.pt.x - b.pt.x) > w * 1.4) continue;
-    const dx = b.pt.x - a.pt.x, dy = b.pt.y - a.pt.y, len = Math.hypot(dx, dy) || 1;
-    const nx = -dy / len, ny = dx / len;
-    const hA = halfH * Math.max(0.8, a.w * 0.95), hB = halfH * Math.max(0.8, b.w * 0.95);
-    drawTexturedQuad(ctx, mwImg, i * sW, 0, sW, sH,
-      { x: a.pt.x + nx * hA, y: a.pt.y + ny * hA }, { x: b.pt.x + nx * hB, y: b.pt.y + ny * hB },
-      { x: b.pt.x - nx * hB, y: b.pt.y - ny * hB }, { x: a.pt.x - nx * hA, y: a.pt.y - ny * hA });
+}
+
+function searchUniverse() {
+  const val = document.getElementById('skySearchInput').value.trim();
+  if (!val) return;
+  document.getElementById('skySearchInput').blur();
+  const fov = Math.max(1.2, getHorizontalFOVDeg(getEffectiveFF()) * 1.4);
+  gotoObject(val, fov);
+}
+
+function toggleSurvey() {
+  if (!aladin) return;
+  surveyIdx = (surveyIdx + 1) % surveys.length;
+  const s = surveys.at(surveyIdx);
+  aladin.setImageSurvey(s.id);
+  document.getElementById('survey-btn').innerText = s.name;
+}
+
+async function toggleLiveCam() {
+  camStep = (camStep + 1) % 3;
+  const video = document.getElementById('camVideo');
+  const btn = document.getElementById('cam-btn');
+  btn.innerText = camLabels.at(camStep);
+  btn.classList.toggle('active', camStep > 0);
+
+  if (camStep > 0 && !camStreamStarted) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: false
+      });
+      video.srcObject = stream;
+      await video.play().catch(() => {});
+      camStreamStarted = true;
+    } catch (e) {
+      btn.innerText = '⚠️ Sin cámara';
+      camStep = 0;
+      return;
+    }
   }
-  ctx.restore();
-}
-
-function getPlanetHorizontal(date, planetId, latDeg, lonDeg) {
-  const rad = Math.PI / 180, d = (date.valueOf() / 86400000 + 2440587.5) - 2451545.0;
-  const planets = {
-    mercury: { N: 48.3313 + 3.24587e-5 * d, i: 7.0047 + 5.00e-8 * d, w: 29.1241 + 1.01444e-5 * d, a: 0.387098, e: 0.205635 + 5.59e-10 * d, M: 168.6562 + 4.0923344368 * d },
-    venus:   { N: 76.6799 + 2.46590e-5 * d, i: 3.3946 + 2.75e-8 * d, w: 54.8910 + 1.38374e-5 * d, a: 0.723330, e: 0.006773 - 1.302e-9 * d, M: 48.0052 + 1.6021302244 * d },
-    mars:    { N: 49.5574 + 2.11081e-5 * d, i: 1.8497 - 1.78e-8 * d, w: 286.5016 + 2.92961e-5 * d, a: 1.523688, e: 0.093405 + 2.516e-9 * d, M: 18.6021 + 0.5240207766 * d },
-    jupiter: { N: 100.4542 + 2.76854e-5 * d, i: 1.3030 - 1.557e-7 * d, w: 273.8777 + 1.64505e-5 * d, a: 5.20256, e: 0.048498 + 4.469e-9 * d, M: 19.8950 + 0.0830853001 * d },
-    saturn:  { N: 113.6634 + 2.38980e-5 * d, i: 2.4886 - 1.081e-7 * d, w: 339.3939 + 2.97661e-5 * d, a: 9.55475, e: 0.055546 - 9.499e-9 * d, M: 316.9670 + 0.0334442282 * d }
-  };
-  const wSun = (282.9404 + 4.70935e-5 * d) * rad, eSun = 0.016709 - 1.151e-9 * d;
-  const MSun = ((356.0470 + 0.9856002585 * d) % 360) * rad;
-  const ESun = MSun + eSun * Math.sin(MSun) * (1 + eSun * Math.cos(MSun));
-  const xvSun = Math.cos(ESun) - eSun, yvSun = Math.sqrt(1 - eSun * eSun) * Math.sin(ESun);
-  const lSun = Math.atan2(yvSun, xvSun) + wSun, rSun = Math.hypot(xvSun, yvSun);
-  const xs = rSun * Math.cos(lSun), ys = rSun * Math.sin(lSun);
-  const p = planets[planetId], N = p.N * rad, inc = p.i * rad, w = p.w * rad;
-  const M = ((p.M % 360 + 360) % 360) * rad;
-  let E = M + p.e * Math.sin(M) * (1 + p.e * Math.cos(M));
-  for (let k = 0; k < 3; k++) E = E - (E - p.e * Math.sin(E) - M) / (1 - p.e * Math.cos(E));
-  const xv = p.a * (Math.cos(E) - p.e), yv = p.a * (Math.sqrt(1 - p.e * p.e) * Math.sin(E));
-  const v = Math.atan2(yv, xv), r = Math.hypot(xv, yv);
-  const xh = r * (Math.cos(N) * Math.cos(v + w) - Math.sin(N) * Math.sin(v + w) * Math.cos(inc));
-  const yh = r * (Math.sin(N) * Math.cos(v + w) + Math.cos(N) * Math.sin(v + w) * Math.cos(inc));
-  const zh = r * (Math.sin(v + w) * Math.sin(inc));
-  const xg = xh + xs, yg = yh + ys, zg = zh, ecl = 23.4393 * rad;
-  const yeq = yg * Math.cos(ecl) - zg * Math.sin(ecl), zeq = yg * Math.sin(ecl) + zg * Math.cos(ecl);
-  return raDecToHorizontal(date, ((Math.atan2(yeq, xg) / rad) / 15 + 24) % 24, Math.atan2(zeq, Math.hypot(xg, yeq)) / rad, latDeg, lonDeg);
-}
-
-function raDecToHorizontal(date, raHours, decDeg, latDeg, lonDeg) {
-  const rad = Math.PI / 180, d = (date.valueOf() / 86400000 + 2440587.5) - 2451545.0;
-  let lstHours = ((18.697374558 + 24.06570982441908 * d) % 24 + lonDeg / 15) % 24;
-  if (lstHours < 0) lstHours += 24;
-  const haRad = (lstHours - raHours) * 15 * rad, decRad = decDeg * rad, latRad = latDeg * rad;
-  const altRad = Math.asin(Math.max(-1, Math.min(1, Math.sin(decRad) * Math.sin(latRad) + Math.cos(decRad) * Math.cos(latRad) * Math.cos(haRad))));
-  const y = -Math.sin(haRad) * Math.cos(decRad);
-  const x = Math.sin(decRad) * Math.cos(latRad) - Math.cos(decRad) * Math.sin(latRad) * Math.cos(haRad);
-  return { az: (Math.atan2(y, x) / rad + 360) % 360, el: altRad / rad };
-}
-
-function resolveBodyHorizontal(item, date) {
-  if (item.dynamic === 'sun') { const p = SunCalc.getPosition(date, userPos.lat, userPos.lon); return { az: ((p.azimuth * 180 / Math.PI) + 180 + 360) % 360, el: p.altitude * 180 / Math.PI }; }
-  if (item.dynamic === 'moon') { const p = SunCalc.getMoonPosition(date, userPos.lat, userPos.lon); return { az: ((p.azimuth * 180 / Math.PI) + 180 + 360) % 360, el: p.altitude * 180 / Math.PI }; }
-  if (item.dynamic) return getPlanetHorizontal(date, item.dynamic, userPos.lat, userPos.lon);
-  return raDecToHorizontal(date, item.ra, item.dec, userPos.lat, userPos.lon);
-}
-function onSearchInput(query) {
-  const box = document.getElementById('searchResults'), q = query.trim().toLowerCase();
-  if (!q) { box.classList.remove('active'); return; }
-  const matches = CELESTIAL_CATALOG.filter(c => c.name.toLowerCase().includes(q) || c.type.toLowerCase().includes(q));
-  box.innerHTML = matches.length ? matches.slice(0, 8).map(m => `<div class="search-item" onclick="inspectBodyById('${m.id}', true)"><strong>${m.name}</strong><span style="font-size:0.7rem; color:var(--accent);">${m.type}</span></div>`).join('') : `<div class="search-item" style="color:var(--muted);">Sin resultados</div>`;
-  box.classList.add('active');
-}
-
-function inspectBodyById(id, autoGuide = false) {
-  inspectedId = id;
-  if (autoGuide) guidingId = id;
-  document.getElementById('searchResults').classList.remove('active');
-  document.getElementById('celestialSearch').blur();
-  document.getElementById('astro-card').classList.add('active');
-}
-
-function closeAstroCard() {
-  inspectedId = null; guidingId = null;
-  document.getElementById('astro-card').classList.remove('active');
-}
-
-function toggleGuideForInspected() {
-  if (!inspectedId) return;
-  guidingId = (guidingId === inspectedId) ? null : inspectedId;
-}
-
-function centerInspectedInTouchMode() {
-  if (!inspectedId) return;
-  const item = CELESTIAL_CATALOG.find(c => c.id === inspectedId);
-  if (!item) return;
-  guidingId = inspectedId;
-  const hz = resolveBodyHorizontal(item, new Date());
-  controlMode = 'touch';
-  document.getElementById('mode-btn').innerText = '👆 Táctil';
-  camAzimuth = hz.az;
-  camElevation = Math.max(-85, Math.min(85, hz.el));
-  manualAzOffset = 0;
-  manualElOffset = 0;
-}
-
-function toggleControlMode() {
-  controlMode = controlMode === 'gyro' ? 'touch' : 'gyro';
-  document.getElementById('mode-btn').innerText = controlMode === 'gyro' ? '🧭 Giroscopio' : '👆 Táctil';
+  video.style.opacity = camOpacities.at(camStep);
 }
 
 function toggleRedNight() {
   document.body.classList.toggle('red-night');
 }
 
-function cycleCamOpacity() {
-  camOpacityStep = (camOpacityStep + 1) % 3;
-  document.getElementById('camVideo').style.opacity = camOpacities.at(camOpacityStep);
-  document.getElementById('cam-btn').innerText = camLabels.at(camOpacityStep);
-}
-async function startSkyApp() {
-  document.getElementById('start-overlay').style.display = 'none';
-  initCanvasTouchInteraction(); startGPS(); await initCamera(); await initFusionSensors();
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('target')) inspectBodyById(params.get('target').toLowerCase(), true);
-  if (params.get('focal')) setFocalDirect(parseFloat(params.get('focal')));
-  requestAnimationFrame(renderSkyLoop);
+function setSensor(type) {
+  sensorType = type;
+  document.querySelectorAll('.sensor-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('sens-' + type).classList.add('active');
+  updateSensorFrame();
 }
 
-function startGPS() {
-  if ("geolocation" in navigator) navigator.geolocation.watchPosition(pos => { userPos.lat = pos.coords.latitude; userPos.lon = pos.coords.longitude; }, () => {}, { enableHighAccuracy: true });
-}
-
-async function initCamera() {
-  const video = document.getElementById('camVideo');
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-    video.srcObject = stream; await video.play().catch(() => {});
-    const tracks = stream.getVideoTracks();
-    videoTrack = tracks.length > 0 ? (tracks.item ? tracks.item(0) : tracks.at(0)) : null;
-    if (videoTrack && typeof videoTrack.getCapabilities === 'function') {
-      const caps = videoTrack.getCapabilities(), settings = videoTrack.getSettings ? videoTrack.getSettings() : {};
-      if (caps.zoom) { hardwareZoomSupported = true; maxHardwareZoom = caps.zoom.max || 1; }
-      if (settings.focalLength && settings.focalLength > 1 && settings.focalLength < 15) {
-        const estFF = Math.round(settings.focalLength * 3.8);
-        if (estFF >= 18 && estFF <= 35) nativePhoneFFEquiv = estFF;
-      }
-    }
-    setFocalDirect(nativePhoneFFEquiv);
-  } catch (e) {}
-}
-
-async function initFusionSensors() {
-  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-    try { await DeviceOrientationEvent.requestPermission(); } catch (e) {}
-  }
-
-  let sensorFusionActive = false;
-  if ('AbsoluteOrientationSensor' in window) {
-    try {
-      const sensor = new AbsoluteOrientationSensor({ frequency: 60, referenceFrame: 'device' });
-      sensor.addEventListener('reading', () => {
-        if (controlMode !== 'gyro' || !sensor.quaternion) return;
-        sensorFusionActive = true;
-        const q = sensor.quaternion;
-        const qx = q.at(0), qy = q.at(1), qz = q.at(2), qw = q.at(3);
-        const vx = -2 * (qx * qz + qw * qy);
-        const vy = -2 * (qy * qz - qw * qx);
-        const vz = -(1 - 2 * (qx * qx + qy * qy));
-        const az = (Math.atan2(vx, vy) * 180 / Math.PI + 360) % 360;
-        const el = Math.asin(Math.max(-1, Math.min(1, vz))) * 180 / Math.PI;
-        camAzimuth = az; camElevation = el;
-      });
-      sensor.start();
-    } catch (e) {}
-  }
-
-  const degToRad = Math.PI / 180, radToDeg = 180 / Math.PI;
-  const handleFallback = (e) => {
-    if (sensorFusionActive || controlMode !== 'gyro' || e.beta === null || e.gamma === null) return;
-    const screenAngle = (window.screen && window.screen.orientation) ? window.screen.orientation.angle : (window.orientation || 0);
-    const alphaVal = typeof e.webkitCompassHeading === 'number' ? (360 - e.webkitCompassHeading) % 360 : e.alpha;
-    if (alphaVal === null || isNaN(alphaVal)) return;
-    const a = alphaVal * degToRad, b = e.beta * degToRad, g = e.gamma * degToRad;
-    const cA = Math.cos(a), sA = Math.sin(a), cB = Math.cos(b), sB = Math.sin(b), cG = Math.cos(g), sG = Math.sin(g);
-    const vx = -cA * sG - sA * sB * cG, vy = -sA * sG + cA * sB * cG, vz = -cB * cG;
-    const finalAz = (Math.atan2(vx, vy) * radToDeg + screenAngle + 360) % 360;
-    const finalEl = Math.asin(Math.max(-1, Math.min(1, vz))) * radToDeg;
-    let diffAz = finalAz - camAzimuth;
-    if (diffAz > 180) diffAz -= 360; if (diffAz < -180) diffAz += 360;
-    camAzimuth = (camAzimuth + diffAz * 0.22 + 360) % 360;
-    camElevation += (finalEl - camElevation) * 0.22;
-  };
-  window.addEventListener('deviceorientationabsolute', handleFallback, true);
-  window.addEventListener('deviceorientation', handleFallback, true);
-}
-
-function initCanvasTouchInteraction() {
-  const canvas = document.getElementById('skyCanvas');
-  let dragging = false, moved = false, startX = 0, startY = 0, lastX = 0, lastY = 0;
-  canvas.addEventListener('pointerdown', e => { dragging = true; moved = false; startX = lastX = e.clientX; startY = lastY = e.clientY; });
-  canvas.addEventListener('pointermove', e => {
-    if (!dragging) return;
-    const dx = e.clientX - lastX, dy = e.clientY - lastY;
-    if (Math.hypot(e.clientX - startX, e.clientY - startY) > 6) moved = true;
-    const degPerPx = getHorizontalFOVDeg(getEffectiveFF()) / Math.max(300, window.innerWidth);
-    if (controlMode === 'touch') {
-      camAzimuth = (camAzimuth - dx * degPerPx + 360) % 360;
-      camElevation = Math.max(-85, Math.min(85, camElevation + dy * degPerPx));
-    } else {
-      manualAzOffset = (manualAzOffset - dx * degPerPx + 360) % 360;
-      manualElOffset = Math.max(-45, Math.min(45, manualElOffset + dy * degPerPx));
-    }
-    lastX = e.clientX; lastY = e.clientY;
-  });
-  canvas.addEventListener('pointerup', e => {
-    dragging = false;
-    if (!moved) {
-      let best = null, minD = 36;
-      lastRenderedItems.forEach(r => { const d = Math.hypot(r.x - e.clientX, r.y - e.clientY); if (d < minD) { minD = d; best = r.id; } });
-      if (best) inspectBodyById(best, false);
-    }
-  });
-}
-
-function setSensor(type) { sensorType = type; document.querySelectorAll('.sensor-btn').forEach(b => b.classList.remove('active')); document.getElementById('sens-' + type).classList.add('active'); updateFocalUI(); }
 function sliderToFocal(val) { return 8 * Math.pow(600 / 8, val / 1000); }
 function focalToSlider(focal) { return Math.round(1000 * Math.log(Math.max(8, Math.min(600, focal)) / 8) / Math.log(600 / 8)); }
-function onSliderChange(val) { currentFocal = sliderToFocal(parseFloat(val)); updateFocalUI(); }
-function setFocalDirect(mm) { currentFocal = mm; document.getElementById('focalSlider').value = focalToSlider(mm); updateFocalUI(); }
+function onSliderChange(val) { currentFocal = sliderToFocal(parseFloat(val)); updateSensorFrame(); }
+function setFocalDirect(mm) { currentFocal = mm; document.getElementById('focalSlider').value = focalToSlider(mm); updateSensorFrame(); }
 function getEffectiveFF() { return currentFocal * cropFactors[sensorType]; }
 function getHorizontalFOVDeg(ffFocal) { return 2 * Math.atan(36 / (2 * ffFocal)) * 180 / Math.PI; }
-function updateFocalUI() {
-  const effFF = getEffectiveFF(), fov = getHorizontalFOVDeg(effFF);
-  document.getElementById('focal-display').innerText = `${currentFocal < 20 ? currentFocal.toFixed(1) : Math.round(currentFocal)} mm`;
-  document.getElementById('equiv-display').innerText = `(${sensorNames[sensorType]} · FF: ${Math.round(effFF)}mm · FOV: ${fov.toFixed(1)}°)`;
-  const video = document.getElementById('camVideo'), zoomRatio = Math.tan((getHorizontalFOVDeg(nativePhoneFFEquiv) * Math.PI / 180) / 2) / Math.tan((fov * Math.PI / 180) / 2);
-  if (zoomRatio >= 1 && hardwareZoomSupported && videoTrack && maxHardwareZoom > 1) {
-    const hwTarget = Math.min(maxHardwareZoom, zoomRatio);
-    videoTrack.applyConstraints({ advanced: new Array({ zoom: hwTarget }) }).catch(() => {});
-    video.style.transform = `scale(${Math.min(8, zoomRatio / hwTarget).toFixed(3)})`;
-  } else {
-    if (hardwareZoomSupported && videoTrack) videoTrack.applyConstraints({ advanced: new Array({ zoom: 1 }) }).catch(() => {});
-    video.style.transform = `scale(${Math.max(0.32, Math.min(10, zoomRatio)).toFixed(3)})`;
+function getVerticalFOVDeg(ffFocal) { return 2 * Math.atan(24 / (2 * ffFocal)) * 180 / Math.PI; }
+
+function updateSensorFrame() {
+  const effFF = getEffectiveFF();
+  const hFov = getHorizontalFOVDeg(effFF);
+  const vFov = getVerticalFOVDeg(effFF);
+  const fStr = currentFocal < 20 ? currentFocal.toFixed(1) : Math.round(currentFocal);
+
+  document.getElementById('focal-display').innerText = `${fStr} mm`;
+  document.getElementById('equiv-display').innerText = `(${sensorNames[sensorType]} · ${hFov.toFixed(1)}° × ${vFov.toFixed(1)}°)`;
+  document.getElementById('sensorLabel').innerText = `${sensorNames[sensorType]} · ${fStr}mm (${hFov.toFixed(1)}°×${vFov.toFixed(1)}°)`;
+
+  if (aladin) {
+    const skyFov = Math.min(130, Math.max(1.2, hFov * 1.45));
+    aladin.setFoV(skyFov);
   }
+
+  const box = document.getElementById('sensorBox');
+  const maxW = window.innerWidth * 0.82;
+  const maxH = window.innerHeight * 0.44;
+  let boxW = maxW;
+  let boxH = boxW * (2 / 3);
+  if (boxH > maxH) {
+    boxH = maxH;
+    boxW = boxH * 1.5;
+  }
+  box.style.width = `${Math.round(boxW)}px`;
+  box.style.height = `${Math.round(boxH)}px`;
 }
-function projectToScreen(targetAz, targetEl, width, height, hFovDeg) {
-  const effAz = (camAzimuth + manualAzOffset + 360) % 360, effEl = Math.max(-89, Math.min(89, camElevation + manualElOffset));
-  let dAz = targetAz - effAz;
-  if (dAz > 180) dAz -= 360; if (dAz < -180) dAz += 360;
-  const dAzCorrected = dAz * Math.cos(effEl * Math.PI / 180), dEl = targetEl - effEl, pxPerDeg = width / hFovDeg;
-  return { x: (width / 2) + dAzCorrected * pxPerDeg, y: (height / 2) - dEl * pxPerDeg, dAz, dEl, pxPerDeg, inFront: Math.abs(dAz) < 115 };
-}
 
-function renderSkyLoop() {
-  const canvas = document.getElementById('skyCanvas');
-  if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
-  const ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
-  ctx.clearRect(0, 0, w, h);
-  const now = new Date(), hFovDeg = getHorizontalFOVDeg(getEffectiveFF());
-  const effAz = (camAzimuth + manualAzOffset + 360) % 360, effEl = Math.max(-89, Math.min(89, camElevation + manualElOffset));
-  drawMilkyWayReal(ctx, now, w, h, hFovDeg);
-
-
-  // Estrellas de fondo realistas
-  BG_STARS.forEach(s => {
-    const hz = raDecToHorizontal(now, s.ra, s.dec, userPos.lat, userPos.lon);
-    if (hz.el < -2) return;
-    const pt = projectToScreen(hz.az, hz.el, w, h, hFovDeg);
-    if (pt.inFront && pt.x > 0 && pt.x < w && pt.y > 0 && pt.y < h) {
-      ctx.fillStyle = `rgba(226, 232, 240, ${s.a})`;
-      ctx.beginPath(); ctx.arc(pt.x, pt.y, s.r, 0, Math.PI * 2); ctx.fill();
-    }
-  });
-
-  // Horizonte 0° y cardinales
-  const horizonY = (h / 2) + effEl * (w / hFovDeg);
-  if (horizonY > -40 && horizonY < h + 40) {
-    ctx.strokeStyle = 'rgba(16, 185, 129, 0.55)'; ctx.lineWidth = 1.5; ctx.setLineDash(new Array(6, 5));
-    ctx.beginPath(); ctx.moveTo(0, horizonY); ctx.lineTo(w, horizonY); ctx.stroke(); ctx.setLineDash(new Array());
-    const cardinals = new Array({ az: 0, lbl: 'N' }, { az: 45, lbl: 'NE' }, { az: 90, lbl: 'E' }, { az: 135, lbl: 'SE' }, { az: 180, lbl: 'S' }, { az: 225, lbl: 'SO' }, { az: 270, lbl: 'O' }, { az: 315, lbl: 'NO' });
-    ctx.font = '800 12px system-ui'; ctx.textAlign = 'center';
-    cardinals.forEach(c => { const pt = projectToScreen(c.az, 0, w, h, hFovDeg); if (pt.inFront && pt.x > 0 && pt.x < w) { ctx.fillStyle = c.lbl === 'N' ? '#10b981' : '#94a3b8'; ctx.fillText(c.lbl, pt.x, horizonY - 6); } });
-  }
-
-  // Constelaciones estilo Sky Tonight
-  CONSTELLATIONS.forEach(con => {
-    ctx.strokeStyle = 'rgba(96, 165, 250, 0.48)'; ctx.lineWidth = 1.4;
-    con.lines.forEach(seg => {
-      const h1 = raDecToHorizontal(now, seg.at(0), seg.at(1), userPos.lat, userPos.lon), h2 = raDecToHorizontal(now, seg.at(2), seg.at(3), userPos.lat, userPos.lon);
-      const p1 = projectToScreen(h1.az, h1.el, w, h, hFovDeg), p2 = projectToScreen(h2.az, h2.el, w, h, hFovDeg);
-      if (p1.inFront && p2.inFront) { ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke(); }
-    });
-    const hc = raDecToHorizontal(now, con.cRa, con.cDec, userPos.lat, userPos.lon), pc = projectToScreen(hc.az, hc.el, w, h, hFovDeg);
-    if (pc.inFront && pc.x > 10 && pc.x < w - 10 && pc.y > 50 && pc.y < h - 140) { ctx.fillStyle = 'rgba(147, 197, 253, 0.82)'; ctx.font = '700 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText(con.name.toUpperCase(), pc.x, pc.y); }
-  });
-
-  lastRenderedItems = new Array();
-  let guideObj = null, inspectedObj = null;
-
-  CELESTIAL_CATALOG.forEach(item => {
-    const hz = resolveBodyHorizontal(item, now), pt = projectToScreen(hz.az, hz.el, w, h, hFovDeg);
-    if (item.id === guidingId) guideObj = { item, hz, pt };
-    if (item.id === inspectedId) inspectedObj = { item, hz, pt };
-    if (!pt.inFront || pt.x < -30 || pt.x > w + 30 || pt.y < -30 || pt.y > h + 30) return;
-    lastRenderedItems.push({ id: item.id, x: pt.x, y: pt.y });
-
-    ctx.save(); if (hz.el < 0) ctx.globalAlpha = 0.35;
-    if (item.polar) {
-      ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(pt.x, pt.y, 13, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = '#10b981'; ctx.beginPath(); ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2); ctx.fill();
-      ctx.font = '800 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('⭐ POLAR (Norte)', pt.x, pt.y - 18);
-    } else if (item.dynamic === 'sun' || item.dynamic === 'moon') {
-      const r = Math.max(12, 0.265 * pt.pxPerDeg); ctx.fillStyle = item.dynamic === 'sun' ? 'rgba(251, 191, 36, 0.78)' : 'rgba(226, 232, 240, 0.78)';
-      ctx.beginPath(); ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '700 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText(item.name, pt.x, pt.y - r - 6);
-    } else if (item.dynamic) {
-      ctx.fillStyle = item.col || '#fde047'; ctx.beginPath(); ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2); ctx.fill();
-      ctx.font = '700 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText(`🪐 ${item.name}`, pt.x, pt.y - 11);
-    } else if (item.dso) {
-      ctx.strokeStyle = item.col || '#c084fc'; ctx.lineWidth = 1.8; ctx.strokeRect(pt.x - 7, pt.y - 7, 14, 14);
-      ctx.fillStyle = '#e9d5ff'; ctx.font = '700 10px system-ui'; ctx.textAlign = 'center'; ctx.fillText(item.name, pt.x, pt.y - 11);
-    } else {
-      const r = Math.max(2.3, 4.8 - (item.mag || 1) * 0.85); ctx.fillStyle = item.col || '#fff'; ctx.beginPath(); ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2); ctx.fill();
-      if (hFovDeg < 60 || (item.mag && item.mag < 1.2)) { ctx.fillStyle = 'rgba(248, 250, 252, 0.9)'; ctx.font = '600 10px system-ui'; ctx.textAlign = 'center'; ctx.fillText(item.name.split(' ').at(0), pt.x, pt.y - r - 5); }
-    }
-    ctx.restore();
-  });
-
-  // Actualizar Ficha de Astro inspeccionado
-  if (inspectedObj) {
-    const { item, hz } = inspectedObj;
-    document.getElementById('card-title').innerText = item.name;
-    document.getElementById('card-meta').innerText = `${item.type} · Az: ${hz.az.toFixed(1)}° · Altura: ${hz.el.toFixed(1)}° (${hz.el > 0 ? 'Visible' : 'Bajo horizonte'})`;
-    const gBtn = document.getElementById('card-guide-btn');
-    gBtn.innerText = guidingId === item.id ? '⏹️ Detener Guía' : '🎯 Activar Flecha Guía';
-    gBtn.style.background = guidingId === item.id ? '#334155' : 'var(--target)';
-  }
-
-  // Flecha dirigible de guía
-  if (guideObj) {
-    const { pt } = guideObj;
-    if (pt.inFront && pt.x > 25 && pt.x < w - 25 && pt.y > 95 && pt.y < h - 180) {
-      ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(pt.x, pt.y, 22, 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash(new Array(4, 4)); ctx.beginPath(); ctx.moveTo(w / 2, h / 2); ctx.lineTo(pt.x, pt.y); ctx.stroke(); ctx.setLineDash(new Array());
-    } else {
-      const ang = Math.atan2(-pt.dEl, pt.dAz), bx = (w / 2) + Math.cos(ang) * ((w / 2) - 40), by = (h / 2) + Math.sin(ang) * Math.max(80, (h - 300) / 2);
-      ctx.save(); ctx.translate(bx, by); ctx.rotate(ang); ctx.fillStyle = '#f43f5e';
-      ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-10, -10); ctx.lineTo(-5, 0); ctx.lineTo(-10, 10); ctx.closePath(); ctx.fill(); ctx.restore();
-    }
-  }
-
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(w / 2 - 14, h / 2); ctx.lineTo(w / 2 + 14, h / 2); ctx.moveTo(w / 2, h / 2 - 14); ctx.lineTo(w / 2, h / 2 + 14); ctx.stroke();
-  const illum = typeof SunCalc !== 'undefined' ? SunCalc.getMoonIllumination(now) : { fraction: 0.5 };
-  document.getElementById('orient-pill').innerText = `🧭 Az: ${Math.round(effAz)}° · El: ${effEl.toFixed(1)}°`;
-  document.getElementById('moon-night-pill').innerText = `🌙 ${Math.round(illum.fraction * 100)}% · ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-  requestAnimationFrame(renderSkyLoop);
-}
+window.addEventListener('resize', updateSensorFrame);
+setInterval(() => {
+  document.getElementById('local-clock').innerText = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}, 1000);
 </script>
 </body>
 </html>
