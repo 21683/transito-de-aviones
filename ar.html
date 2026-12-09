@@ -441,6 +441,7 @@ async function initCamera() {
       audio: false
     });
     video.srcObject = stream;
+    await video.play().catch(() => {});
     const tracks = stream.getVideoTracks();
     videoTrack = tracks.length > 0 ? (tracks.item ? tracks.item(0) : tracks.at(0)) : null;
 
