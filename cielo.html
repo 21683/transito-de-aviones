@@ -165,10 +165,17 @@ window.addEventListener('load', () => {
         transparent: true,
         keyboard: false,
         mouse: true,
-        live: true,
+        live: false,
         fontsize: '12px'
       });
       initGyroSync();
+      document.body.addEventListener('touchstart', () => {
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          DeviceOrientationEvent.requestPermission().catch(() => {});
+        }
+      }, { once: true });
+      updateFocalUI();
+
       updateFocalUI();
       document.getElementById('status-pill').innerText = '✅ Cielo real · Gira el móvil o arrastra';
     } else {
