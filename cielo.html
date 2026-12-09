@@ -208,7 +208,9 @@ mwImg.onload = () => { mwImgReady = true; };
 mwImg.onerror = () => {
   if (!mwImg.dataset.fb) {
     mwImg.dataset.fb = "1";
-    mwImg.src = "https://wikimedia.org";
+    const base = "https://wikimedia.org";
+    const file = "thumb/6/60/ESO_-_Milky_Way.jpg/1280px-ESO_-_Milky_Way.jpg";
+    mwImg.src = base + file;
   }
 };
 mwImg.src = "milkyway.jpg";
@@ -330,11 +332,14 @@ function centerInspectedInTouchMode() {
   if (!inspectedId) return;
   const item = CELESTIAL_CATALOG.find(c => c.id === inspectedId);
   if (!item) return;
+  guidingId = inspectedId;
   const hz = resolveBodyHorizontal(item, new Date());
   controlMode = 'touch';
   document.getElementById('mode-btn').innerText = '👆 Táctil';
-  camAzimuth = hz.az; camElevation = Math.max(-85, Math.min(85, hz.el));
-  manualAzOffset = 0; manualElOffset = 0;
+  camAzimuth = hz.az;
+  camElevation = Math.max(-85, Math.min(85, hz.el));
+  manualAzOffset = 0;
+  manualElOffset = 0;
 }
 
 function toggleControlMode() {
