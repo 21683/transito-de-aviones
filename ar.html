@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -14,8 +15,8 @@
 <style>
   :root {
     --bg: #05080f;
-    --panel: rgba(11, 17, 30, 0.82);
-    --border: rgba(148, 163, 184, 0.24);
+    --panel: rgba(11, 17, 30, 0.85);
+    --border: rgba(148, 163, 184, 0.26);
     --accent: #f59e0b;
     --moon: #38bdf8;
     --live: #10b981;
@@ -28,18 +29,23 @@
   #camera-wrap { position: fixed; inset: 0; background: #000; overflow: hidden; display: flex; justify-content: center; align-items: center; }
   #camVideo { width: 100%; height: 100%; object-fit: cover; transform-origin: center center; transition: transform 0.08s linear; }
   #arCanvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+  #dragLayer { display: none; position: fixed; inset: 0; z-index: 5; touch-action: none; cursor: grab; background: rgba(245, 158, 11, 0.08); border: 3px solid var(--accent); }
+  #dragLayer.active { display: block; }
 
   .hud-top { position: fixed; top: 10px; left: 10px; right: 10px; z-index: 10; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-  .pill { background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); padding: 6px 11px; border-radius: 13px; font-size: 0.74rem; font-weight: 600; color: var(--text); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+  .pill { background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); padding: 6px 10px; border-radius: 13px; font-size: 0.73rem; font-weight: 600; color: var(--text); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
   .pill:active { transform: scale(0.95); }
+  .pill.calibrating { background: var(--accent); color: #000; border-color: #fff; font-weight: 800; }
 
   .sensor-bar { position: fixed; top: 48px; left: 10px; right: 10px; z-index: 10; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
   .sensor-group { display: flex; background: var(--panel); border: 1px solid var(--border); border-radius: 13px; padding: 3px; backdrop-filter: blur(8px); }
   .sensor-btn { background: transparent; border: none; color: var(--muted); padding: 4px 9px; border-radius: 9px; font-size: 0.7rem; font-weight: 700; cursor: pointer; }
   .sensor-btn.active { background: var(--accent); color: #000; }
 
-  .calib-group { display: flex; align-items: center; gap: 4px; background: var(--panel); border: 1px solid var(--border); border-radius: 13px; padding: 3px 7px; backdrop-filter: blur(8px); font-size: 0.7rem; }
-  .calib-btn { background: rgba(255,255,255,0.12); border: none; color: #fff; width: 22px; height: 22px; border-radius: 7px; font-weight: 800; cursor: pointer; }
+  #calib-banner { display: none; position: fixed; top: 88px; left: 12px; right: 12px; z-index: 12; background: rgba(15, 23, 42, 0.94); border: 1.5px solid var(--accent); border-radius: 16px; padding: 10px 14px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.65); }
+  #calib-banner.active { display: block; }
+  .fig8 { font-size: 1.5rem; display: inline-block; animation: swing8 2s infinite ease-in-out; color: var(--accent); font-weight: 800; }
+  @keyframes swing8 { 0%, 100% { transform: rotate(-15deg) scale(1); } 50% { transform: rotate(15deg) scale(1.15); } }
 
   .hud-bottom { position: fixed; bottom: 10px; left: 10px; right: 10px; z-index: 10; display: flex; flex-direction: column; gap: 8px; }
   .panel-card { background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 18px; padding: 10px 12px; }
@@ -55,15 +61,17 @@
   .preset-btn { flex: 1; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); color: var(--text); padding: 4px 0; border-radius: 8px; font-size: 0.68rem; font-weight: 600; cursor: pointer; }
   .preset-btn:active { background: var(--accent); color: #000; }
 
-  .time-box { padding: 8px 10px; touch-action: none; cursor: ew-resize; position: relative; }
-  .time-top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 0.72rem; }
-  .time-badge { font-weight: 700; color: var(--live); display: inline-flex; align-items: center; gap: 4px; }
+  .time-box { padding: 8px 10px; position: relative; }
+  .time-top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 4px; z-index: 15; position: relative; }
+  .time-badge { font-weight: 700; font-size: 0.68rem; color: var(--live); }
   .time-badge.manual { color: var(--accent); }
-  .time-center-btn { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 3px 10px; border-radius: 10px; font-weight: 700; font-size: 0.74rem; cursor: pointer; }
-  #timeCanvas { width: 100%; height: 48px; display: block; border-radius: 10px; background: rgba(4, 7, 15, 0.75); border: 1px solid rgba(148, 163, 184, 0.16); }
+  .time-center-btn { background: rgba(245, 158, 11, 0.2); border: 1px solid var(--accent); color: #fff; padding: 5px 10px; border-radius: 10px; font-weight: 700; font-size: 0.75rem; cursor: pointer; }
+  .time-center-btn:active { background: var(--accent); color: #000; }
+  .now-mini-btn { background: rgba(16, 185, 129, 0.2); border: 1px solid var(--live); color: var(--live); padding: 5px 8px; border-radius: 10px; font-weight: 700; font-size: 0.7rem; cursor: pointer; }
+  #timeCanvas { width: 100%; height: 48px; display: block; border-radius: 10px; background: rgba(4, 7, 15, 0.85); border: 1px solid rgba(148, 163, 184, 0.22); touch-action: none; cursor: ew-resize; }
   .time-hint { text-align: center; font-size: 0.64rem; color: var(--muted); margin-top: 4px; }
 
-  .modal-overlay { display: none; position: fixed; inset: 0; z-index: 120; background: rgba(0,0,0,0.82); backdrop-filter: blur(5px); justify-content: center; align-items: center; padding: 20px; }
+  .modal-overlay { display: none; position: fixed; inset: 0; z-index: 120; background: rgba(0,0,0,0.85); backdrop-filter: blur(5px); justify-content: center; align-items: center; padding: 20px; }
   .modal-overlay.active { display: flex; }
   .modal-card { background: #131c31; border: 1.5px solid var(--accent); border-radius: 22px; padding: 20px; width: 100%; max-width: 360px; box-shadow: 0 20px 45px rgba(0,0,0,0.75); }
   .modal-card h3 { color: var(--accent); font-size: 1.05rem; margin-bottom: 12px; text-align: center; }
@@ -85,7 +93,7 @@
 <div id="start-overlay">
   <div class="start-icon">📷☀️🌙</div>
   <div class="start-title">Ventana Realidad AR</div>
-  <div class="start-desc">Cámara en vivo con trayectoria solar/lunar, zoom 8mm–600mm y línea de tiempo infinita con calendario.</div>
+  <div class="start-desc">Cámara en vivo con trayectoria solar/lunar, calibración táctil de precisión, zoom 8mm–600mm y línea de tiempo con calendario.</div>
   <button class="start-btn" onclick="startARExperience()">Activar Cámara y Sensores</button>
   <a href="index.html" style="margin-top:16px; color:var(--muted); font-size:0.8rem; text-decoration:none;">← Volver a Astro Suite</a>
 </div>
@@ -94,11 +102,12 @@
   <video id="camVideo" autoplay playsinline muted></video>
 </div>
 <canvas id="arCanvas"></canvas>
+<div id="dragLayer"></div>
 
 <div class="hud-top">
   <a href="index.html" class="pill">← Suite</a>
-  <div id="orient-pill" class="pill">🧭 Az: --° · El: --°</div>
-  <div id="native-focal-pill" class="pill">📱 Base: ~26mm</div>
+  <div id="orient-pill" class="pill" onclick="toggleFig8Guide()">🧭 Az: --° · El: --°</div>
+  <button id="manual-cal-btn" class="pill" onclick="toggleManualDragCalib()">🎯 Ajustar Cielo</button>
 </div>
 
 <div class="sensor-bar">
@@ -107,11 +116,22 @@
     <button class="sensor-btn" id="sens-apsc" onclick="setSensor('apsc')">APS-C</button>
     <button class="sensor-btn" id="sens-m43" onclick="setSensor('m43')">M 4/3</button>
   </div>
-  <div class="calib-group" title="Calibración manual de brújula">
-    <span>🧭</span>
-    <button class="calib-btn" onclick="adjustCalib(-1)">-</button>
-    <span id="calib-val">0°</span>
-    <button class="calib-btn" onclick="adjustCalib(1)">+</button>
+  <div id="native-focal-pill" class="pill">📱 Base: ~26mm</div>
+</div>
+
+<div id="calib-banner">
+  <div id="calib-guide-auto">
+    <span class="fig8">∞</span> <strong style="font-size:0.82rem; color:var(--accent);">Calibrando brújula...</strong>
+    <p style="font-size:0.74rem; color:var(--text); margin-top:3px;">Mueve el móvil dibujando un <strong>8 en el aire</strong> girando la muñeca 2 o 3 veces, o pulsa <strong>🎯 Ajustar Cielo</strong> para mover las líneas con el dedo.</p>
+    <button onclick="hideFig8Guide()" style="margin-top:6px; background:rgba(255,255,255,0.15); border:none; color:#fff; padding:4px 12px; border-radius:8px; font-size:0.72rem; font-weight:700;">Entendido</button>
+  </div>
+  <div id="calib-guide-manual" style="display:none;">
+    <strong style="font-size:0.82rem; color:var(--accent);">✋ Arrastra la pantalla con el dedo</strong>
+    <p style="font-size:0.73rem; color:var(--text); margin-top:3px;">Desliza el dedo hasta clavar el Sol, la Luna o el horizonte sobre su posición real.</p>
+    <div style="display:flex; gap:8px; justify-content:center; margin-top:7px;">
+      <button onclick="resetManualOffsets()" style="background:#334155; border:none; color:#fff; padding:5px 12px; border-radius:8px; font-size:0.72rem; font-weight:700;">Reset 0°</button>
+      <button onclick="toggleManualDragCalib()" style="background:var(--live); border:none; color:#000; padding:5px 14px; border-radius:8px; font-size:0.72rem; font-weight:800;">✅ Fijar posición</button>
+    </div>
   </div>
 </div>
 
@@ -139,14 +159,14 @@
     </div>
   </div>
 
-  <div class="panel-card time-box" id="timeScrubberBox">
+  <div class="panel-card time-box">
     <div class="time-top-row">
       <span id="time-mode-badge" class="time-badge">● TIEMPO REAL</span>
-      <button class="time-center-btn" id="time-center-trigger" onclick="handleCenterTimeTap(event)">📅 --/--/---- · --:--</button>
-      <span id="tz-short" style="color:var(--muted); font-weight:600;">LOCAL</span>
+      <button type="button" class="time-center-btn" id="time-center-trigger" onclick="openCalendarModal()">📅 --/--/---- · --:--</button>
+      <button type="button" class="now-mini-btn" onclick="resetToNow()">Ahora</button>
     </div>
     <canvas id="timeCanvas" width="360" height="48"></canvas>
-    <div class="time-hint">Desliza para viajar en el tiempo · 1 toque centro: Calendario · 2 toques: Ahora</div>
+    <div class="time-hint">Desliza la gráfica para viajar en el tiempo · Pulsa la fecha para Calendario/Zona</div>
   </div>
 </div>
 
@@ -185,7 +205,10 @@
 let userPos = { lat: 37.362, lon: -4.849 };
 let camAzimuth = 180;
 let camElevation = 15;
-let calibOffset = 0;
+let calibAzOffset = 0;
+let calibElOffset = 0;
+let manualDragActive = false;
+
 let sensorType = 'ff';
 const cropFactors = { ff: 1.0, apsc: 1.5, m43: 2.0 };
 const sensorNames = { ff: 'Full Frame', apsc: 'APS-C', m43: 'Micro 4/3' };
@@ -202,19 +225,15 @@ let selectedTzMode = 'local';
 let isDraggingTime = false;
 let dragStartX = 0;
 let dragStartTimestamp = 0;
-let lastTapTime = 0;
+let lastCanvasTap = 0;
 
 function getActiveDate() {
-  if (isLiveTime) {
-    simulatedTimestamp = Date.now();
-  }
+  if (isLiveTime) simulatedTimestamp = Date.now();
   return new Date(simulatedTimestamp);
 }
 
 function getTzOffsetMinutes(dateObj) {
-  if (selectedTzMode === 'local') {
-    return -dateObj.getTimezoneOffset();
-  }
+  if (selectedTzMode === 'local') return -dateObj.getTimezoneOffset();
   return parseInt(selectedTzMode, 10);
 }
 
@@ -230,10 +249,9 @@ function formatDateInSelectedTZ(dateObj) {
 }
 
 function initTimeScrubber() {
-  const box = document.getElementById('timeScrubberBox');
+  const canvas = document.getElementById('timeCanvas');
 
-  const onStart = (clientX, target) => {
-    if (target && target.id === 'time-center-trigger') return;
+  const onStart = (clientX) => {
     isDraggingTime = true;
     dragStartX = clientX;
     dragStartTimestamp = getActiveDate().getTime();
@@ -242,53 +260,38 @@ function initTimeScrubber() {
   const onMove = (clientX) => {
     if (!isDraggingTime) return;
     const dx = clientX - dragStartX;
-    if (Math.abs(dx) > 4) {
+    if (Math.abs(dx) > 3) {
       isLiveTime = false;
-      const msPerPx = (12 * 3600 * 1000) / Math.max(240, box.clientWidth);
+      const msPerPx = (12 * 3600 * 1000) / Math.max(240, canvas.clientWidth);
       simulatedTimestamp = dragStartTimestamp + dx * msPerPx;
     }
   };
 
-  const onEnd = () => {
-    isDraggingTime = false;
-  };
+  const onEnd = () => { isDraggingTime = false; };
 
-  box.addEventListener('touchstart', e => {
+  canvas.addEventListener('touchstart', e => {
     const now = Date.now();
-    if (now - lastTapTime < 300) {
+    if (now - lastCanvasTap < 320) {
       resetToNow();
-      lastTapTime = 0;
+      lastCanvasTap = 0;
       return;
     }
-    lastTapTime = now;
-    if (e.touches.length === 1) onStart(e.touches.item(0).clientX, e.target);
+    lastCanvasTap = now;
+    if (e.touches.length === 1) onStart(e.touches.item(0).clientX);
   }, { passive: true });
 
-  box.addEventListener('touchmove', e => {
+  canvas.addEventListener('touchmove', e => {
     if (isDraggingTime && e.touches.length === 1) {
       e.preventDefault();
       onMove(e.touches.item(0).clientX);
     }
   }, { passive: false });
 
-  box.addEventListener('touchend', onEnd);
-
-  box.addEventListener('mousedown', e => onStart(e.clientX, e.target));
+  canvas.addEventListener('touchend', onEnd);
+  canvas.addEventListener('mousedown', e => onStart(e.clientX));
   window.addEventListener('mousemove', e => onMove(e.clientX));
   window.addEventListener('mouseup', onEnd);
-  box.addEventListener('dblclick', () => resetToNow());
-}
-
-function handleCenterTimeTap(e) {
-  e.stopPropagation();
-  const now = Date.now();
-  if (now - lastTapTime < 300) {
-    resetToNow();
-    lastTapTime = 0;
-    return;
-  }
-  lastTapTime = now;
-  openCalendarModal();
+  canvas.addEventListener('dblclick', () => resetToNow());
 }
 
 function resetToNow() {
@@ -326,14 +329,97 @@ function applyCalendarSelection() {
   }
   closeCalendarModal();
 }
+
+function toggleFig8Guide() {
+  const banner = document.getElementById('calib-banner');
+  document.getElementById('calib-guide-auto').style.display = 'block';
+  document.getElementById('calib-guide-manual').style.display = 'none';
+  banner.classList.toggle('active');
+}
+
+function hideFig8Guide() {
+  document.getElementById('calib-banner').classList.remove('active');
+}
+
+function toggleManualDragCalib() {
+  manualDragActive = !manualDragActive;
+  const layer = document.getElementById('dragLayer');
+  const btn = document.getElementById('manual-cal-btn');
+  const banner = document.getElementById('calib-banner');
+
+  if (manualDragActive) {
+    layer.classList.add('active');
+    btn.classList.add('calibrating');
+    btn.innerText = '✅ Fijar Cielo';
+    document.getElementById('calib-guide-auto').style.display = 'none';
+    document.getElementById('calib-guide-manual').style.display = 'block';
+    banner.classList.add('active');
+  } else {
+    layer.classList.remove('active');
+    btn.classList.remove('calibrating');
+    btn.innerText = '🎯 Ajustar Cielo';
+    banner.classList.remove('active');
+  }
+}
+
+function resetManualOffsets() {
+  calibAzOffset = 0;
+  calibElOffset = 0;
+}
+
+function initManualDragLayer() {
+  const layer = document.getElementById('dragLayer');
+  let dragging = false;
+  let lastX = 0;
+  let lastY = 0;
+
+  const startDrag = (x, y) => { dragging = true; lastX = x; lastY = y; };
+  const moveDrag = (x, y) => {
+    if (!dragging || !manualDragActive) return;
+    const dx = x - lastX;
+    const dy = y - lastY;
+    lastX = x;
+    lastY = y;
+
+    const hFov = getHorizontalFOVDeg(getEffectiveFF());
+    const degPerPx = hFov / Math.max(300, window.innerWidth);
+    calibAzOffset = (calibAzOffset - dx * degPerPx + 360) % 360;
+    calibElOffset = Math.max(-45, Math.min(45, calibElOffset + dy * degPerPx));
+  };
+  const endDrag = () => { dragging = false; };
+
+  layer.addEventListener('touchstart', e => {
+    if (e.touches.length === 1) startDrag(e.touches.item(0).clientX, e.touches.item(0).clientY);
+  }, { passive: true });
+  layer.addEventListener('touchmove', e => {
+    if (dragging && e.touches.length === 1) {
+      e.preventDefault();
+      moveDrag(e.touches.item(0).clientX, e.touches.item(0).clientY);
+    }
+  }, { passive: false });
+  layer.addEventListener('touchend', endDrag);
+
+  layer.addEventListener('mousedown', e => startDrag(e.clientX, e.clientY));
+  window.addEventListener('mousemove', e => moveDrag(e.clientX, e.clientY));
+  window.addEventListener('mouseup', endDrag);
+}
 async function startARExperience() {
   document.getElementById('start-overlay').style.display = 'none';
   isLiveTime = true;
   simulatedTimestamp = Date.now();
   initTimeScrubber();
+  initManualDragLayer();
   startGPS();
   await initCamera();
   await initOrientationSensors();
+
+  document.getElementById('calib-guide-auto').style.display = 'block';
+  document.getElementById('calib-guide-manual').style.display = 'none';
+  document.getElementById('calib-banner').classList.add('active');
+  setTimeout(() => {
+    if (!manualDragActive) hideFig8Guide();
+  }, 7000);
+
   requestAnimationFrame(renderARLoop);
 }
 
@@ -356,23 +442,20 @@ async function initCamera() {
     });
     video.srcObject = stream;
     const tracks = stream.getVideoTracks();
-    videoTrack = tracks.length > 0 ? tracks.item ? tracks.item(0) : tracks.at(0) : null;
+    videoTrack = tracks.length > 0 ? (tracks.item ? tracks.item(0) : tracks.at(0)) : null;
 
     if (videoTrack && typeof videoTrack.getCapabilities === 'function') {
       const caps = videoTrack.getCapabilities();
       const settings = videoTrack.getSettings ? videoTrack.getSettings() : {};
-
       if (caps.zoom) {
         hardwareZoomSupported = true;
         maxHardwareZoom = caps.zoom.max || 1;
       }
-
       if (settings.focalLength && settings.focalLength > 1 && settings.focalLength < 15) {
         const estFF = Math.round(settings.focalLength * 3.8);
         if (estFF >= 18 && estFF <= 35) nativePhoneFFEquiv = estFF;
       }
     }
-
     pill.innerText = `📱 Base: ${nativePhoneFFEquiv}mm`;
     setFocalDirect(nativePhoneFFEquiv);
   } catch (e) {
@@ -396,39 +479,37 @@ async function initOrientationSensors() {
     }
   }
 
-  const handleOrient = (e) => {
+  let gotAbsolute = false;
+
+  const handleOrient = (e, isAbs) => {
+    if (isAbs && e.alpha !== null) gotAbsolute = true;
+    if (!isAbs && gotAbsolute && typeof e.webkitCompassHeading !== 'number') return;
+
     let heading = null;
     if (typeof e.webkitCompassHeading === 'number') {
       heading = e.webkitCompassHeading;
+      if (e.webkitCompassAccuracy && e.webkitCompassAccuracy > 25 && !manualDragActive) {
+        document.getElementById('calib-banner').classList.add('active');
+      }
     } else if (e.alpha !== null) {
       heading = (360 - e.alpha) % 360;
     }
 
-    if (heading !== null) {
-      const rawAz = (heading + calibOffset + 360) % 360;
-      let diff = rawAz - camAzimuth;
+    if (heading !== null && !isNaN(heading)) {
+      let diff = heading - camAzimuth;
       if (diff > 180) diff -= 360;
       if (diff < -180) diff += 360;
-      camAzimuth = (camAzimuth + diff * 0.25 + 360) % 360;
+      camAzimuth = (camAzimuth + diff * 0.28 + 360) % 360;
     }
 
-    if (e.beta !== null) {
-      const rawEl = Math.max(-90, Math.min(90, e.beta - 90));
-      camElevation = camElevation + (rawEl - camElevation) * 0.25;
+    if (e.beta !== null && !isNaN(e.beta)) {
+      let rawEl = Math.max(-85, Math.min(85, e.beta - 90));
+      camElevation = camElevation + (rawEl - camElevation) * 0.28;
     }
   };
 
-  if ('ondeviceorientationabsolute' in window) {
-    window.addEventListener('deviceorientationabsolute', handleOrient, true);
-  } else {
-    window.addEventListener('deviceorientation', handleOrient, true);
-  }
-}
-
-function adjustCalib(delta) {
-  calibOffset = (calibOffset + delta + 360) % 360;
-  const shown = calibOffset > 180 ? calibOffset - 360 : calibOffset;
-  document.getElementById('calib-val').innerText = (shown >= 0 ? '+' : '') + shown + '°';
+  window.addEventListener('deviceorientationabsolute', (e) => handleOrient(e, true), true);
+  window.addEventListener('deviceorientation', (e) => handleOrient(e, false), true);
 }
 
 function setSensor(type) {
@@ -494,6 +575,14 @@ function updateFocalUI() {
     video.style.transform = `scale(${Math.max(0.32, zoomRatio).toFixed(3)})`;
   }
 }
+function getEffectiveCamAz() {
+  return (camAzimuth + calibAzOffset + 360) % 360;
+}
+
+function getEffectiveCamEl() {
+  return Math.max(-89, Math.min(89, camElevation + calibElOffset));
+}
+
 function getAstroAngles(date, isSun) {
   const pos = isSun
     ? SunCalc.getPosition(date, userPos.lat, userPos.lon)
@@ -505,17 +594,47 @@ function getAstroAngles(date, isSun) {
 }
 
 function projectToScreen(targetAz, targetEl, width, height, hFovDeg) {
-  let dAz = targetAz - camAzimuth;
+  const effAz = getEffectiveCamAz();
+  const effEl = getEffectiveCamEl();
+
+  let dAz = targetAz - effAz;
   if (dAz > 180) dAz -= 360;
   if (dAz < -180) dAz += 360;
 
-  const dAzCorrected = dAz * Math.cos(camElevation * Math.PI / 180);
-  const dEl = targetEl - camElevation;
+  const dAzCorrected = dAz * Math.cos(effEl * Math.PI / 180);
+  const dEl = targetEl - effEl;
 
   const pxPerDeg = width / hFovDeg;
   const x = (width / 2) + dAzCorrected * pxPerDeg;
   const y = (height / 2) - dEl * pxPerDeg;
-  return { x, y, pxPerDeg, visible: Math.abs(dAzCorrected) < (hFovDeg * 0.85) };
+  const inFront = Math.abs(dAz) < 110;
+  return { x, y, dAz, dEl, pxPerDeg, inFront };
+}
+
+function drawHorizonLine(ctx, width, height, hFovDeg) {
+  const effEl = getEffectiveCamEl();
+  const pxPerDeg = width / hFovDeg;
+  const horizonY = (height / 2) + effEl * pxPerDeg;
+  if (horizonY < -50 || horizonY > height + 50) return;
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)';
+  ctx.lineWidth = 3.5;
+  ctx.setLineDash(new Array(8, 6));
+  ctx.beginPath();
+  ctx.moveTo(0, horizonY); ctx.lineTo(width, horizonY);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#10b981';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(0, horizonY); ctx.lineTo(width, horizonY);
+  ctx.stroke();
+
+  ctx.fillStyle = '#10b981';
+  ctx.font = '700 11px system-ui';
+  ctx.fillText('HORIZONTE 0°', 14, horizonY - 7);
+  ctx.restore();
 }
 
 function drawAstroPath(ctx, refDate, isSun, mainColor, width, height, hFovDeg) {
@@ -553,7 +672,7 @@ function drawAstroPath(ctx, refDate, isSun, mainColor, width, height, hFovDeg) {
     ctx.restore();
   };
 
-  strokeSegment(5, 'rgba(0, 0, 0, 0.65)', new Array(8, 5));
+  strokeSegment(5, 'rgba(0, 0, 0, 0.7)', new Array(8, 5));
   strokeSegment(2.8, mainColor, new Array(8, 5));
 
   ctx.save();
@@ -563,7 +682,7 @@ function drawAstroPath(ctx, refDate, isSun, mainColor, width, height, hFovDeg) {
     const p = item.pt;
     if (!p.inFront || p.x < 10 || p.x > width - 10 || p.y < 60 || p.y > height - 180) return;
     if (item.offsetMin !== 0 && item.offsetMin % 60 === 0) {
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
       ctx.beginPath();
       ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
       ctx.fill();
@@ -574,7 +693,7 @@ function drawAstroPath(ctx, refDate, isSun, mainColor, width, height, hFovDeg) {
       ctx.fill();
 
       const fmt = formatDateInSelectedTZ(item.t);
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
       ctx.lineWidth = 3;
       ctx.strokeText(`${fmt.hh}:${fmt.min}`, p.x, p.y - 8);
       ctx.fillStyle = '#ffffff';
@@ -586,13 +705,13 @@ function drawAstroPath(ctx, refDate, isSun, mainColor, width, height, hFovDeg) {
 
 function drawAstroBodyOrPointer(ctx, pos, isSun, label, width, height, hFovDeg) {
   const pt = projectToScreen(pos.az, pos.el, width, height, hFovDeg);
-  const fillCol = isSun ? 'rgba(245, 158, 11, 0.72)' : 'rgba(56, 189, 248, 0.72)';
+  const fillCol = isSun ? 'rgba(245, 158, 11, 0.75)' : 'rgba(56, 189, 248, 0.75)';
   const strokeCol = isSun ? '#fbbf24' : '#38bdf8';
 
   const onScreen = pt.inFront && pt.x >= -20 && pt.x <= width + 20 && pt.y >= -20 && pt.y <= height + 20;
 
   if (onScreen) {
-    const radiusPx = Math.max(14, 0.265 * pt.pxPerDeg);
+    const radiusPx = Math.max(15, 0.265 * pt.pxPerDeg);
     ctx.save();
     if (pos.el < 0) ctx.globalAlpha = 0.65;
 
@@ -719,10 +838,6 @@ function drawTimeTimeline(refDate) {
   }
 
   document.getElementById('time-center-trigger').innerText = `📅 ${fmt.dd}/${fmt.mm}/${fmt.yyyy} · ${fmt.hh}:${fmt.min}`;
-  const offMin = getTzOffsetMinutes(refDate);
-  const sign = offMin >= 0 ? '+' : '-';
-  const absH = Math.floor(Math.abs(offMin) / 60);
-  document.getElementById('tz-short').innerText = selectedTzMode === 'local' ? `LOCAL (UTC${sign}${absH})` : `UTC${sign}${absH}`;
 }
 
 function renderARLoop() {
@@ -769,7 +884,7 @@ function renderARLoop() {
 
   drawTimeTimeline(activeDate);
 
-  document.getElementById('orient-pill').innerText = `🧭 Az: ${Math.round(camAzimuth)}° · El: ${camElevation.toFixed(1)}°`;
+  document.getElementById('orient-pill').innerText = `🧭 Az: ${Math.round(getEffectiveCamAz())}° · El: ${getEffectiveCamEl().toFixed(1)}°`;
   document.getElementById('astro-mini').innerText = `☀️ ${sunPos.el.toFixed(0)}° | 🌙 ${moonPos.el.toFixed(0)}°`;
 
   requestAnimationFrame(renderARLoop);
