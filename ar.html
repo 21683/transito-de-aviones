@@ -677,23 +677,28 @@ const GALACTIC_NODES = new Array(
   { ra: 23.6, dec: 59.5, w: 0.48, core: false }
 );
 
-const MW_STARS = new Array();
-(function initGalacticStarfield() {
-  let seed = 4219;
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
+const mwImg = new Image();
+let mwImgReady = false;
+mwImg.onload = () => { mwImgReady = true; };
+mwImg.src = "milkyway.jpg";
+
+function drawTexturedQuad(ctx, img, sx, sy, sw, sh, p0, p1, p2, p3) {
+  const drawTri = (x0, y0, x1, y1, x2, y2, u0, v0, u1, v1, u2, v2) => {
+    ctx.save();
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.closePath(); ctx.clip();
+    const denom = (u0 * (v1 - v2) - v0 * (u1 - u2) + (u1 * v2 - u2 * v1));
+    if (Math.abs(denom) < 1e-5) { ctx.restore(); return; }
+    const a = (x0 * (v1 - v2) - v0 * (x1 - x2) + (x1 * v2 - x2 * v1)) / denom;
+    const b = (y0 * (v1 - v2) - v0 * (y1 - y2) + (y1 * v2 - y2 * v1)) / denom;
+    const c = (u0 * (x1 - x2) - x0 * (u1 - u2) + (x1 * u2 - x2 * u1)) / denom;
+    const d = (u0 * (y1 - y2) - y0 * (u1 - u2) + (y1 * u2 - y2 * u1)) / denom;
+    const e = (u0 * (v1 * x2 - v2 * x1) - v0 * (u1 * x2 - u2 * x1) + x0 * (u1 * v2 - u2 * v1)) / denom;
+    const f = (u0 * (v1 * y2 - v2 * y1) - v0 * (u1 * y2 - u2 * y1) + y0 * (u1 * v2 - u2 * v1)) / denom;
+    ctx.transform(a, b, c, d, e, f); ctx.drawImage(img, 0, 0); ctx.restore();
   };
-  for (let i = 0; i < 420; i++) {
-    const seg = Math.floor(rand() * (GALACTIC_NODES.length - 1));
-    const t = rand();
-    const spread = (rand() - 0.5) + (rand() - 0.5);
-    const size = rand() > 0.88 ? 2.1 : (rand() > 0.5 ? 1.3 : 0.8);
-    const alpha = 0.25 + rand() * 0.65;
-    const warm = rand() > 0.45;
-    MW_STARS.push({ seg, t, spread, size, alpha, warm });
-  }
-})();
+  drawTri(p0.x, p0.y, p1.x, p1.y, p2.x, p2.y, sx, sy, sx + sw, sy, sx + sw, sy + sh);
+  drawTri(p0.x, p0.y, p2.x, p2.y, p3.x, p3.y, sx, sy, sx + sw, sy + sh, sx, sy + sh);
+}
 
 function drawMilkyWayAR(ctx, refDate, width, height, hFovDeg) {
   if (!showMilkyWay) return;
@@ -705,117 +710,51 @@ function drawMilkyWayAR(ctx, refDate, width, height, hFovDeg) {
   });
 
   const pxPerDeg = width / hFovDeg;
-  const baseBandPx = Math.max(28, 13.5 * pxPerDeg);
+  const bandHalfHeightPx = Math.max(48, 20 * pxPerDeg);
 
-  ctx.save();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
+  if (mwImgReady && mwImg.naturalWidth > 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = 0.88;
 
-  // 1. Halo exterior difuso (polvo azul-violáceo de larga exposición)
-  for (let i = 0; i < projected.length - 1; i++) {
-    const a = projected.at(i);
-    const b = projected.at(i + 1);
-    if (!a.pt.inFront && !b.pt.inFront) continue;
-    if (Math.abs(a.pt.x - b.pt.x) > width * 1.4) continue;
+    const totalSegs = projected.length - 1;
+    const sliceW = mwImg.naturalWidth / totalSegs;
+    const sliceH = mwImg.naturalHeight;
 
-    const avgW = (a.w + b.w) * 0.5;
-    const bw = baseBandPx * avgW;
+    for (let i = 0; i < totalSegs; i++) {
+      const a = projected.at(i);
+      const b = projected.at(i + 1);
+      if (!a.pt.inFront && !b.pt.inFront) continue;
+      if (Math.abs(a.pt.x - b.pt.x) > width * 1.4) continue;
 
-    const g1 = ctx.createLinearGradient(a.pt.x, a.pt.y, b.pt.x, b.pt.y);
-    g1.addColorStop(0, `rgba(56, 78, 148, ${0.14 * avgW})`);
-    g1.addColorStop(1, `rgba(94, 72, 140, ${0.14 * avgW})`);
-    ctx.strokeStyle = g1;
-    ctx.lineWidth = bw * 1.35;
-    ctx.beginPath();
-    ctx.moveTo(a.pt.x, a.pt.y);
-    ctx.lineTo(b.pt.x, b.pt.y);
-    ctx.stroke();
-
-    // 2. Nube estelar interior cálida (dorado/crema fotográfico)
-    const g2 = ctx.createLinearGradient(a.pt.x, a.pt.y, b.pt.x, b.pt.y);
-    g2.addColorStop(0, `rgba(248, 224, 176, ${0.19 * avgW})`);
-    g2.addColorStop(1, `rgba(253, 198, 125, ${0.22 * avgW})`);
-    ctx.strokeStyle = g2;
-    ctx.lineWidth = bw * 0.58;
-    ctx.beginPath();
-    ctx.moveTo(a.pt.x, a.pt.y);
-    ctx.lineTo(b.pt.x, b.pt.y);
-    ctx.stroke();
-
-    // 3. La Gran Grieta Oscura (polvo interestelar que parte la Vía Láctea)
-    if (i >= 8 && i <= 16) {
-      const dx = b.pt.x - a.pt.x;
-      const dy = b.pt.y - a.pt.y;
+      const dx = b.pt.x - a.pt.x, dy = b.pt.y - a.pt.y;
       const len = Math.hypot(dx, dy) || 1;
-      const nx = -dy / len;
-      const ny = dx / len;
-      const off = bw * 0.07;
+      const nx = -dy / len, ny = dx / len;
+      const hA = bandHalfHeightPx * Math.max(0.8, a.w * 0.95);
+      const hB = bandHalfHeightPx * Math.max(0.8, b.w * 0.95);
 
-      ctx.strokeStyle = `rgba(6, 9, 18, ${0.34 * avgW})`;
-      ctx.lineWidth = bw * 0.16;
-      ctx.beginPath();
-      ctx.moveTo(a.pt.x + nx * off, a.pt.y + ny * off);
-      ctx.lineTo(b.pt.x + nx * off, b.pt.y + ny * off);
-      ctx.stroke();
+      drawTexturedQuad(ctx, mwImg, i * sliceW, 0, sliceW, sliceH,
+        { x: a.pt.x + nx * hA, y: a.pt.y + ny * hA },
+        { x: b.pt.x + nx * hB, y: b.pt.y + ny * hB },
+        { x: b.pt.x - nx * hB, y: b.pt.y - ny * hB },
+        { x: a.pt.x - nx * hA, y: a.pt.y - ny * hA }
+      );
     }
+    ctx.restore();
   }
 
-  // 4. Campo de cientos de estrellas reales ligadas al plano galáctico
-  MW_STARS.forEach(st => {
-    const a = projected.at(st.seg);
-    const b = projected.at(st.seg + 1);
-    if (!a || !b || (!a.pt.inFront && !b.pt.inFront)) return;
-    if (Math.abs(a.pt.x - b.pt.x) > width * 1.4) return;
-
-    const dx = b.pt.x - a.pt.x;
-    const dy = b.pt.y - a.pt.y;
-    const len = Math.hypot(dx, dy) || 1;
-    const nx = -dy / len;
-    const ny = dx / len;
-
-    const avgW = (a.w + b.w) * 0.5;
-    const bandSpread = baseBandPx * avgW * 0.55;
-    const sx = a.pt.x + dx * st.t + nx * st.spread * bandSpread;
-    const sy = a.pt.y + dy * st.t + ny * st.spread * bandSpread;
-
-    if (sx < -20 || sx > width + 20 || sy < -20 || sy > height + 20) return;
-
-    ctx.fillStyle = st.warm
-      ? `rgba(255, 244, 214, ${st.alpha})`
-      : `rgba(196, 224, 255, ${st.alpha})`;
-    ctx.beginPath();
-    ctx.arc(sx, sy, st.size, 0, Math.PI * 2);
-    ctx.fill();
-  });
-
-  // 5. Bulbo luminoso del Centro Galáctico y región de Rho Ophiuchi
   projected.forEach(item => {
     if (!item.pt.inFront || !item.core) return;
     if (item.pt.x < -120 || item.pt.x > width + 120 || item.pt.y < -120 || item.pt.y > height + 120) return;
-
-    const coreR = Math.max(36, 11.5 * pxPerDeg);
-    const radGrad = ctx.createRadialGradient(item.pt.x, item.pt.y, coreR * 0.04, item.pt.x, item.pt.y, coreR);
-    radGrad.addColorStop(0, 'rgba(255, 248, 220, 0.72)');
-    radGrad.addColorStop(0.28, 'rgba(251, 191, 36, 0.42)');
-    radGrad.addColorStop(0.62, 'rgba(180, 83, 9, 0.16)');
-    radGrad.addColorStop(1, 'rgba(56, 78, 148, 0)');
-
-    ctx.fillStyle = radGrad;
-    ctx.beginPath();
-    ctx.arc(item.pt.x, item.pt.y, coreR, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
-    ctx.lineWidth = 3.2;
-    ctx.font = '800 12px system-ui';
-    ctx.textAlign = 'center';
+    ctx.save();
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)'; ctx.lineWidth = 3.2;
+    ctx.font = '800 12px system-ui'; ctx.textAlign = 'center';
     const labelTxt = `🌌 Centro Galáctico (${item.hz.el.toFixed(1)}°)`;
     ctx.strokeText(labelTxt, item.pt.x, item.pt.y - 14);
     ctx.fillStyle = '#fde047';
     ctx.fillText(labelTxt, item.pt.x, item.pt.y - 14);
+    ctx.restore();
   });
-
-  ctx.restore();
 }
 
 function getAstroAngles(date, isSun) {
