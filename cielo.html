@@ -201,19 +201,93 @@ const GALACTIC_NODES = new Array(
   { ra: 23.6, dec: 59.5, w: 0.5 }
 );
 
-const mwImg = new Image();
-mwImg.crossOrigin = "anonymous";
-let mwImgReady = false;
-mwImg.onload = () => { mwImgReady = true; };
-mwImg.onerror = () => {
-  if (!mwImg.dataset.fb) {
-    mwImg.dataset.fb = "1";
-    const base = "https://wikimedia.org";
-    const file = "thumb/6/60/ESO_-_Milky_Way.jpg/1280px-ESO_-_Milky_Way.jpg";
-    mwImg.src = base + file;
+const mwTexCanvas = document.createElement('canvas');
+mwTexCanvas.width = 1600;
+mwTexCanvas.height = 360;
+
+(function buildRealisticMilkyWayTexture() {
+  const tctx = mwTexCanvas.getContext('2d');
+  const W = mwTexCanvas.width, H = mwTexCanvas.height, midY = H / 2;
+  tctx.clearRect(0, 0, W, H);
+
+  let seed = 77319;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+  // 1. Halo galáctico exterior (polvo azulado y violáceo)
+  for (let x = 0; x < W; x += 6) {
+    const u = x / W;
+    const coreDist = Math.abs(u - 0.61); // Nodo 11/18 = Centro Galáctico
+    const boost = Math.exp(-coreDist * coreDist * 28);
+    const bandH = H * (0.28 + boost * 0.22);
+
+    const g = tctx.createLinearGradient(x, midY - bandH, x, midY + bandH);
+    g.addColorStop(0, 'rgba(30, 58, 138, 0)');
+    g.addColorStop(0.28, `rgba(67, 56, 202, ${0.14 + boost * 0.16})`);
+    g.addColorStop(0.5, `rgba(253, 224, 150, ${0.24 + boost * 0.48})`);
+    g.addColorStop(0.72, `rgba(67, 56, 202, ${0.14 + boost * 0.16})`);
+    g.addColorStop(1, 'rgba(30, 58, 138, 0)');
+    tctx.fillStyle = g;
+    tctx.fillRect(x, midY - bandH, 7, bandH * 2);
   }
-};
-mwImg.src = "milkyway.jpg";
+
+  // 2. Nubes estelares y nebulosas rosadas (Laguna, Orión, Cisne)
+  for (let i = 0; i < 180; i++) {
+    const cx = rnd() * W;
+    const u = cx / W;
+    const boost = Math.exp(-Math.pow(u - 0.61, 2) * 24);
+    const cy = midY + (rnd() - 0.5) * H * (0.26 + boost * 0.18);
+    const rx = 18 + rnd() * 55;
+    const ry = 8 + rnd() * 24;
+
+    tctx.save();
+    tctx.translate(cx, cy);
+    tctx.rotate((rnd() - 0.5) * 0.4);
+    const rg = tctx.createRadialGradient(0, 0, 1, 0, 0, rx);
+    if (rnd() > 0.85) {
+      rg.addColorStop(0, 'rgba(244, 114, 182, 0.26)');
+      rg.addColorStop(1, 'rgba(244, 114, 182, 0)');
+    } else if (boost > 0.35 || rnd() > 0.45) {
+      rg.addColorStop(0, `rgba(255, 243, 205, ${0.16 + boost * 0.22})`);
+      rg.addColorStop(1, 'rgba(255, 243, 205, 0)');
+    } else {
+      rg.addColorStop(0, 'rgba(147, 197, 253, 0.16)');
+      rg.addColorStop(1, 'rgba(147, 197, 253, 0)');
+    }
+    tctx.fillStyle = rg;
+    tctx.scale(1, ry / rx);
+    tctx.beginPath(); tctx.arc(0, 0, rx, 0, Math.PI * 2); tctx.fill();
+    tctx.restore();
+  }
+
+  // 3. La Gran Grieta Oscura (polvo interestelar que divide el río galáctico)
+  tctx.save();
+  tctx.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 95; i++) {
+    const u = 0.42 + rnd() * 0.42;
+    const cx = u * W;
+    const cy = midY + Math.sin(u * 18) * 10 + (rnd() - 0.5) * 26;
+    const r = 10 + rnd() * 28;
+    const dg = tctx.createRadialGradient(cx, cy, 1, cx, cy, r);
+    dg.addColorStop(0, 'rgba(0, 0, 0, 0.65)');
+    dg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    tctx.fillStyle = dg;
+    tctx.beginPath(); tctx.arc(cx, cy, r, 0, Math.PI * 2); tctx.fill();
+  }
+  tctx.restore();
+
+  // 4. Más de 3.000 micro-estrellas incrustadas en la banda galáctica
+  for (let i = 0; i < 3200; i++) {
+    const x = rnd() * W;
+    const u = x / W;
+    const boost = Math.exp(-Math.pow(u - 0.61, 2) * 22);
+    const spread = ((rnd() - 0.5) + (rnd() - 0.5)) * H * (0.34 + boost * 0.14);
+    const y = midY + spread;
+    const sz = rnd() > 0.94 ? 1.7 : (rnd() > 0.65 ? 1.1 : 0.65);
+    const al = 0.25 + rnd() * 0.7;
+    tctx.fillStyle = rnd() > 0.35 ? `rgba(255, 248, 231, ${al})` : `rgba(186, 230, 253, ${al})`;
+    tctx.fillRect(x, y, sz, sz);
+  }
+})();
 
 function drawTexturedQuad(ctx, img, sx, sy, sw, sh, p0, p1, p2, p3) {
   const drawTri = (x0, y0, x1, y1, x2, y2, u0, v0, u1, v1, u2, v2) => {
@@ -234,28 +308,28 @@ function drawTexturedQuad(ctx, img, sx, sy, sw, sh, p0, p1, p2, p3) {
 }
 
 function drawMilkyWayReal(ctx, now, w, h, hFovDeg) {
-  if (!mwImgReady || !mwImg.naturalWidth) return;
   const proj = GALACTIC_NODES.map(n => {
     const hz = raDecToHorizontal(now, n.ra, n.dec, userPos.lat, userPos.lon);
     return { w: n.w, pt: projectToScreen(hz.az, hz.el, w, h, hFovDeg) };
   });
-  const halfH = Math.max(46, 19 * (w / hFovDeg));
+  const halfH = Math.max(52, 22 * (w / hFovDeg));
   ctx.save();
   ctx.globalCompositeOperation = 'screen';
-  ctx.globalAlpha = 0.85;
-  const segs = proj.length - 1, sW = mwImg.naturalWidth / segs, sH = mwImg.naturalHeight;
+  ctx.globalAlpha = 0.92;
+  const segs = proj.length - 1, sW = mwTexCanvas.width / segs, sH = mwTexCanvas.height;
   for (let i = 0; i < segs; i++) {
     const a = proj.at(i), b = proj.at(i + 1);
     if ((!a.pt.inFront && !b.pt.inFront) || Math.abs(a.pt.x - b.pt.x) > w * 1.4) continue;
     const dx = b.pt.x - a.pt.x, dy = b.pt.y - a.pt.y, len = Math.hypot(dx, dy) || 1;
     const nx = -dy / len, ny = dx / len;
-    const hA = halfH * Math.max(0.75, a.w * 0.9), hB = halfH * Math.max(0.75, b.w * 0.9);
-    drawTexturedQuad(ctx, mwImg, i * sW, 0, sW, sH,
+    const hA = halfH * Math.max(0.8, a.w * 0.95), hB = halfH * Math.max(0.8, b.w * 0.95);
+    drawTexturedQuad(ctx, mwTexCanvas, i * sW, 0, sW, sH,
       { x: a.pt.x + nx * hA, y: a.pt.y + ny * hA }, { x: b.pt.x + nx * hB, y: b.pt.y + ny * hB },
       { x: b.pt.x - nx * hB, y: b.pt.y - ny * hB }, { x: a.pt.x - nx * hA, y: a.pt.y - ny * hA });
   }
   ctx.restore();
 }
+
 function getPlanetHorizontal(date, planetId, latDeg, lonDeg) {
   const rad = Math.PI / 180, d = (date.valueOf() / 86400000 + 2440587.5) - 2451545.0;
   const planets = {
