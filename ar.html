@@ -518,55 +518,136 @@ function projectToScreen(targetAz, targetEl, width, height, hFovDeg) {
   return { x, y, pxPerDeg, visible: Math.abs(dAzCorrected) < (hFovDeg * 0.85) };
 }
 
-function drawAstroPath(ctx, refDate, isSun, color, width, height, hFovDeg) {
+function drawAstroPath(ctx, refDate, isSun, mainColor, width, height, hFovDeg) {
   const baseMs = refDate.getTime();
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
-  ctx.setLineDash(new Array(6, 6));
-  ctx.beginPath();
+  const points = [];
 
-  let started = false;
   for (let offsetMin = -720; offsetMin <= 720; offsetMin += 15) {
     const t = new Date(baseMs + offsetMin * 60000);
     const pos = getAstroAngles(t, isSun);
-    if (pos.el < -2) { started = false; continue; }
     const pt = projectToScreen(pos.az, pos.el, width, height, hFovDeg);
-    if (!pt.visible) { started = false; continue; }
-    if (!started) {
-      ctx.moveTo(pt.x, pt.y);
-      started = true;
-    } else {
-      ctx.lineTo(pt.x, pt.y);
-    }
+    points.push({ pt, t, offsetMin, el: pos.el });
   }
-  ctx.stroke();
+
+  const strokeSegment = (lineWidth, strokeStyle, dashArr) => {
+    ctx.save();
+    ctx.strokeStyle = strokeStyle;
+    ctx.lineWidth = lineWidth;
+    ctx.setLineDash(dashArr);
+    ctx.beginPath();
+    let started = false;
+    points.forEach(item => {
+      const p = item.pt;
+      if (!p.inFront || p.x < -300 || p.x > width + 300 || p.y < -300 || p.y > height + 300) {
+        started = false;
+        return;
+      }
+      if (!started) {
+        ctx.moveTo(p.x, p.y);
+        started = true;
+      } else {
+        ctx.lineTo(p.x, p.y);
+      }
+    });
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  strokeSegment(5, 'rgba(0, 0, 0, 0.65)', new Array(8, 5));
+  strokeSegment(2.8, mainColor, new Array(8, 5));
+
+  ctx.save();
+  ctx.font = '700 10px system-ui';
+  ctx.textAlign = 'center';
+  points.forEach(item => {
+    const p = item.pt;
+    if (!p.inFront || p.x < 10 || p.x > width - 10 || p.y < 60 || p.y > height - 180) return;
+    if (item.offsetMin !== 0 && item.offsetMin % 60 === 0) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = mainColor;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      const fmt = formatDateInSelectedTZ(item.t);
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+      ctx.lineWidth = 3;
+      ctx.strokeText(`${fmt.hh}:${fmt.min}`, p.x, p.y - 8);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`${fmt.hh}:${fmt.min}`, p.x, p.y - 8);
+    }
+  });
   ctx.restore();
 }
 
-function drawAstroBody(ctx, pos, isSun, label, width, height, hFovDeg) {
+function drawAstroBodyOrPointer(ctx, pos, isSun, label, width, height, hFovDeg) {
   const pt = projectToScreen(pos.az, pos.el, width, height, hFovDeg);
-  if (!pt.visible) return;
+  const fillCol = isSun ? 'rgba(245, 158, 11, 0.72)' : 'rgba(56, 189, 248, 0.72)';
+  const strokeCol = isSun ? '#fbbf24' : '#38bdf8';
 
-  const radiusPx = Math.max(8, 0.265 * pt.pxPerDeg);
-  const color = isSun ? 'rgba(245, 158, 11, 0.55)' : 'rgba(56, 189, 248, 0.55)';
-  const stroke = isSun ? '#fbbf24' : '#7dd3fc';
+  const onScreen = pt.inFront && pt.x >= -20 && pt.x <= width + 20 && pt.y >= -20 && pt.y <= height + 20;
 
-  ctx.save();
-  if (pos.el < 0) ctx.globalAlpha = 0.4;
-  ctx.beginPath();
-  ctx.arc(pt.x, pt.y, radiusPx, 0, Math.PI * 2);
-  ctx.fillStyle = color;
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = stroke;
-  ctx.stroke();
+  if (onScreen) {
+    const radiusPx = Math.max(14, 0.265 * pt.pxPerDeg);
+    ctx.save();
+    if (pos.el < 0) ctx.globalAlpha = 0.65;
 
-  ctx.fillStyle = '#fff';
-  ctx.font = '700 12px system-ui';
-  ctx.textAlign = 'center';
-  ctx.fillText(`${label} (${pos.el.toFixed(1)}°)`, pt.x, pt.y - radiusPx - 8);
-  ctx.restore();
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, radiusPx + 2, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, radiusPx, 0, Math.PI * 2);
+    ctx.fillStyle = fillCol;
+    ctx.fill();
+    ctx.lineWidth = 2.8;
+    ctx.strokeStyle = strokeCol;
+    ctx.stroke();
+
+    const textStr = `${label} (${pos.el.toFixed(1)}°)`;
+    ctx.font = '800 13px system-ui';
+    ctx.textAlign = 'center';
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+    ctx.lineWidth = 3.5;
+    ctx.strokeText(textStr, pt.x, pt.y - radiusPx - 9);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(textStr, pt.x, pt.y - radiusPx - 9);
+    ctx.restore();
+  } else {
+    const angle = Math.atan2(-pt.dEl, pt.dAz);
+    const padX = 50;
+    const padTop = 105;
+    const padBot = 225;
+    const cx = width / 2;
+    const ry = Math.max(80, (height - padTop - padBot) / 2);
+    const rx = (width / 2) - padX;
+
+    const bx = cx + Math.cos(angle) * rx;
+    const by = (padTop + ry) + Math.sin(angle) * ry;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(7, 11, 20, 0.92)';
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(bx - 44, by - 15, 88, 30, 11);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = strokeCol;
+    ctx.font = '800 12px system-ui';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const arrow = Math.abs(pt.dAz) > 20 ? (pt.dAz > 0 ? '→' : '←') : (pt.dEl > 0 ? '↑' : '↓');
+    ctx.fillText(`${label} ${arrow}`, bx, by);
+    ctx.restore();
+  }
 }
 
 function drawTimeTimeline(refDate) {
@@ -580,24 +661,23 @@ function drawTimeTimeline(refDate) {
   ctx.clearRect(0, 0, w, h);
 
   const horizonY = h * 0.55;
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
   ctx.fillRect(0, horizonY, w, h - horizonY);
 
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(0, horizonY);
   ctx.lineTo(w, horizonY);
   ctx.stroke();
 
-  const spanHours = 24;
   const baseMs = refDate.getTime();
-  const halfSpanMs = (spanHours / 2) * 3600000;
+  const halfSpanMs = 12 * 3600000;
 
   const drawCurve = (isSun, strokeColor) => {
     ctx.save();
     ctx.strokeStyle = strokeColor;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
     for (let x = 0; x <= w; x += 4) {
       const ratio = (x / w) - 0.5;
@@ -613,16 +693,16 @@ function drawTimeTimeline(refDate) {
     const nowY = horizonY - (nowPos.el / 90) * (horizonY - 6);
     ctx.fillStyle = strokeColor;
     ctx.beginPath();
-    ctx.arc(w / 2, nowY, 4.5, 0, Math.PI * 2);
+    ctx.arc(w / 2, nowY, 5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   };
 
-  drawCurve(true, '#f59e0b');
+  drawCurve(true, '#fbbf24');
   drawCurve(false, '#38bdf8');
 
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
   ctx.moveTo(w / 2, 2);
   ctx.lineTo(w / 2, h - 2);
@@ -663,13 +743,15 @@ function renderARLoop() {
   if (hFovDeg > nativeFOV) {
     const frameW = w * (nativeFOV / hFovDeg);
     const frameH = h * (nativeFOV / hFovDeg);
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.65)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.85)';
+    ctx.lineWidth = 2;
     ctx.strokeRect((w - frameW) / 2, (h - frameH) / 2, frameW, frameH);
   }
 
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
-  ctx.lineWidth = 1;
+  drawHorizonLine(ctx, w, h, hFovDeg);
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(w / 2 - 14, h / 2); ctx.lineTo(w / 2 + 14, h / 2);
   ctx.moveTo(w / 2, h / 2 - 14); ctx.lineTo(w / 2, h / 2 + 14);
@@ -679,11 +761,11 @@ function renderARLoop() {
   const sunPos = getAstroAngles(activeDate, true);
   const moonPos = getAstroAngles(activeDate, false);
 
-  drawAstroPath(ctx, activeDate, true, 'rgba(245, 158, 11, 0.5)', w, h, hFovDeg);
-  drawAstroPath(ctx, activeDate, false, 'rgba(56, 189, 248, 0.5)', w, h, hFovDeg);
+  drawAstroPath(ctx, activeDate, true, '#fbbf24', w, h, hFovDeg);
+  drawAstroPath(ctx, activeDate, false, '#38bdf8', w, h, hFovDeg);
 
-  drawAstroBody(ctx, sunPos, true, '☀️ Sol', w, h, hFovDeg);
-  drawAstroBody(ctx, moonPos, false, '🌙 Luna', w, h, hFovDeg);
+  drawAstroBodyOrPointer(ctx, sunPos, true, '☀️ Sol', w, h, hFovDeg);
+  drawAstroBodyOrPointer(ctx, moonPos, false, '🌙 Luna', w, h, hFovDeg);
 
   drawTimeTimeline(activeDate);
 
