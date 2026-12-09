@@ -57,7 +57,6 @@
   .preset-btn { flex: 1; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: var(--text); padding: 4px 0; border-radius: 8px; font-size: 0.67rem; font-weight: 600; cursor: pointer; }
 </style>
 </head>
-
 <body>
 
 <video id="camVideo" autoplay playsinline muted></video>
@@ -117,9 +116,10 @@ const cropFactors = { ff: 1.0, apsc: 1.5, m43: 2.0 };
 const sensorNames = { ff: 'Full Frame', apsc: 'APS-C', m43: 'Micro 4/3' };
 let currentFocal = 24;
 let showConst = true;
+let gyroEnabled = true;
 
 let camStep = 1;
-const camOpacities = new Array(0, 0.45, 0.85);
+const camOpacities = new Array(0, 0.48, 0.88);
 const camLabels = new Array('📷 Cámara: OFF', '📷 Cámara: 45%', '📷 Cámara: 85%');
 
 function loadScriptSeq(urls, idx, done) {
@@ -148,10 +148,11 @@ window.addEventListener('load', () => {
     if (typeof S !== 'undefined' && S.virtualsky) {
       planetarium = S.virtualsky({
         id: 'starmap',
-        projection: 'stereo',
+        projection: 'gnomic',
         latitude: userPos.lat,
         longitude: userPos.lon,
         az: 180,
+        fov: 74,
         constellations: true,
         constellationlabels: true,
         showstarlabels: true,
@@ -159,7 +160,7 @@ window.addEventListener('load', () => {
         showplanetlabels: true,
         showorbits: false,
         showgalaxy: true,
-        gridlines_az: true,
+        gridlines_az: false,
         ground: true,
         transparent: true,
         keyboard: false,
@@ -167,12 +168,52 @@ window.addEventListener('load', () => {
         live: true,
         fontsize: '12px'
       });
-      document.getElementById('status-pill').innerText = '✅ Cielo real activo · Arrastra';
+      initGyroSync();
+      updateFocalUI();
+      document.getElementById('status-pill').innerText = '✅ Cielo real · Gira el móvil o arrastra';
     } else {
       document.getElementById('status-pill').innerText = '⚠️ Sin conexión al motor celeste';
     }
   });
 });
+
+function initGyroSync() {
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    DeviceOrientationEvent.requestPermission().catch(() => {});
+  }
+
+  const degToRad = Math.PI / 180, radToDeg = 180 / Math.PI;
+  let lastAz = null;
+
+  const handleOrient = (e) => {
+    if (!gyroEnabled || !planetarium || e.beta === null || e.gamma === null) return;
+    const screenAngle = (window.screen && window.screen.orientation) ? window.screen.orientation.angle : (window.orientation || 0);
+    const alphaVal = typeof e.webkitCompassHeading === 'number' ? (360 - e.webkitCompassHeading) % 360 : e.alpha;
+    if (alphaVal === null || isNaN(alphaVal)) return;
+
+    const a = alphaVal * degToRad, b = e.beta * degToRad, g = e.gamma * degToRad;
+    const cA = Math.cos(a), sA = Math.sin(a), cB = Math.cos(b), sB = Math.sin(b), cG = Math.cos(g), sG = Math.sin(g);
+    const vx = -cA * sG - sA * sB * cG, vy = -sA * sG + cA * sB * cG, vz = -cB * cG;
+    const az = (Math.atan2(vx, vy) * radToDeg + screenAngle + 360) % 360;
+    const el = Math.asin(Math.max(-1, Math.min(1, vz))) * radToDeg;
+
+    if (lastAz === null) lastAz = az;
+    let diff = az - lastAz;
+    if (diff > 180) diff -= 360;
+    if (diff < -180) diff += 360;
+    if (Math.abs(diff) > 0.4) {
+      lastAz = (lastAz + diff * 0.25 + 360) % 360;
+      planetarium.az_off = lastAz - 180;
+      if (typeof planetarium.el_off !== 'undefined') {
+        planetarium.el_off = Math.max(-10, Math.min(85, el));
+      }
+      planetarium.draw();
+    }
+  };
+
+  window.addEventListener('deviceorientationabsolute', handleOrient, true);
+  window.addEventListener('deviceorientation', handleOrient, true);
+}
 
 async function initCamera() {
   const video = document.getElementById('camVideo');
@@ -210,8 +251,10 @@ function toggleRedNight() {
 
 function focusSky(azDeg, elDeg) {
   if (!planetarium) return;
+  gyroEnabled = false;
   planetarium.az_off = azDeg - 180;
   planetarium.draw();
+  document.getElementById('status-pill').innerText = `🧭 Fijado en Az ${azDeg}° (Arrastra con el dedo)`;
 }
 
 function searchDirect(q) {
@@ -222,10 +265,11 @@ function searchDirect(q) {
 function searchSky() {
   const q = document.getElementById('skySearchInput').value.trim();
   if (!q || !planetarium) return;
+  gyroEnabled = false;
   document.getElementById('skySearchInput').blur();
   if (typeof planetarium.search === 'function') {
     planetarium.search(q);
-    document.getElementById('status-pill').innerText = `🎯 Buscando: ${q}`;
+    document.getElementById('status-pill').innerText = `🎯 Centrado: ${q}`;
   }
 }
 
@@ -250,9 +294,13 @@ function updateFocalUI() {
   document.getElementById('focal-display').innerText = `${fStr} mm`;
   document.getElementById('equiv-display').innerText = `(${sensorNames[sensorType]} · FOV: ${fov.toFixed(1)}°)`;
 
-  const scale = Math.max(0.45, Math.min(6, 73.7 / fov));
-  document.getElementById('starmap').style.transform = `scale(${scale.toFixed(3)})`;
-  document.getElementById('camVideo').style.transform = `scale(${scale.toFixed(3)})`;
+  if (planetarium) {
+    planetarium.fov = Math.max(4, Math.min(120, fov));
+    planetarium.draw();
+  }
+
+  const camScale = Math.max(0.45, Math.min(8, 69.4 / fov));
+  document.getElementById('camVideo').style.transform = `scale(${camScale.toFixed(3)})`;
 }
 
 setInterval(() => {
