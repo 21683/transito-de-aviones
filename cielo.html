@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -6,37 +7,33 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#030612">
-<title>Cielo Profundo Pro · AstroPhoto Suite</title>
+<title>Cielo Nocturno · AstroPhoto Suite</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <style>
   :root {
-    --bg: #030612; --panel: rgba(9, 15, 30, 0.86); --border: rgba(96, 165, 250, 0.28);
+    --bg: #030612; --panel: rgba(9, 15, 30, 0.85); --border: rgba(96, 165, 250, 0.28);
     --accent: #38bdf8; --gold: #fbbf24; --polar: #10b981; --text: #f8fafc; --muted: #94a3b8;
   }
   body.red-night {
     --bg: #0a0000; --panel: rgba(24, 2, 2, 0.92); --border: rgba(239, 68, 68, 0.4);
-    --accent: #ef4444; --gold: #f87171; --polar: #ef4444; --text: #fecaca; --muted: #b91c1c;
+    --accent: #ef4444; --gold: #f87171; --text: #fecaca; --muted: #b91c1c;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
   html, body { width: 100%; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
 
-  #camVideo { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; z-index: 1; pointer-events: none; transition: opacity 0.25s; }
-  #aladin-lite-div { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; mix-blend-mode: screen; }
-  body.red-night #aladin-lite-div { filter: sepia(100%) hue-rotate(-50deg) saturate(550%) brightness(0.65); }
+  #camVideo { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.45; z-index: 1; pointer-events: none; transition: opacity 0.25s; }
+  #starmap { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; mix-blend-mode: screen; }
+  body.red-night #starmap { filter: sepia(100%) hue-rotate(-50deg) saturate(550%) brightness(0.65); }
 
-  #frameOverlay { position: fixed; inset: 0; z-index: 5; pointer-events: none; display: flex; justify-content: center; align-items: center; }
-  #sensorBox { border: 1.8px solid rgba(251, 191, 36, 0.8); border-radius: 6px; position: relative; transition: width 0.08s, height 0.08s; }
-  #sensorLabel { position: absolute; top: -21px; left: 0; background: rgba(251, 191, 36, 0.9); color: #000; font-size: 0.65rem; font-weight: 800; padding: 2px 7px; border-radius: 5px; white-space: nowrap; }
-</style>
-<style>
   .hud-top { position: fixed; top: 10px; left: 10px; right: 10px; z-index: 20; display: flex; justify-content: space-between; align-items: center; gap: 5px; }
   .pill { background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(10px); padding: 6px 10px; border-radius: 13px; font-size: 0.72rem; font-weight: 700; color: var(--text); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
   .pill.active { background: rgba(56, 189, 248, 0.25); border-color: var(--accent); }
   .pill.red-btn { border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+</style>
 
+<style>
   .search-wrap { position: fixed; top: 48px; left: 10px; right: 10px; z-index: 20; display: flex; gap: 6px; }
   #skySearchInput { flex: 1; background: rgba(7, 12, 26, 0.92); border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 13px; font-size: 0.82rem; outline: none; backdrop-filter: blur(10px); }
-  #skySearchInput:focus { border-color: var(--accent); }
 
   .quick-bar { position: fixed; top: 90px; left: 10px; right: 10px; z-index: 18; display: flex; gap: 5px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
   .quick-bar::-webkit-scrollbar { display: none; }
@@ -58,40 +55,34 @@
   input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--gold); border: 2px solid #fff; cursor: pointer; }
   .presets-row { display: flex; justify-content: space-between; gap: 4px; margin-top: 6px; }
   .preset-btn { flex: 1; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: var(--text); padding: 4px 0; border-radius: 8px; font-size: 0.67rem; font-weight: 600; cursor: pointer; }
-  .aladin-logo, .aladin-location, .aladin-fov, .aladin-reticleControl, .aladin-layersControl-container, .aladin-gotoControl-container { display: none !important; }
 </style>
 </head>
+
 <body>
 
 <video id="camVideo" autoplay playsinline muted></video>
-<div id="aladin-lite-div"></div>
-
-<div id="frameOverlay">
-  <div id="sensorBox">
-    <div id="sensorLabel">Full Frame · 50mm</div>
-  </div>
-</div>
+<div id="starmap"></div>
 
 <div class="hud-top">
   <a href="index.html" class="pill">← Suite</a>
-  <button id="survey-btn" class="pill active" onclick="toggleSurvey()">✨ Vía Láctea Real</button>
-  <button id="cam-btn" class="pill" onclick="toggleLiveCam()">📷 Cámara: OFF</button>
+  <button id="const-btn" class="pill active" onclick="toggleConstellations()">✨ Constelaciones</button>
+  <button id="cam-btn" class="pill active" onclick="cycleCamOpacity()">📷 Cámara: 45%</button>
   <button class="pill red-btn" onclick="toggleRedNight()">🔴 Noche</button>
 </div>
 
 <div class="search-wrap">
-  <input type="text" id="skySearchInput" placeholder="🔍 Buscar objeto real (M31, M42, Polaris, NGC7000, Vega...)" onkeydown="if(event.key==='Enter') searchUniverse()">
-  <button class="pill active" onclick="searchUniverse()">Ir</button>
+  <input type="text" id="skySearchInput" placeholder="🔍 Buscar astro (Polaris, Orion, M31, Jupiter, Sirius...)" onkeydown="if(event.key==='Enter') searchSky()">
+  <button class="pill active" onclick="searchSky()">Ir</button>
 </div>
 
 <div class="quick-bar">
-  <button class="q-chip" style="border-color:var(--polar); color:var(--polar);" onclick="gotoObject('Polaris', 15)">⭐ Estrella Polar</button>
-  <button class="q-chip" onclick="gotoObject('Galactic Center', 45)">🌌 Centro Galáctico</button>
-  <button class="q-chip" onclick="gotoObject('M31', 4.5)">🌀 Andrómeda (M31)</button>
-  <button class="q-chip" onclick="gotoObject('M42', 3.0)">🔥 Neb. Orión (M42)</button>
-  <button class="q-chip" onclick="gotoObject('M45', 4.0)">✨ Pléyades (M45)</button>
-  <button class="q-chip" onclick="gotoObject('NGC 7000', 5.0)">🦅 Norteamérica</button>
-  <button class="q-chip" onclick="gotoObject('M8', 3.5)">🌸 Neb. Laguna (M8)</button>
+  <button class="q-chip" style="border-color:var(--polar); color:var(--polar);" onclick="focusSky(0, 37.4)">⭐ Estrella Polar (Norte)</button>
+  <button class="q-chip" onclick="focusSky(180, 35)">🧭 Mirar Sur</button>
+  <button class="q-chip" onclick="focusSky(90, 25)">🧭 Mirar Este</button>
+  <button class="q-chip" onclick="focusSky(270, 25)">🧭 Mirar Oeste</button>
+  <button class="q-chip" onclick="searchDirect('M31')">🌀 Andrómeda (M31)</button>
+  <button class="q-chip" onclick="searchDirect('M42')">🔥 Neb. Orión (M42)</button>
+  <button class="q-chip" onclick="searchDirect('Jupiter')">🪐 Júpiter</button>
 </div>
 
 <div class="hud-bottom">
@@ -101,13 +92,13 @@
       <button class="sensor-btn" id="sens-apsc" onclick="setSensor('apsc')">APS-C</button>
       <button class="sensor-btn" id="sens-m43" onclick="setSensor('m43')">M 4/3</button>
     </div>
-    <span id="coords-pill" class="focal-sub">🔭 Cargando cielo real...</span>
+    <span id="status-pill" class="focal-sub">🔭 Arrastra el cielo con el dedo</span>
   </div>
   <div class="focal-header">
-    <div><span id="focal-display" class="focal-big">50 mm</span> <span id="equiv-display" class="focal-sub">(Full Frame · 39.6° × 27.0°)</span></div>
+    <div><span id="focal-display" class="focal-big">24 mm</span> <span id="equiv-display" class="focal-sub">(Full Frame · FOV: 73.7°)</span></div>
     <span id="local-clock" class="focal-sub">--:--</span>
   </div>
-  <div class="slider-row"><span>8mm</span><input type="range" id="focalSlider" min="0" max="1000" value="425" oninput="onSliderChange(this.value)"><span>600</span></div>
+  <div class="slider-row"><span>8mm</span><input type="range" id="focalSlider" min="0" max="1000" value="254" oninput="onSliderChange(this.value)"><span>600</span></div>
   <div class="presets-row">
     <button class="preset-btn" onclick="setFocalDirect(14)">14mm</button>
     <button class="preset-btn" onclick="setFocalDirect(24)">24mm</button>
@@ -117,162 +108,153 @@
     <button class="preset-btn" onclick="setFocalDirect(600)">600mm</button>
   </div>
 </div>
+
 <script>
-let aladin = null;
+let planetarium = null;
+let userPos = { lat: 37.362, lon: -4.849 };
 let sensorType = 'ff';
 const cropFactors = { ff: 1.0, apsc: 1.5, m43: 2.0 };
 const sensorNames = { ff: 'Full Frame', apsc: 'APS-C', m43: 'Micro 4/3' };
-let currentFocal = 50;
-let camStep = 0;
+let currentFocal = 24;
+let showConst = true;
+
+let camStep = 1;
 const camOpacities = new Array(0, 0.45, 0.85);
 const camLabels = new Array('📷 Cámara: OFF', '📷 Cámara: 45%', '📷 Cámara: 85%');
-let camStreamStarted = false;
-let surveyIdx = 0;
-const surveys = new Array(
-  { id: 'P/Mellinger/color', name: '✨ Vía Láctea Real' },
-  { id: 'P/DSS2/color', name: '🌌 Cielo Profundo DSS2' },
-  { id: 'P/2MASS/color', name: '🔥 Infrarrojo 2MASS' }
-);
 
-(function loadAladinEngine() {
+function loadScriptSeq(urls, idx, done) {
+  if (idx >= urls.length) { done(); return; }
   const s = document.createElement('script');
-  const parts = new Array("https:/", "/aladin.cds.", "unistra.fr", "/AladinLite/api/v3/", "latest/aladin.js");
-  s.src = parts.join("");
-  s.onload = () => {
-    if (typeof A !== 'undefined') {
-      A.init.then(() => {
-        aladin = A.aladin('#aladin-lite-div', {
-          survey: 'P/Mellinger/color',
-          fov: 65,
-          target: 'Galactic Center',
-          cooFrame: 'ICRSd',
-          showReticle: true,
-          reticleColor: '#38bdf8',
-          reticleSize: 22,
-          showCooGrid: true,
-          cooGridColor: 'rgba(56, 189, 248, 0.2)',
-          showControls: false,
-          showLayersControl: false,
-          showGotoControl: false,
-          showZoomControl: false,
-          showFullscreenControl: false
-        });
-        document.getElementById('coords-pill').innerText = '✅ Cielo real activo · Arrastra';
-        const params = new URLSearchParams(window.location.search);
-        if (params.get('target')) gotoObject(params.get('target'), 6);
-        if (params.get('focal')) setFocalDirect(parseFloat(params.get('focal')));
-        updateSensorFrame();
-      });
-    }
-  };
-  s.onerror = () => {
-    document.getElementById('coords-pill').innerText = '⚠️ Error cargando servidor CDS';
-  };
+  s.src = urls.at(idx);
+  s.onload = () => loadScriptSeq(urls, idx + 1, done);
+  s.onerror = () => loadScriptSeq(urls, idx + 1, done);
   document.head.appendChild(s);
-})();
-function gotoObject(name, fovDeg) {
-  if (!aladin) return;
-  document.getElementById('coords-pill').innerText = `🎯 Centrando: ${name}...`;
-  aladin.gotoObject(name, {
-    success: () => {
-      if (fovDeg) aladin.setFoV(fovDeg);
-      document.getElementById('coords-pill').innerText = `✅ ${name} centrado`;
-    },
-    error: () => {
-      document.getElementById('coords-pill').innerText = `⚠️ No encontrado: ${name}`;
+}
+
+window.addEventListener('load', () => {
+  initCamera();
+  if ("geolocation" in navigator) {
+    navigator.geolocation.getCurrentPosition(p => {
+      userPos.lat = p.coords.latitude;
+      userPos.lon = p.coords.longitude;
+      if (planetarium) planetarium.setGeo(userPos.lat, userPos.lon);
+    }, () => {});
+  }
+
+  const u1 = ["https:/", "/slowe.github.io", "/VirtualSky/stuquery.min.js"].join("");
+  const u2 = ["https:/", "/slowe.github.io", "/VirtualSky/virtualsky.min.js"].join("");
+
+  loadScriptSeq(new Array(u1, u2), 0, () => {
+    if (typeof S !== 'undefined' && S.virtualsky) {
+      planetarium = S.virtualsky({
+        id: 'starmap',
+        projection: 'stereo',
+        latitude: userPos.lat,
+        longitude: userPos.lon,
+        az: 180,
+        constellations: true,
+        constellationlabels: true,
+        showstarlabels: true,
+        showplanets: true,
+        showplanetlabels: true,
+        showorbits: false,
+        showgalaxy: true,
+        gridlines_az: true,
+        ground: true,
+        transparent: true,
+        keyboard: false,
+        mouse: true,
+        live: true,
+        fontsize: '12px'
+      });
+      document.getElementById('status-pill').innerText = '✅ Cielo real activo · Arrastra';
+    } else {
+      document.getElementById('status-pill').innerText = '⚠️ Sin conexión al motor celeste';
     }
   });
-}
+});
 
-function searchUniverse() {
-  const val = document.getElementById('skySearchInput').value.trim();
-  if (!val) return;
-  document.getElementById('skySearchInput').blur();
-  const fov = Math.max(1.2, getHorizontalFOVDeg(getEffectiveFF()) * 1.4);
-  gotoObject(val, fov);
-}
-
-function toggleSurvey() {
-  if (!aladin) return;
-  surveyIdx = (surveyIdx + 1) % surveys.length;
-  const s = surveys.at(surveyIdx);
-  aladin.setImageSurvey(s.id);
-  document.getElementById('survey-btn').innerText = s.name;
-}
-
-async function toggleLiveCam() {
-  camStep = (camStep + 1) % 3;
+async function initCamera() {
   const video = document.getElementById('camVideo');
-  const btn = document.getElementById('cam-btn');
-  btn.innerText = camLabels.at(camStep);
-  btn.classList.toggle('active', camStep > 0);
-
-  if (camStep > 0 && !camStreamStarted) {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-        audio: false
-      });
-      video.srcObject = stream;
-      await video.play().catch(() => {});
-      camStreamStarted = true;
-    } catch (e) {
-      btn.innerText = '⚠️ Sin cámara';
-      camStep = 0;
-      return;
-    }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      audio: false
+    });
+    video.srcObject = stream;
+    await video.play().catch(() => {});
+  } catch (e) {
+    document.getElementById('cam-btn').innerText = '📷 Sin cámara';
   }
-  video.style.opacity = camOpacities.at(camStep);
+}
+
+function cycleCamOpacity() {
+  camStep = (camStep + 1) % 3;
+  document.getElementById('camVideo').style.opacity = camOpacities.at(camStep);
+  document.getElementById('cam-btn').innerText = camLabels.at(camStep);
+  document.getElementById('cam-btn').classList.toggle('active', camStep > 0);
+}
+
+function toggleConstellations() {
+  if (!planetarium) return;
+  showConst = !showConst;
+  planetarium.constellations = showConst;
+  planetarium.constellationlabels = showConst;
+  planetarium.draw();
+  document.getElementById('const-btn').classList.toggle('active', showConst);
 }
 
 function toggleRedNight() {
   document.body.classList.toggle('red-night');
 }
 
+function focusSky(azDeg, elDeg) {
+  if (!planetarium) return;
+  planetarium.az_off = azDeg - 180;
+  planetarium.draw();
+}
+
+function searchDirect(q) {
+  document.getElementById('skySearchInput').value = q;
+  searchSky();
+}
+
+function searchSky() {
+  const q = document.getElementById('skySearchInput').value.trim();
+  if (!q || !planetarium) return;
+  document.getElementById('skySearchInput').blur();
+  if (typeof planetarium.search === 'function') {
+    planetarium.search(q);
+    document.getElementById('status-pill').innerText = `🎯 Buscando: ${q}`;
+  }
+}
+
 function setSensor(type) {
   sensorType = type;
   document.querySelectorAll('.sensor-btn').forEach(b => b.classList.remove('active'));
   document.getElementById('sens-' + type).classList.add('active');
-  updateSensorFrame();
+  updateFocalUI();
 }
 
 function sliderToFocal(val) { return 8 * Math.pow(600 / 8, val / 1000); }
 function focalToSlider(focal) { return Math.round(1000 * Math.log(Math.max(8, Math.min(600, focal)) / 8) / Math.log(600 / 8)); }
-function onSliderChange(val) { currentFocal = sliderToFocal(parseFloat(val)); updateSensorFrame(); }
-function setFocalDirect(mm) { currentFocal = mm; document.getElementById('focalSlider').value = focalToSlider(mm); updateSensorFrame(); }
+function onSliderChange(val) { currentFocal = sliderToFocal(parseFloat(val)); updateFocalUI(); }
+function setFocalDirect(mm) { currentFocal = mm; document.getElementById('focalSlider').value = focalToSlider(mm); updateFocalUI(); }
 function getEffectiveFF() { return currentFocal * cropFactors[sensorType]; }
 function getHorizontalFOVDeg(ffFocal) { return 2 * Math.atan(36 / (2 * ffFocal)) * 180 / Math.PI; }
-function getVerticalFOVDeg(ffFocal) { return 2 * Math.atan(24 / (2 * ffFocal)) * 180 / Math.PI; }
 
-function updateSensorFrame() {
+function updateFocalUI() {
   const effFF = getEffectiveFF();
-  const hFov = getHorizontalFOVDeg(effFF);
-  const vFov = getVerticalFOVDeg(effFF);
+  const fov = getHorizontalFOVDeg(effFF);
   const fStr = currentFocal < 20 ? currentFocal.toFixed(1) : Math.round(currentFocal);
-
   document.getElementById('focal-display').innerText = `${fStr} mm`;
-  document.getElementById('equiv-display').innerText = `(${sensorNames[sensorType]} · ${hFov.toFixed(1)}° × ${vFov.toFixed(1)}°)`;
-  document.getElementById('sensorLabel').innerText = `${sensorNames[sensorType]} · ${fStr}mm (${hFov.toFixed(1)}°×${vFov.toFixed(1)}°)`;
+  document.getElementById('equiv-display').innerText = `(${sensorNames[sensorType]} · FOV: ${fov.toFixed(1)}°)`;
 
-  if (aladin) {
-    const skyFov = Math.min(130, Math.max(1.2, hFov * 1.45));
-    aladin.setFoV(skyFov);
-  }
-
-  const box = document.getElementById('sensorBox');
-  const maxW = window.innerWidth * 0.82;
-  const maxH = window.innerHeight * 0.44;
-  let boxW = maxW;
-  let boxH = boxW * (2 / 3);
-  if (boxH > maxH) {
-    boxH = maxH;
-    boxW = boxH * 1.5;
-  }
-  box.style.width = `${Math.round(boxW)}px`;
-  box.style.height = `${Math.round(boxH)}px`;
+  const scale = Math.max(0.45, Math.min(6, 73.7 / fov));
+  document.getElementById('starmap').style.transform = `scale(${scale.toFixed(3)})`;
+  document.getElementById('camVideo').style.transform = `scale(${scale.toFixed(3)})`;
 }
 
-window.addEventListener('resize', updateSensorFrame);
 setInterval(() => {
   document.getElementById('local-clock').innerText = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }, 1000);
