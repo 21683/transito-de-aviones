@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -488,87 +489,92 @@ function renderPlannerLoop() {
   const times = SunCalc.getTimes(dt, camPos.lat, camPos.lon);
   const moonRS = getMoonRiseSet(dt, camPos.lat, camPos.lon);
 
-  if (!tripodViewActive) {
-    const pCam = map.project(new Array(camPos.lon, camPos.lat));
-    const pTgt = map.project(new Array(targetPos.lon, targetPos.lat));
-    const rayLenPx = Math.max(w, h) * 0.55;
+  // Coordenadas exactas en pantalla usando objeto {lng, lat}
+  const pCam = map.project({ lng: camPos.lon, lat: camPos.lat });
+  const pTgt = map.project({ lng: targetPos.lon, lat: targetPos.lat });
+
+  if (!isNaN(pCam.x) && !isNaN(pCam.y)) {
+    const rayKm = 15;
+    const projectAzEnd = (azDeg) => {
+      const dest = destPoint(camPos.lat, camPos.lon, azDeg, rayKm);
+      return map.project({ lng: dest.at(1), lat: dest.at(0) });
+    };
 
     const drawRayFromPin = (azDeg, color, fillRgba, width, dash, label, isCone) => {
-      const rad = (azDeg - map.getBearing()) * Math.PI / 180;
-      const ex = pCam.x + Math.sin(rad) * rayLenPx;
-      const ey = pCam.y - Math.cos(rad) * rayLenPx;
+      const pEnd = projectAzEnd(azDeg);
+      if (isNaN(pEnd.x) || isNaN(pEnd.y)) return;
       ctx.save();
 
       if (isCone && realWidthConeMode) {
-        const halfAng = (0.53 / 2) * Math.PI / 180;
-        const x1 = pCam.x + Math.sin(rad - halfAng) * rayLenPx;
-        const y1 = pCam.y - Math.cos(rad - halfAng) * rayLenPx;
-        const x2 = pCam.x + Math.sin(rad + halfAng) * rayLenPx;
-        const y2 = pCam.y - Math.cos(rad + halfAng) * rayLenPx;
-
+        const pLeft = projectAzEnd(azDeg - 0.265);
+        const pRight = projectAzEnd(azDeg + 0.265);
         ctx.fillStyle = fillRgba;
         ctx.beginPath();
         ctx.moveTo(pCam.x, pCam.y);
-        ctx.lineTo(x1, y1);
-        ctx.lineTo(x2, y2);
+        ctx.lineTo(pLeft.x, pLeft.y);
+        ctx.lineTo(pRight.x, pRight.y);
         ctx.closePath();
         ctx.fill();
 
         ctx.strokeStyle = color;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(x1, y1); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(x2, y2); ctx.stroke();
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(pLeft.x, pLeft.y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(pRight.x, pRight.y); ctx.stroke();
       } else {
         ctx.strokeStyle = color;
         ctx.lineWidth = width;
         ctx.setLineDash(dash);
-        ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(ex, ey); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(pEnd.x, pEnd.y); ctx.stroke();
       }
 
       if (label) {
-        const lx = pCam.x + Math.sin(rad) * Math.min(rayLenPx * 0.52, 138);
-        const ly = pCam.y - Math.cos(rad) * Math.min(rayLenPx * 0.52, 138);
+        const ang = Math.atan2(pEnd.y - pCam.y, pEnd.x - pCam.x);
+        const lx = pCam.x + Math.cos(ang) * 125;
+        const ly = pCam.y + Math.sin(ang) * 125;
         ctx.fillStyle = color;
         ctx.font = '800 11px system-ui';
-        ctx.fillText(label, lx + 6, ly - 4);
+        ctx.fillText(label, lx + 5, ly - 4);
       }
       ctx.restore();
     };
 
     // Línea geodésica Cámara -> Sujeto
-    ctx.save();
-    ctx.strokeStyle = '#10b981';
-    ctx.lineWidth = 2.8;
-    ctx.setLineDash(new Array(6, 5));
-    ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(pTgt.x, pTgt.y); ctx.stroke();
-    ctx.restore();
+    if (!isNaN(pTgt.x) && !isNaN(pTgt.y)) {
+      ctx.save();
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 3;
+      ctx.setLineDash(new Array(6, 5));
+      ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(pTgt.x, pTgt.y); ctx.stroke();
+      ctx.restore();
+    }
 
     // Salida y Puesta del Sol
     if (times.sunrise && !isNaN(times.sunrise.getTime())) {
       const srAz = ((SunCalc.getPosition(times.sunrise, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360;
-      drawRayFromPin(srAz, 'rgba(253, 224, 71, 0.65)', '', 1.5, new Array(4, 4), `🌅 ${fmtTime(times.sunrise)}`, false);
+      drawRayFromPin(srAz, 'rgba(253, 224, 71, 0.75)', '', 1.6, new Array(4, 4), `🌅 ${fmtTime(times.sunrise)}`, false);
     }
     if (times.sunset && !isNaN(times.sunset.getTime())) {
       const ssAz = ((SunCalc.getPosition(times.sunset, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360;
-      drawRayFromPin(ssAz, 'rgba(249, 115, 22, 0.65)', '', 1.5, new Array(4, 4), `🌇 ${fmtTime(times.sunset)}`, false);
+      drawRayFromPin(ssAz, 'rgba(249, 115, 22, 0.75)', '', 1.6, new Array(4, 4), `🌇 ${fmtTime(times.sunset)}`, false);
     }
 
     // Salida y Puesta de la Luna
     if (moonRS.rise) {
       const mrAz = ((SunCalc.getMoonPosition(moonRS.rise, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360;
-      drawRayFromPin(mrAz, 'rgba(125, 211, 252, 0.7)', '', 1.5, new Array(3, 5), `🌒 ${fmtTime(moonRS.rise)}`, false);
+      drawRayFromPin(mrAz, 'rgba(125, 211, 252, 0.8)', '', 1.6, new Array(3, 5), `🌒 ${fmtTime(moonRS.rise)}`, false);
     }
     if (moonRS.set) {
       const msAz = ((SunCalc.getMoonPosition(moonRS.set, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360;
-      drawRayFromPin(msAz, 'rgba(129, 140, 248, 0.7)', '', 1.5, new Array(3, 5), `🌘 ${fmtTime(moonRS.set)}`, false);
+      drawRayFromPin(msAz, 'rgba(129, 140, 248, 0.8)', '', 1.6, new Array(3, 5), `🌘 ${fmtTime(moonRS.set)}`, false);
     }
 
     // Rayos principales en tiempo real (Sol, Luna, Centro Galáctico)
-    drawRayFromPin(gc.az, 'rgba(192, 132, 252, 0.75)', '', 2, new Array(2, 6), '🌌', false);
+    drawRayFromPin(gc.az, 'rgba(192, 132, 252, 0.85)', '', 2, new Array(2, 6), '🌌', false);
     drawRayFromPin(moonAz, '#38bdf8', 'rgba(56, 189, 248, 0.28)', 2.8, new Array(), `🌙 ${moonAz.toFixed(0)}°`, true);
     drawRayFromPin(sunAz, '#fbbf24', 'rgba(251, 191, 36, 0.28)', 3.2, new Array(), `☀️ ${sunAz.toFixed(0)}°`, true);
+  }
 
-  } else {
+  if (tripodViewActive) {
     const mapBearing = (map.getBearing() + 360) % 360;
     const mapPitch = map.getPitch();
     const hFov = getHorizontalFOVDeg(currentFocal);
