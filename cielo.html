@@ -68,9 +68,11 @@
 
 <div class="hud-top">
   <a href="index.html" class="pill">← Suite</a>
-  <input type="text" id="celestialSearch" placeholder="🔍 Buscar astro (Polar, Orión, M31, Júpiter...)" oninput="onSearchInput(this.value)">
+  <input type="text" id="celestialSearch" placeholder="🔍 Buscar astro (Polar, Orión, M31...)" oninput="onSearchInput(this.value)">
+  <button id="manual-cal-btn" class="pill" onclick="toggleManualCalib()">🎯 Ajustar</button>
   <button class="pill" onclick="toggleRedNight()" title="Visión nocturna">🔴</button>
 </div>
+
 <div id="searchResults"></div>
 
 <div id="target-pill">
@@ -301,6 +303,25 @@ async function initCamera() {
   } catch (e) {}
 }
 
+
+let manualCalibActive = false;
+
+function toggleManualCalib() {
+  manualCalibActive = !manualCalibActive;
+  const btn = document.getElementById('manual-cal-btn');
+  if (manualCalibActive) {
+    btn.innerText = '✅ Listo';
+    btn.style.background = '#fbbf24';
+    btn.style.color = '#000';
+    btn.style.borderColor = '#fff';
+  } else {
+    btn.innerText = '🎯 Ajustar';
+    btn.style.background = '';
+    btn.style.color = '';
+    btn.style.borderColor = '';
+  }
+}
+
 function initSensors() {
   const reqPerm = () => {
     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
@@ -309,9 +330,14 @@ function initSensors() {
   };
   document.body.addEventListener('touchstart', reqPerm, { once: true });
 
+  let gotAbsolute = false;
   const degToRad = Math.PI / 180, radToDeg = 180 / Math.PI;
-  const handleOrient = (e) => {
+
+  const handleOrient = (e, isAbs) => {
+    if (isAbs && e.alpha !== null) gotAbsolute = true;
+    if (!isAbs && gotAbsolute && typeof e.webkitCompassHeading !== 'number') return;
     if (e.beta === null || e.gamma === null) return;
+
     const screenAngle = (window.screen && window.screen.orientation) ? window.screen.orientation.angle : (window.orientation || 0);
     const alphaVal = typeof e.webkitCompassHeading === 'number' ? (360 - e.webkitCompassHeading) % 360 : e.alpha;
     if (alphaVal === null || isNaN(alphaVal)) return;
@@ -323,21 +349,37 @@ function initSensors() {
     const el = Math.asin(Math.max(-1, Math.min(1, vz))) * radToDeg;
 
     let diffAz = az - camAzimuth;
-    if (diffAz > 180) diffAz -= 360; if (diffAz < -180) diffAz += 360;
-    if (Math.abs(diffAz) > 0.35) camAzimuth = (camAzimuth + diffAz * 0.25 + 360) % 360;
+    if (diffAz > 180) diffAz -= 360;
+    if (diffAz < -180) diffAz += 360;
+    const absAz = Math.abs(diffAz);
+    if (absAz > 0.4) {
+      const sAz = absAz > 14 ? 0.32 : (absAz > 3 ? 0.14 : 0.05);
+      camAzimuth = (camAzimuth + diffAz * sAz + 360) % 360;
+    }
+
     const diffEl = el - camElevation;
-    if (Math.abs(diffEl) > 0.3) camElevation += diffEl * 0.25;
+    const absEl = Math.abs(diffEl);
+    if (absEl > 0.35) {
+      const sEl = absEl > 14 ? 0.32 : (absEl > 3 ? 0.14 : 0.05);
+      camElevation += diffEl * sEl;
+    }
   };
-  window.addEventListener('deviceorientationabsolute', handleOrient, true);
-  window.addEventListener('deviceorientation', handleOrient, true);
+
+  window.addEventListener('deviceorientationabsolute', e => handleOrient(e, true), true);
+  window.addEventListener('deviceorientation', e => handleOrient(e, false), true);
 }
 
 function initTouchSkyDrag() {
   const canvas = document.getElementById('skyCanvas');
   let dragging = false, lx = 0, ly = 0;
-  canvas.addEventListener('touchstart', e => { if (e.touches.length === 1) { dragging = true; lx = e.touches.item(0).clientX; ly = e.touches.item(0).clientY; } }, { passive: true });
+  canvas.addEventListener('touchstart', e => {
+    if (!manualCalibActive || e.touches.length !== 1) return;
+    dragging = true;
+    lx = e.touches.item(0).clientX;
+    ly = e.touches.item(0).clientY;
+  }, { passive: true });
   canvas.addEventListener('touchmove', e => {
-    if (!dragging || e.touches.length !== 1) return;
+    if (!manualCalibActive || !dragging || e.touches.length !== 1) return;
     e.preventDefault();
     const cx = e.touches.item(0).clientX, cy = e.touches.item(0).clientY;
     const degPerPx = getHorizontalFOVDeg(getEffectiveFF()) / Math.max(300, window.innerWidth);
