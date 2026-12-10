@@ -140,7 +140,7 @@ function toggleSettingsDrop() {
 
 function onRadiusChange() {
   maxSearchRadiusKm = parseInt(document.getElementById('maxRadiusSelect').value, 10) || 100;
-  document.getElementById('list-hdr-title').innerText = `🎯 Tránsitos ≤ ${maxSearchRadiusKm} km (5 días)`;
+  document.getElementById('list-hdr-title').innerText = `🎯 Tránsitos ≤ ${maxSearchRadiusKm} km (10 días)`;
   document.getElementById('settings-drop').classList.remove('active');
   updateRadiusCircle();
   runOrbitPrediction();
@@ -151,11 +151,7 @@ function updateRadiusCircle() {
   if (radiusCircle) map.removeLayer(radiusCircle);
   radiusCircle = L.circle(new Array(userPos.lat, userPos.lon), {
     radius: maxSearchRadiusKm * 1000,
-    color: '#38bdf8',
-    weight: 1,
-    fillColor: '#38bdf8',
-    fillOpacity: 0.05,
-    dashArray: '4,4'
+    color: '#38bdf8', weight: 1, fillColor: '#38bdf8', fillOpacity: 0.05, dashArray: '4,4'
   }).addTo(map);
 }
 
@@ -233,30 +229,70 @@ function getBearingCardinal(lat1, lon1, lat2, lon2) {
   return dirs.at(Math.round(brng / 45) % 8);
 }
 
+function projectShadow3D(p, dateObj, isSunT) {
+  const rad = Math.PI / 180, deg = 180 / Math.PI, Re = 6371.0;
+  const subLat = p.lat * rad, subLon = p.lon * rad;
+  const body = isSunT ? SunCalc.getPosition(dateObj, p.lat, p.lon) : SunCalc.getMoonPosition(dateObj, p.lat, p.lon);
+  const el = body.altitude;
+  if (el <= 0.03) return null;
+
+  const az = (((body.azimuth * deg) + 180 + 360) % 360) * rad;
+  const uE = Math.cos(el) * Math.sin(az);
+  const uN = Math.cos(el) * Math.cos(az);
+  const uU = Math.sin(el);
+
+  const sinLat = Math.sin(subLat), cosLat = Math.cos(subLat);
+  const sinLon = Math.sin(subLon), cosLon = Math.cos(subLon);
+  const dx = -sinLon * uE - sinLat * cosLon * uN + cosLat * cosLon * uU;
+  const dy = cosLon * uE - sinLat * sinLon * uN + cosLat * sinLon * uU;
+  const dz = cosLat * uN + sinLat * uU;
+
+  const px = p.xEcef, py = p.yEcef, pz = p.zEcef;
+  const bDot = px * dx + py * dy + pz * dz;
+  const cVal = (px * px + py * py + pz * pz) - Re * Re;
+  const disc = bDot * bDot - cVal;
+  if (disc < 0) return null;
+
+  const s = bDot - Math.sqrt(disc);
+  if (s <= 0) return null;
+
+  const gx = px - s * dx, gy = py - s * dy, gz = pz - s * dz;
+  const sLat = Math.atan2(gz, Math.hypot(gx, gy)) * deg;
+  const sLon = Math.atan2(gy, gx) * deg;
+  return { lat: sLat, lon: sLon, rayKm: s };
+}
+
 function computeTransitGeometry(tCenter, isSunT) {
   const linePts = new Array(), leftEdge = new Array(), rightEdge = new Array();
   let bestSpot = null, minKm = 99999, halfWidthKm = 5.5, bestTimeMs = tCenter;
 
-  for (let dtMs = -120000; dtMs <= 120000; dtMs += 2000) {
+  for (let dtMs = -150000; dtMs <= 150000; dtMs += 2000) {
     const t = tCenter + dtMs, d = new Date(t);
     const p = propagateISSFor(t, userPos.lat, userPos.lon);
-    const body = isSunT ? SunCalc.getPosition(d, userPos.lat, userPos.lon) : SunCalc.getMoonPosition(d, userPos.lat, userPos.lon);
-    const bAz = (((body.azimuth * 180 / Math.PI) + 180 + 360) % 360) * Math.PI / 180;
-    const bEl = body.altitude;
-    const ux = Math.cos(bEl) * Math.sin(bAz), uy = Math.cos(bEl) * Math.cos(bAz), uz = Math.sin(bEl);
-    if (uz <= 0.04) continue;
+    const sh = projectShadow3D(p, d, isSunT);
+    if (!sh) continue;
 
-    const distRay = p.altKm / uz;
-    const shadowLat = p.lat - ((distRay * uy) / 111.32);
-    const shadowLon = p.lon - ((distRay * ux) / (111.32 * Math.cos(p.lat * Math.PI / 180)));
-    linePts.push(new Array(shadowLat, shadowLon));
-
-    const km = haversineKm(userPos.lat, userPos.lon, shadowLat, shadowLon);
+    linePts.push(new Array(sh.lat, sh.lon));
+    const km = haversineKm(userPos.lat, userPos.lon, sh.lat, sh.lon);
     if (km < minKm) {
       minKm = km;
-      bestSpot = { lat: shadowLat, lon: shadowLon };
+      bestSpot = { lat: sh.lat, lon: sh.lon };
       bestTimeMs = t;
-      halfWidthKm = Math.max(3.8, distRay * Math.tan(0.266 * Math.PI / 180));
+      halfWidthKm = Math.max(3.8, sh.rayKm * Math.tan(0.266 * Math.PI / 180));
+    }
+  }
+
+  if (bestSpot) {
+    for (let ts = bestTimeMs - 2500; ts <= bestTimeMs + 2500; ts += 20) {
+      const ps = propagateISSFor(ts, userPos.lat, userPos.lon);
+      const shs = projectShadow3D(ps, new Date(ts), isSunT);
+      if (!shs) continue;
+      const km = haversineKm(userPos.lat, userPos.lon, shs.lat, shs.lon);
+      if (km < minKm) {
+        minKm = km;
+        bestSpot = { lat: shs.lat, lon: shs.lon };
+        bestTimeMs = ts;
+      }
     }
   }
 
@@ -288,7 +324,6 @@ function drawTransitPathOnMap(evIndex) {
   if (optimalMarker) map.removeLayer(optimalMarker);
 
   const badge = document.getElementById('map-float-badge');
-
   if (!ev.geom || ev.geom.linePts.length < 2 || !ev.geom.bestSpot) {
     badge.classList.remove('active');
     return;
@@ -297,25 +332,9 @@ function drawTransitPathOnMap(evIndex) {
   const { linePts, swathPoly, bestSpot, minKm, widthKm } = ev.geom;
   const col = ev.isSunT ? '#fbbf24' : '#38bdf8';
 
-  transitSwath = L.polygon(swathPoly, {
-    color: col,
-    weight: 1.5,
-    opacity: 0.75,
-    fillColor: col,
-    fillOpacity: 0.26
-  }).addTo(map);
-
-  transitCenterLine = L.polyline(linePts, {
-    color: col,
-    weight: 3,
-    opacity: 1
-  }).addTo(map);
-
-  guideDashLine = L.polyline(new Array(new Array(userPos.lat, userPos.lon), new Array(bestSpot.lat, bestSpot.lon)), {
-    color: '#10b981',
-    weight: 2,
-    dashArray: '5,5'
-  }).addTo(map);
+  transitSwath = L.polygon(swathPoly, { color: col, weight: 1.5, opacity: 0.75, fillColor: col, fillOpacity: 0.26 }).addTo(map);
+  transitCenterLine = L.polyline(linePts, { color: col, weight: 3, opacity: 1 }).addTo(map);
+  guideDashLine = L.polyline(new Array(new Array(userPos.lat, userPos.lon), new Array(bestSpot.lat, bestSpot.lon)), { color: '#10b981', weight: 2, dashArray: '5,5' }).addTo(map);
 
   const optIcon = L.divIcon({ html: '<div style="font-size:18px;filter:drop-shadow(0 0 4px #000);">📸</div>', className: '', iconSize: new Array(20, 20), iconAnchor: new Array(10, 10) });
   optimalMarker = L.marker(new Array(bestSpot.lat, bestSpot.lon), { icon: optIcon }).addTo(map);
@@ -343,13 +362,16 @@ async function fetchLiveISS() {
 
 async function fetchFreshTLE() {
   try { const c = localStorage.getItem('iss_tle_cache'); if (c) { tleData = JSON.parse(c); runOrbitPrediction(); } } catch (e) {}
+  const celestrak = ["https:/", "/celestrak.org/NORAD/elements/", "gp.php?CATNR=25544&FORMAT=tle"].join("");
   const sources = new Array(
-    ["https:/", "/celestrak.org/NORAD/elements/", "gp.php?CATNR=25544&FORMAT=tle"].join(""),
-    ["https:/", "/tle.ivanstanojevic.me/api/", "tle/25544"].join("")
+    celestrak,
+    ["https:/", "/tle.ivanstanojevic.me/api/", "tle/25544"].join(""),
+    ["https:/", "/api.allorigins.win/raw?url=", encodeURIComponent(celestrak)].join(""),
+    ["https:/", "/corsproxy.io/?", encodeURIComponent(celestrak)].join("")
   );
   for (let i = 0; i < sources.length; i++) {
     try {
-      const ctrl = new AbortController(), tid = setTimeout(() => ctrl.abort(), 3500);
+      const ctrl = new AbortController(), tid = setTimeout(() => ctrl.abort(), 4500);
       const res = await fetch(sources.at(i), { signal: ctrl.signal }); clearTimeout(tid);
       if (!res.ok) continue;
       const raw = await res.text();
@@ -398,7 +420,7 @@ function propagateISSFor(dateMs, obsLatDeg, obsLonDeg) {
   const s = -Math.sin(obsLat) * Math.cos(obsLon) * dx - Math.sin(obsLat) * Math.sin(obsLon) * dy + Math.cos(obsLat) * dz;
   const e = -Math.sin(obsLon) * dx + Math.cos(obsLon) * dy;
   const up = Math.cos(obsLat) * Math.cos(obsLon) * dx + Math.cos(obsLat) * Math.sin(obsLon) * dy + Math.sin(obsLat) * dz;
-  return { lat, lon, altKm: r - re, slantKm, velKmh, az: (Math.atan2(e, -s) * deg + 360) % 360, el: Math.asin(Math.max(-1, Math.min(1, up / slantKm))) * deg };
+  return { lat, lon, altKm: r - re, xEcef, yEcef, zEcef: zEci, slantKm, velKmh, az: (Math.atan2(e, -s) * deg + 360) % 360, el: Math.asin(Math.max(-1, Math.min(1, up / slantKm))) * deg };
 }
 
 function runOrbitPrediction() {
@@ -421,62 +443,54 @@ function runOrbitPrediction() {
   const events = new Array(); let inPass = false, best = null;
   for (let t = now; t <= end; t += 15000) {
     const p = propagateISSFor(t, userPos.lat, userPos.lon);
-    if (p.el > 5) {
+    if (p.el > -2) {
       const dt = new Date(t), sun = SunCalc.getPosition(dt, userPos.lat, userPos.lon), moon = SunCalc.getMoonPosition(dt, userPos.lat, userPos.lon);
       const sunAz = ((sun.azimuth * 180 / Math.PI) + 180 + 360) % 360, sunEl = sun.altitude * 180 / Math.PI;
       const moonAz = ((moon.azimuth * 180 / Math.PI) + 180 + 360) % 360, moonEl = moon.altitude * 180 / Math.PI;
-      const dSun = Math.hypot((p.az - sunAz) * Math.cos(p.el * Math.PI / 180), p.el - sunEl);
-      const dMoon = Math.hypot((p.az - moonAz) * Math.cos(p.el * Math.PI / 180), p.el - moonEl);
+      const dSun = Math.hypot((p.az - sunAz) * Math.cos(Math.max(0, p.el) * Math.PI / 180), p.el - sunEl);
+      const dMoon = Math.hypot((p.az - moonAz) * Math.cos(Math.max(0, p.el) * Math.PI / 180), p.el - moonEl);
       if (!inPass) { inPass = true; best = { t, el: p.el, az: p.az, altKm: p.altKm, slantKm: p.slantKm, velKmh: p.velKmh, dSun, tSun: t, azSun: p.az, elSun: p.el, sunEl, dMoon, tMoon: t, azMoon: p.az, elMoon: p.el }; }
       else {
         if (p.el > best.el) { best.el = p.el; best.az = p.az; best.t = t; best.sunEl = sunEl; best.altKm = p.altKm; best.slantKm = p.slantKm; best.velKmh = p.velKmh; }
-        if (dSun < best.dSun) { best.dSun = dSun; best.tSun = t; best.azSun = p.az; best.elSun = p.el; }
+        if (dSun < best.dSun) { best.dSun = dSun; best.tSun = t; best.azSun = p.az; best.elSun = p.el; best.sunEl = sunEl; }
         if (dMoon < best.dMoon) { best.dMoon = dMoon; best.tMoon = t; best.azMoon = p.az; best.elMoon = p.el; }
       }
     } else if (inPass) {
       inPass = false;
-      const rc = best.dSun < best.dMoon ? best.tSun : best.tMoon;
-      for (let ts = rc - 5000; ts <= rc + 5000; ts += 20) {
-        const ps = propagateISSFor(ts, userPos.lat, userPos.lon), dts = new Date(ts);
-        const s2 = SunCalc.getPosition(dts, userPos.lat, userPos.lon), m2 = SunCalc.getMoonPosition(dts, userPos.lat, userPos.lon);
-        const sAz = ((s2.azimuth * 180 / Math.PI) + 180 + 360) % 360, sEl = s2.altitude * 180 / Math.PI;
-        const mAz = ((m2.azimuth * 180 / Math.PI) + 180 + 360) % 360, mEl = m2.altitude * 180 / Math.PI;
-        const ds = Math.hypot((ps.az - sAz) * Math.cos(ps.el * Math.PI / 180), ps.el - sEl);
-        const dm = Math.hypot((ps.az - mAz) * Math.cos(ps.el * Math.PI / 180), ps.el - mEl);
-        if (ds < best.dSun) { best.dSun = ds; best.tSun = ts; best.azSun = ps.az; best.elSun = ps.el; best.sunEl = sEl; best.altKm = ps.altKm; best.slantKm = ps.slantKm; best.velKmh = ps.velKmh; }
-        if (dm < best.dMoon) { best.dMoon = dm; best.tMoon = ts; best.azMoon = ps.az; best.elMoon = ps.el; best.altKm = ps.altKm; best.slantKm = ps.slantKm; best.velKmh = ps.velKmh; }
+      if (best.dSun < 35 && best.sunEl > 1) {
+        const gSun = computeTransitGeometry(best.tSun, true);
+        if (gSun.bestSpot && gSun.minKm <= maxSearchRadiusKm) {
+          events.push({ ...best, isSunT: true, isMoonT: false, geom: gSun });
+        }
       }
-
-      best.isSunT = best.dSun < 22 && best.sunEl > 2;
-      best.isMoonT = !best.isSunT && best.dMoon < 22;
-      if (best.isSunT || best.isMoonT) {
-        best.geom = computeTransitGeometry(best.isSunT ? best.tSun : best.tMoon, best.isSunT);
+      if (best.dMoon < 35) {
+        const gMoon = computeTransitGeometry(best.tMoon, false);
+        if (gMoon.bestSpot && gMoon.minKm <= maxSearchRadiusKm) {
+          events.push({ ...best, isSunT: false, isMoonT: true, geom: gMoon });
+        }
       }
-      events.push(best);
+      if (!onlyTransits && best.el >= 25 && best.sunEl < -4 && best.sunEl > -28) {
+        events.push({ ...best, isSunT: false, isMoonT: false, geom: null });
+      }
     }
   }
 
-  currentEvents = events.filter(ev => {
-    if ((ev.isSunT || ev.isMoonT) && ev.geom) return ev.geom.minKm <= maxSearchRadiusKm;
-    if (!onlyTransits) return ev.el >= 25 && ev.sunEl < -4 && ev.sunEl > -28;
-    return false;
-  }).slice(0, 15);
-
+  currentEvents = events.slice(0, 18);
   if (!currentEvents.length) {
-    container.innerHTML = `<div class="pass-card"><div class="pass-meta">No hay tránsitos Sol/Luna cuya franja pase a menos de <strong>${maxSearchRadiusKm} km</strong> en los próximos 10 días. Prueba a subir el radio en ⚙️ (ej. 250 km) o desmarca "Solo tránsitos".</div></div>`;
+    container.innerHTML = `<div class="pass-card"><div class="pass-meta">No hay tránsitos Sol/Luna cuya franja pase a menos de <strong>${maxSearchRadiusKm} km</strong> en los próximos 10 días. Prueba a subir el radio en ⚙️ o desmarca "Solo tránsitos".</div></div>`;
     return;
   }
 
   container.innerHTML = currentEvents.map((ev, idx) => {
     const isTransit = ev.isSunT || ev.isMoonT;
-    const rawTs = isTransit && ev.geom ? ev.geom.bestTimeMs : (ev.isSunT ? ev.tSun : (ev.isMoonT ? ev.tMoon : ev.t));
+    const rawTs = isTransit && ev.geom ? ev.geom.bestTimeMs : ev.t;
     const refTime = new Date(rawTs);
     const dateStr = refTime.toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: '2-digit' });
     const msStr = String(refTime.getMilliseconds()).padStart(3, '0');
     const timeStr = `${refTime.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}.${msStr}`;
     const teleLine = `🛰️ Alt: <strong>${Math.round(ev.altKm)} km</strong> · Vel: <strong>${Math.round(ev.velKmh).toLocaleString('es-ES')} km/h</strong> · Dist. ISS: <strong>${Math.round(ev.slantKm)} km</strong>`;
 
-    let badge = `<span class="pass-badge" style="background:rgba(16,185,129,0.22);color:#10b981;">✨ PASO NOCTURNO (${ev.el.toFixed(0)}°)</span>`;
+    let badge = `<span class="pass-badge" style="background:rgba(16,185,129,0.22);color:#10b981;">✨ VISIBLE NOCHE (${ev.el.toFixed(0)}°)</span>`;
     let posLine = `Paso visible en cielo oscuro · Az ${ev.az.toFixed(0)}° · El ${ev.el.toFixed(1)}°`;
     if (ev.isSunT) {
       badge = `<span class="pass-badge" style="background:#fbbf24;color:#000;">☀️ TRÁNSITO SOLAR (${ev.geom.minKm.toFixed(1)} km)</span>`;
