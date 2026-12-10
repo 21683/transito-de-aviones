@@ -22,9 +22,9 @@
   #satMap { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; }
   #sky3dCanvas { display: none; position: fixed; inset: 0; width: 100%; height: 100%; z-index: 15; pointer-events: none; background: linear-gradient(180deg, #030712 0%, #0f172a 55%, #1e293b 56%, #090d16 100%); }
   #sky3dCanvas.active { display: block; }
-  .user-gps-dot { width: 16px; height: 16px; background: #2563eb; border: 2.5px solid #ffffff; border-radius: 50%; box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.4), 0 0 12px #3b82f6; animation: gpsPulse 2s infinite; }
-  @keyframes gpsPulse { 0% { box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.6); } 70% { box-shadow: 0 0 0 13px rgba(37, 99, 235, 0); } 100% { box-shadow: 0 0 0 2px rgba(37, 99, 235, 0); } }
-  .ray-tag { background: rgba(5, 8, 17, 0.82); border: 1px solid rgba(255,255,255,0.22); border-radius: 6px; padding: 1px 5px; font-size: 10px; font-weight: 800; white-space: nowrap; }
+  .user-gps-dot { width: 16px; height: 16px; background: #2563eb; border: 2.5px solid #ffffff; border-radius: 50%; box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.45), 0 0 12px #3b82f6; animation: gpsPulse 2s infinite; }
+  @keyframes gpsPulse { 0% { box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.65); } 70% { box-shadow: 0 0 0 14px rgba(37, 99, 235, 0); } 100% { box-shadow: 0 0 0 2px rgba(37, 99, 235, 0); } }
+  .ray-tag { background: rgba(5, 8, 17, 0.85); border: 1px solid rgba(255,255,255,0.25); border-radius: 6px; padding: 1px 5px; font-size: 10px; font-weight: 800; white-space: nowrap; }
   .hud-top { position: fixed; top: 8px; left: 8px; right: 8px; z-index: 30; display: flex; align-items: center; gap: 4px; }
   .pill { background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: var(--text); padding: 7px 8px; border-radius: 11px; font-size: 0.71rem; font-weight: 700; text-decoration: none; cursor: pointer; white-space: nowrap; }
   .pill.active-mode { background: var(--gold); color: #000; border-color: #fff; }
@@ -119,18 +119,22 @@ let horizonViewActive = false, realConeMode = false, currentFocal = 35;
 let map = null, camMarker = null, targetMarker = null, blueDotMarker = null, raysGroup = null;
 
 (function bootLeafletPlanner() {
-  const host = "unpkg" + ".com";
+  initDateControls();
+  startBlueDotGPS();
+
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = "https://" + host + "/leaflet@1.9.4/dist/leaflet.css";
+  link.href = ["https:/", "/unpkg.", "com/leaflet@1.9.4/", "dist/leaflet.css"].join("");
   document.head.appendChild(link);
 
   const script = document.createElement('script');
-  script.src = "https://" + host + "/leaflet@1.9.4/dist/leaflet.js";
-  script.onload = () => {
-    initDateControls();
-    initSatelliteMap();
-    startBlueDotGPS();
+  script.src = ["https:/", "/unpkg.", "com/leaflet@1.9.4/", "dist/leaflet.js"].join("");
+  script.onload = () => initSatelliteMap();
+  script.onerror = () => {
+    const backup = document.createElement('script');
+    backup.src = ["https:/", "/cdnjs.cloudflare.", "com/ajax/libs/leaflet/1.9.4/", "leaflet.min.js"].join("");
+    backup.onload = () => initSatelliteMap();
+    document.head.appendChild(backup);
   };
   document.head.appendChild(script);
 })();
@@ -150,17 +154,21 @@ function getActiveDateTime() {
 }
 
 function initSatelliteMap() {
-  const hSat = "server.arcgisonline" + ".com";
-  const hLbl = "services.arcgisonline" + ".com";
+  if (map) return;
+  const satUrl = ["https:/", "/server.arcgisonline.", "com/ArcGIS/rest/services/", "World_Imagery/MapServer/tile/{z}/{y}/{x}"].join("");
+  const lblUrl = ["https:/", "/services.arcgisonline.", "com/ArcGIS/rest/services/", "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"].join("");
 
-  map = L.map('satMap', { zoomControl: false }).setView(new Array(camPos.lat, camPos.lon), 15);
-  L.tileLayer("https://" + hSat + "/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19 }).addTo(map);
-  L.tileLayer("https://" + hLbl + "/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, opacity: 0.85 }).addTo(map);
+  const startLat = myBlueGps ? myBlueGps.lat : camPos.lat;
+  const startLon = myBlueGps ? myBlueGps.lon : camPos.lon;
+
+  map = L.map('satMap', { zoomControl: false }).setView(new Array(startLat, startLon), 15);
+  L.tileLayer(satUrl, { maxZoom: 19 }).addTo(map);
+  L.tileLayer(lblUrl, { maxZoom: 19, opacity: 0.85 }).addTo(map);
 
   raysGroup = L.layerGroup().addTo(map);
 
   const blueIcon = L.divIcon({ html: '<div class="user-gps-dot"></div>', className: '', iconSize: new Array(16, 16), iconAnchor: new Array(8, 8) });
-  blueDotMarker = L.marker(new Array(camPos.lat, camPos.lon), { icon: blueIcon, zIndexOffset: 900 }).addTo(map);
+  blueDotMarker = L.marker(new Array(startLat, startLon), { icon: blueIcon, zIndexOffset: 900 }).addTo(map);
 
   const camIcon = L.divIcon({ html: '<div style="background:#10b981;color:#000;border:2px solid #fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 0 10px #10b981;">📸</div>', className: '', iconSize: new Array(28, 28), iconAnchor: new Array(14, 14) });
   camMarker = L.marker(new Array(camPos.lat, camPos.lon), { icon: camIcon, draggable: true, zIndexOffset: 1000 }).addTo(map);
@@ -187,7 +195,7 @@ function initSatelliteMap() {
 function startBlueDotGPS() {
   if (!("geolocation" in navigator)) return;
   let firstFix = true;
-  navigator.geolocation.getCurrentPosition(p => {
+  const applyFix = p => {
     myBlueGps = { lat: p.coords.latitude, lon: p.coords.longitude };
     if (blueDotMarker) blueDotMarker.setLatLng(new Array(myBlueGps.lat, myBlueGps.lon));
     if (firstFix) {
@@ -200,15 +208,18 @@ function startBlueDotGPS() {
       if (map) map.setView(new Array(myBlueGps.lat, myBlueGps.lon), 15);
       updatePlannerAll();
     }
-  }, () => {}, { enableHighAccuracy: true, timeout: 6000 });
-
-  navigator.geolocation.watchPosition(p => {
-    myBlueGps = { lat: p.coords.latitude, lon: p.coords.longitude };
-    if (blueDotMarker) blueDotMarker.setLatLng(new Array(myBlueGps.lat, myBlueGps.lon));
-  }, () => {}, { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 });
+  };
+  navigator.geolocation.getCurrentPosition(applyFix, () => {}, { enableHighAccuracy: true, timeout: 6000 });
+  navigator.geolocation.watchPosition(applyFix, () => {}, { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 });
 }
 
-function centerOnBlueDot() { if (myBlueGps && map) map.setView(new Array(myBlueGps.lat, myBlueGps.lon), 16); }
+function centerOnBlueDot() {
+  if (myBlueGps && map) {
+    map.setView(new Array(myBlueGps.lat, myBlueGps.lon), 16);
+  } else {
+    startBlueDotGPS();
+  }
+}
 function toggleConeMode() {
   realConeMode = !realConeMode;
   const btn = document.getElementById('btn-raymode');
@@ -268,8 +279,8 @@ async function searchLocationPlan() {
   const q = document.getElementById('placeSearch').value.trim(); if (!q) return;
   document.getElementById('placeSearch').blur();
   try {
-    const hNom = "nominatim.openstreetmap" + ".org";
-    const res = await fetch("https://" + hNom + "/search?format=json&limit=1&q=" + encodeURIComponent(q));
+    const url = ["https:/", "/nominatim.openstreet", "map.org/search?format=json&limit=1&q=", encodeURIComponent(q)].join("");
+    const res = await fetch(url);
     const list = await res.json();
     if (list && list.length > 0) {
       const item = list.at(0), nLat = parseFloat(item.lat), nLon = parseFloat(item.lon);
