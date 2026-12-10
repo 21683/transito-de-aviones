@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#050811">
+<title>Tránsitos ISS · AstroPhoto Suite</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<script>
+!function(){"use strict";var w=Math.PI,i=Math.sin,c=Math.cos,o=Math.tan,a=Math.asin,d=Math.atan2,s=Math.acos,p=w/180,e=864e5,n=2440588,r=2451545;function D(t){return t.valueOf()/e-.5+n-r}var u=23.4397*p;function f(t,n){return d(i(t)*c(u)-o(n)*i(u),c(t))}function P(t,n){return a(i(n)*c(u)+c(n)*i(u)*i(t))}function l(t,n,e){return d(i(t),c(t)*i(n)-o(e)*c(n))}function h(t,n,e){return a(i(n)*i(e)+c(n)*c(e)*c(t))}function M(t,n){return p*(280.16+360.9856235*t)-n}function y(t){return p*(357.5291+.98560028*t)}function b(t){return t+p*(1.9148*i(t)+.02*i(2*t)+3e-4*i(3*t))+102.9372*p+w}function g(t){t=b(y(t));return{dec:P(t,0),ra:f(t,0)}}var H={getPosition:function(t,n,e){var a=p*-e,e=p*n,n=D(t),t=g(n),a=M(n,a)-t.ra;return{azimuth:l(a,e,t.dec),altitude:h(a,e,t.dec)}}};function v(t){var n=p*(134.963+13.064993*t),e=p*(93.272+13.22935*t),t=p*(218.316+13.176396*t)+6.289*p*i(n),e=5.128*p*i(e),n=385001-20905*c(n);return{ra:f(t,e),dec:P(t,e),dist:n}}H.getMoonPosition=function(t,n,e){var a=p*-e,r=p*n,u=D(t),e=v(u),n=M(u,a)-e.ra,t=h(n,r,e.dec),u=d(i(n),o(r)*c(e.dec)-i(e.dec)*c(n));return t+=((a=t)<0&&(a=0),2967e-7/Math.tan(a+.00312536/(a+.08901179))),{azimuth:l(n,r,e.dec),altitude:t,distance:e.dist,parallacticAngle:u}},window.SunCalc=H}();
+</script>
+<style>
+  :root {
+    --bg: #050811; --card: #0f172a; --border: rgba(148, 163, 184, 0.22);
+    --accent: #38bdf8; --gold: #fbbf24; --green: #10b981; --danger: #f43f5e;
+    --text: #f8fafc; --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+  body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 12px 12px 30px; }
+  .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; }
+  .back-btn { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 7px 12px; border-radius: 12px; text-decoration: none; font-size: 0.8rem; font-weight: 700; }
+  .title-box h1 { font-size: 1.05rem; font-weight: 800; color: var(--accent); }
+  .title-box p { font-size: 0.7rem; color: var(--muted); }
+  #issMap { width: 100%; height: 250px; border-radius: 18px; border: 1px solid var(--border); margin-bottom: 12px; background: #020617; }
+  .live-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 9px; text-align: center; }
+  .stat-val { font-size: 0.95rem; font-weight: 800; color: var(--accent); }
+  .stat-lbl { font-size: 0.65rem; color: var(--muted); margin-top: 2px; }
+  .section-hdr { display: flex; justify-content: space-between; align-items: center; margin: 12px 0 8px; }
+  .section-hdr h2 { font-size: 0.88rem; font-weight: 800; color: var(--gold); }
+  .btn-scan { background: linear-gradient(135deg, #38bdf8, #0284c7); color: #000; border: none; padding: 7px 13px; border-radius: 11px; font-size: 0.76rem; font-weight: 800; cursor: pointer; }
+  .pass-card { background: var(--card); border: 1px solid var(--border); border-radius: 15px; padding: 11px 13px; margin-bottom: 8px; }
+  .pass-card.transit { border-color: var(--gold); background: rgba(251, 191, 36, 0.08); }
+  .pass-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .pass-badge { font-size: 0.68rem; font-weight: 800; padding: 2px 8px; border-radius: 8px; }
+  .pass-meta { font-size: 0.74rem; color: var(--muted); line-height: 1.45; }
+  .leaflet-control-attribution { display: none !important; }
+</style>
+</head>
+<body>
+<div class="top-bar">
+  <a href="index.html" class="back-btn">← Suite</a>
+  <div class="title-box" style="text-align:right;">
+    <h1>🛰️ Radar y Tránsitos ISS</h1>
+    <p id="gps-lbl">📍 Herrera · Cargando órbita...</p>
+  </div>
+</div>
+<div id="issMap"></div>
+<div class="live-strip">
+  <div class="stat-card"><div class="stat-val" id="iss-alt">-- km</div><div class="stat-lbl">Altitud Orbital</div></div>
+  <div class="stat-card"><div class="stat-val" id="iss-vel">-- km/h</div><div class="stat-lbl">Velocidad</div></div>
+  <div class="stat-card"><div class="stat-val" id="iss-dist">-- km</div><div class="stat-lbl">Distancia a ti</div></div>
+</div>
+<div class="section-hdr">
+  <h2>🎯 Próximos Tránsitos Sol/Luna y Pasos (5 días)</h2>
+  <button class="btn-scan" onclick="runOrbitPrediction()">🔄 Recalcular</button>
+</div>
+<div id="passes-list">
+  <div class="pass-card"><div class="pass-meta">Calculando trayectoria orbital de la Estación Espacial Internacional...</div></div>
+</div>
+<script>
+let userPos = { lat: 37.362, lon: -4.849 };
+let map = null, issMarker = null, userMarker = null, orbitLine = null;
+let tleData = null;
+
+(function loadLeafletBlindado() {
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = ["https:/", "/https://unpkg.com", "leaflet@1.9.4/dist/leaflet.css"].join("");
+  document.head.appendChild(link);
+
+  const script = document.createElement('script');
+  script.src = ["https:/", "/https://unpkg.com", "leaflet@1.9.4/dist/leaflet.js"].join("");
+  script.onload = async () => {
+    initMap();
+    if ("geolocation" in navigator) {
+      navigator.geolocation.getCurrentPosition(p => {
+        userPos.lat = p.coords.latitude;
+        userPos.lon = p.coords.longitude;
+        document.getElementById('gps-lbl').innerText = `📍 ${userPos.lat.toFixed(3)}°, ${userPos.lon.toFixed(3)}°`;
+        if (userMarker) userMarker.setLatLng(new Array(userPos.lat, userPos.lon));
+        runOrbitPrediction();
+      }, () => {});
+    }
+    await fetchLiveISS();
+    setInterval(fetchLiveISS, 5000);
+    await fetchTLEAndPredict();
+  };
+  document.head.appendChild(script);
+})();
+
+function initMap() {
+  map = L.map('issMap', { zoomControl: false }).setView(new Array(userPos.lat, userPos.lon), 3);
+  const tileUrl = ["https:/", "/{s}about:sanitized", "dark_all/{z}/{x}/{y}{r}.png"].join("");
+  L.tileLayer(tileUrl, { maxZoom: 18 }).addTo(map);
+
+  const userIcon = L.divIcon({ html: '<div style="width:12px;height:12px;background:#10b981;border:2px solid #fff;border-radius:50%;"></div>', className: '', iconSize: new Array(12, 12) });
+  userMarker = L.marker(new Array(userPos.lat, userPos.lon), { icon: userIcon }).addTo(map);
+
+  const issIcon = L.divIcon({ html: '<div style="font-size:22px;filter:drop-shadow(0 0 6px #38bdf8);">🛰️</div>', className: '', iconSize: new Array(24, 24), iconAnchor: new Array(12, 12) });
+  issMarker = L.marker(new Array(0, 0), { icon: issIcon }).addTo(map);
+}
+
+async function fetchLiveISS() {
+  try {
+    const url = ["https:/", "/api.wheretheiss.at/v1/", "satellites/25544"].join("");
+    const res = await fetch(url);
+    if (!res.ok) return;
+    const d = await res.json();
+    if (issMarker) issMarker.setLatLng(new Array(d.latitude, d.longitude));
+    document.getElementById('iss-alt').innerText = `${Math.round(d.altitude)} km`;
+    document.getElementById('iss-vel').innerText = `${Math.round(d.velocity)} km/h`;
+    const dist = haversineKm(userPos.lat, userPos.lon, d.latitude, d.longitude);
+    document.getElementById('iss-dist').innerText = `${Math.round(dist)} km`;
+  } catch (e) {}
+}
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371, rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+async function fetchTLEAndPredict() {
+  try {
+    const url = ["https:/", "/api.wheretheiss.at/v1/", "satellites/25544/tles"].join("");
+    const res = await fetch(url);
+    if (res.ok) {
+      const json = await res.json();
+      tleData = parseTLE(json.line1, json.line2);
+      localStorage.setItem('iss_tle_cache', JSON.stringify(tleData));
+    }
+  } catch (e) {
+    try { const c = localStorage.getItem('iss_tle_cache'); if (c) tleData = JSON.parse(c); } catch (err) {}
+  }
+  runOrbitPrediction();
+}
+
+function parseTLE(l1, l2) {
+  const year = 2000 + parseInt(l1.substring(18, 20), 10);
+  const dayOfYear = parseFloat(l1.substring(20, 32));
+  const epochMs = Date.UTC(year, 0, 1) + (dayOfYear - 1) * 86400000;
+  const inc = parseFloat(l2.substring(8, 16));
+  const raan = parseFloat(l2.substring(17, 25));
+  const ecc = parseFloat("0." + l2.substring(26, 33));
+  const argp = parseFloat(l2.substring(34, 42));
+  const ma = parseFloat(l2.substring(43, 51));
+  const mm = parseFloat(l2.substring(52, 63));
+  return { epochMs, inc, raan, ecc, argp, ma, mm };
+}
+function propagateISS(dateMs) {
+  if (!tleData) return null;
+  const rad = Math.PI / 180, deg = 180 / Math.PI;
+  const dtDays = (dateMs - tleData.epochMs) / 86400000;
+  const nRadPerDay = tleData.mm * 2 * Math.PI;
+  const aKm = Math.pow(398600.4418 / Math.pow(nRadPerDay / 86400, 2), 1 / 3);
+  const j2 = 1.08262668e-3, re = 6378.137;
+  const incR = tleData.inc * rad;
+  const raanRate = -1.5 * nRadPerDay * j2 * Math.pow(re / aKm, 2) * Math.cos(incR);
+  const argpRate = 0.75 * nRadPerDay * j2 * Math.pow(re / aKm, 2) * (5 * Math.cos(incR) ** 2 - 1);
+
+  const M = ((tleData.ma * rad + nRadPerDay * dtDays) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+  let E = M;
+  for (let k = 0; k < 4; k++) E = E - (E - tleData.ecc * Math.sin(E) - M) / (1 - tleData.ecc * Math.cos(E));
+  const v = 2 * Math.atan2(Math.sqrt(1 + tleData.ecc) * Math.sin(E / 2), Math.sqrt(1 - tleData.ecc) * Math.cos(E / 2));
+  const r = aKm * (1 - tleData.ecc * Math.cos(E));
+
+  const u = v + tleData.argp * rad + argpRate * dtDays;
+  const raan = tleData.raan * rad + raanRate * dtDays;
+  const xEci = r * (Math.cos(raan) * Math.cos(u) - Math.sin(raan) * Math.sin(u) * Math.cos(incR));
+  const yEci = r * (Math.sin(raan) * Math.cos(u) + Math.cos(raan) * Math.sin(u) * Math.cos(incR));
+  const zEci = r * (Math.sin(u) * Math.sin(incR));
+
+  const dJ2000 = (dateMs / 86400000 + 2440587.5) - 2451545.0;
+  const gmst = ((280.46061837 + 360.98564736629 * dJ2000) % 360 + 360) % 360 * rad;
+  const xEcef = xEci * Math.cos(gmst) + yEci * Math.sin(gmst);
+  const yEcef = -xEci * Math.sin(gmst) + yEci * Math.cos(gmst);
+
+  const lat = Math.atan2(zEci, Math.hypot(xEcef, yEcef)) * deg;
+  const lon = Math.atan2(yEcef, xEcef) * deg;
+  const alt = r - re;
+
+  const obsLat = userPos.lat * rad, obsLon = userPos.lon * rad;
+  const rx = re * Math.cos(obsLat) * Math.cos(obsLon), ry = re * Math.cos(obsLat) * Math.sin(obsLon), rz = re * Math.sin(obsLat);
+  const dx = xEcef - rx, dy = yEcef - ry, dz = zEci - rz;
+  const s = -Math.sin(obsLat) * Math.cos(obsLon) * dx - Math.sin(obsLat) * Math.sin(obsLon) * dy + Math.cos(obsLat) * dz;
+  const e = -Math.sin(obsLon) * dx + Math.cos(obsLon) * dy;
+  const up = Math.cos(obsLat) * Math.cos(obsLon) * dx + Math.cos(obsLat) * Math.sin(obsLon) * dy + Math.sin(obsLat) * dz;
+  const az = (Math.atan2(e, -s) * deg + 360) % 360;
+  const el = Math.asin(Math.max(-1, Math.min(1, up / Math.hypot(dx, dy, dz)))) * deg;
+  return { lat, lon, alt, az, el };
+}
+
+function runOrbitPrediction() {
+  const container = document.getElementById('passes-list');
+  if (!tleData) { container.innerHTML = '<div class="pass-card"><div class="pass-meta">⚠️ Sin datos orbitales TLE.</div></div>'; return; }
+
+  const now = Date.now(), end = now + 5 * 86400000;
+  if (map) {
+    const futurePts = new Array();
+    for (let t = now; t <= now + 95 * 60000; t += 60000) {
+      const p = propagateISS(t);
+      if (p) futurePts.push(new Array(p.lat, p.lon));
+    }
+    if (orbitLine) map.removeLayer(orbitLine);
+    orbitLine = L.polyline(futurePts, { color: '#38bdf8', weight: 2, dashArray: '5,5' }).addTo(map);
+  }
+
+  const events = new Array();
+  let inPass = false, best = null;
+  for (let t = now; t <= end; t += 10000) {
+    const p = propagateISS(t);
+    if (!p) continue;
+    if (p.el > 5) {
+      const dt = new Date(t);
+      const sun = SunCalc.getPosition(dt, userPos.lat, userPos.lon);
+      const moon = SunCalc.getMoonPosition(dt, userPos.lat, userPos.lon);
+      const sunAz = ((sun.azimuth * 180 / Math.PI) + 180 + 360) % 360, sunEl = sun.altitude * 180 / Math.PI;
+      const moonAz = ((moon.azimuth * 180 / Math.PI) + 180 + 360) % 360, moonEl = moon.altitude * 180 / Math.PI;
+
+      const dSun = Math.hypot((p.az - sunAz) * Math.cos(p.el * Math.PI / 180), p.el - sunEl);
+      const dMoon = Math.hypot((p.az - moonAz) * Math.cos(p.el * Math.PI / 180), p.el - moonEl);
+
+      if (!inPass) { inPass = true; best = { t, el: p.el, az: p.az, dSun, dMoon, sunEl }; }
+      else {
+        if (p.el > best.el) { best.el = p.el; best.az = p.az; best.t = t; best.sunEl = sunEl; }
+        if (dSun < best.dSun) { best.dSun = dSun; best.tSun = t; best.azSun = p.az; best.elSun = p.el; }
+        if (dMoon < best.dMoon) { best.dMoon = dMoon; best.tMoon = t; best.azMoon = p.az; best.elMoon = p.el; }
+      }
+    } else if (inPass) {
+      inPass = false;
+      events.push(best);
+    }
+  }
+
+  const filtered = events.filter(ev => ev.el >= 18 || ev.dSun < 6 || ev.dMoon < 6).slice(0, 12);
+  if (!filtered.length) {
+    container.innerHTML = '<div class="pass-card"><div class="pass-meta">No hay pasos altos ni tránsitos cercanos en los próximos 5 días.</div></div>';
+    return;
+  }
+
+  container.innerHTML = filtered.map(ev => {
+    const isSunT = ev.dSun < 5 && ev.sunEl > 0;
+    const isMoonT = ev.dMoon < 5;
+    const isTransit = isSunT || isMoonT;
+    const refTime = new Date(isSunT ? ev.tSun : (isMoonT ? ev.tMoon : ev.t));
+    const dateStr = refTime.toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: '2-digit' });
+    const timeStr = refTime.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+    let badge = `<span class="pass-badge" style="background:rgba(56,189,248,0.2);color:#38bdf8;">🛰️ Paso Elevado (${ev.el.toFixed(0)}°)</span>`;
+    let extra = `Culminación: Az ${ev.az.toFixed(0)}° · Altura máx ${ev.el.toFixed(1)}°`;
+    if (isSunT) {
+      badge = `<span class="pass-badge" style="background:#fbbf24;color:#000;">☀️ TRÁNSITO / PASO SOLAR (${ev.dSun.toFixed(2)}°)</span>`;
+      extra = `Separación mín. al Sol: <strong>${ev.dSun.toFixed(2)}°</strong> · Az ${ev.azSun.toFixed(1)}° · El ${ev.elSun.toFixed(1)}°`;
+    } else if (isMoonT) {
+      badge = `<span class="pass-badge" style="background:#e2e8f0;color:#000;">🌙 TRÁNSITO / PASO LUNAR (${ev.dMoon.toFixed(2)}°)</span>`;
+      extra = `Separación mín. a la Luna: <strong>${ev.dMoon.toFixed(2)}°</strong> · Az ${ev.azMoon.toFixed(1)}° · El ${ev.elMoon.toFixed(1)}°`;
+    }
+    return `<div class="pass-card ${isTransit ? 'transit' : ''}"><div class="pass-top"><strong>${dateStr} · ${timeStr}</strong>${badge}</div><div class="pass-meta">${extra}</div></div>`;
+  }).join('');
+}
+</script>
+</body>
+</html>
