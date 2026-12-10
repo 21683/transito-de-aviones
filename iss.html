@@ -65,10 +65,10 @@
   <input type="text" id="placeInput" placeholder="🔍 Lugar o toca el mapa..." onkeydown="if(event.key==='Enter') searchLocation()">
   <button class="btn-ui" style="background:var(--accent); color:#000; border:none;" onclick="searchLocation()">Ir</button>
   <button class="btn-ui" style="border-color:var(--green); color:var(--green);" onclick="detectMyGPS()" title="Mi GPS">📍</button>
-  <button class="btn-ui" onclick="toggleSettingsDrop()" title="Ajustes de radio">⚙️</button>
+  <button class="btn-ui" onclick="toggleSettingsDrop()" title="Ajustes">⚙️</button>
 
   <div id="settings-drop">
-    <label>📏 Radio máximo de búsqueda</label>
+    <label>📏 Radio máximo para tránsitos</label>
     <select id="maxRadiusSelect" onchange="onRadiusChange()">
       <option value="25">Hasta 25 km</option>
       <option value="50">Hasta 50 km</option>
@@ -76,7 +76,9 @@
       <option value="250">Hasta 250 km</option>
       <option value="500">Hasta 500 km</option>
     </select>
-    <div style="font-size:0.66rem; color:var(--muted); margin-top:6px;">Filtra tránsitos cuya línea central pase dentro de este radio.</div>
+    <label style="margin-top:10px; display:flex; align-items:center; gap:6px; cursor:pointer; color:#f8fafc;">
+      <input type="checkbox" id="onlyTransitsChk" checked onchange="onRadiusChange()"> Solo tránsitos Sol / Luna
+    </label>
   </div>
 </div>
 
@@ -96,7 +98,7 @@
 </div>
 
 <div class="section-hdr">
-  <h2 id="list-hdr-title">🎯 Tránsitos en radio de 100 km (5 días)</h2>
+  <h2 id="list-hdr-title">🎯 Tránsitos ≤ 100 km (10 días)</h2>
   <button class="btn-ui" style="background:var(--gold); color:#000; border:none;" onclick="runOrbitPrediction()">🔄</button>
 </div>
 
@@ -233,9 +235,9 @@ function getBearingCardinal(lat1, lon1, lat2, lon2) {
 
 function computeTransitGeometry(tCenter, isSunT) {
   const linePts = new Array(), leftEdge = new Array(), rightEdge = new Array();
-  let bestSpot = null, minKm = 99999, halfWidthKm = 5.5;
+  let bestSpot = null, minKm = 99999, halfWidthKm = 5.5, bestTimeMs = tCenter;
 
-  for (let dtMs = -45000; dtMs <= 45000; dtMs += 2000) {
+  for (let dtMs = -120000; dtMs <= 120000; dtMs += 2000) {
     const t = tCenter + dtMs, d = new Date(t);
     const p = propagateISSFor(t, userPos.lat, userPos.lon);
     const body = isSunT ? SunCalc.getPosition(d, userPos.lat, userPos.lon) : SunCalc.getMoonPosition(d, userPos.lat, userPos.lon);
@@ -249,12 +251,13 @@ function computeTransitGeometry(tCenter, isSunT) {
     const shadowLon = p.lon - ((distRay * ux) / (111.32 * Math.cos(p.lat * Math.PI / 180)));
     linePts.push(new Array(shadowLat, shadowLon));
 
-    if (Math.abs(dtMs) <= 2000) {
-      halfWidthKm = Math.max(3.5, distRay * Math.tan(0.266 * Math.PI / 180));
-    }
-
     const km = haversineKm(userPos.lat, userPos.lon, shadowLat, shadowLon);
-    if (km < minKm) { minKm = km; bestSpot = { lat: shadowLat, lon: shadowLon }; }
+    if (km < minKm) {
+      minKm = km;
+      bestSpot = { lat: shadowLat, lon: shadowLon };
+      bestTimeMs = t;
+      halfWidthKm = Math.max(3.8, distRay * Math.tan(0.266 * Math.PI / 180));
+    }
   }
 
   for (let i = 0; i < linePts.length; i++) {
@@ -271,8 +274,7 @@ function computeTransitGeometry(tCenter, isSunT) {
     rightEdge.unshift(new Array(curr.at(0) - perpLat, curr.at(1) - perpLon));
   }
 
-  const swathPoly = leftEdge.concat(rightEdge);
-  return { linePts, swathPoly, bestSpot, minKm, widthKm: halfWidthKm * 2 };
+  return { linePts, swathPoly: leftEdge.concat(rightEdge), bestSpot, minKm, bestTimeMs, widthKm: halfWidthKm * 2 };
 }
 
 function drawTransitPathOnMap(evIndex) {
@@ -288,14 +290,7 @@ function drawTransitPathOnMap(evIndex) {
   const badge = document.getElementById('map-float-badge');
 
   if (!ev.geom || ev.geom.linePts.length < 2 || !ev.geom.bestSpot) {
-    const passTrack = new Array();
-    for (let dt = -90000; dt <= 90000; dt += 5000) {
-      const p = propagateISSFor(ev.t + dt, userPos.lat, userPos.lon);
-      passTrack.push(new Array(p.lat, p.lon));
-    }
-    transitCenterLine = L.polyline(passTrack, { color: '#10b981', weight: 2.5, dashArray: '6,5' }).addTo(map);
     badge.classList.remove('active');
-    map.fitBounds(transitCenterLine.getBounds(), { padding: new Array(35, 35), maxZoom: 7 });
     return;
   }
 
@@ -304,16 +299,16 @@ function drawTransitPathOnMap(evIndex) {
 
   transitSwath = L.polygon(swathPoly, {
     color: col,
-    weight: 1.2,
-    opacity: 0.65,
+    weight: 1.5,
+    opacity: 0.75,
     fillColor: col,
-    fillOpacity: 0.22
+    fillOpacity: 0.26
   }).addTo(map);
 
   transitCenterLine = L.polyline(linePts, {
     color: col,
-    weight: 2.8,
-    opacity: 0.95
+    weight: 3,
+    opacity: 1
   }).addTo(map);
 
   guideDashLine = L.polyline(new Array(new Array(userPos.lat, userPos.lon), new Array(bestSpot.lat, bestSpot.lon)), {
@@ -329,7 +324,7 @@ function drawTransitPathOnMap(evIndex) {
   const insideSwath = minKm <= (widthKm / 2);
   document.getElementById('float-badge-txt').innerHTML = insideSwath
     ? `✅ <strong>¡DENTRO DE LA FRANJA!</strong> (${minKm.toFixed(1)} km del eje · Ancho ${widthKm.toFixed(1)} km)`
-    : `📸 Eje central a <strong>${minKm.toFixed(1)} km al ${dir}</strong> (Ancho franja ${widthKm.toFixed(1)} km)`;
+    : `📸 Eje central a <strong>${minKm.toFixed(1)} km al ${dir}</strong> (Ancho ${widthKm.toFixed(1)} km)`;
   document.getElementById('float-go-btn').onclick = () => setTargetLocation(bestSpot.lat, bestSpot.lon, 'Eje Central Tránsito');
   badge.classList.add('active');
 
@@ -407,12 +402,20 @@ function propagateISSFor(dateMs, obsLatDeg, obsLonDeg) {
 }
 
 function runOrbitPrediction() {
-  const container = document.getElementById('passes-list'), now = Date.now(), end = now + 5 * 86400000;
+  const container = document.getElementById('passes-list'), now = Date.now(), end = now + 10 * 86400000;
+  const onlyTransits = document.getElementById('onlyTransitsChk') ? document.getElementById('onlyTransitsChk').checked : true;
+
+  if (transitSwath) map.removeLayer(transitSwath);
+  if (transitCenterLine) map.removeLayer(transitCenterLine);
+  if (guideDashLine) map.removeLayer(guideDashLine);
+  if (optimalMarker) map.removeLayer(optimalMarker);
+  document.getElementById('map-float-badge').classList.remove('active');
+
   if (map) {
     const futurePts = new Array();
     for (let t = now; t <= now + 95 * 60000; t += 45000) { const p = propagateISSFor(t, userPos.lat, userPos.lon); futurePts.push(new Array(p.lat, p.lon)); }
     if (orbitLine) map.removeLayer(orbitLine);
-    orbitLine = L.polyline(futurePts, { color: '#38bdf8', weight: 2, dashArray: '5,5', opacity: 0.7 }).addTo(map);
+    orbitLine = L.polyline(futurePts, { color: '#38bdf8', weight: 1.8, dashArray: '5,5', opacity: 0.55 }).addTo(map);
   }
 
   const events = new Array(); let inPass = false, best = null;
@@ -444,8 +447,8 @@ function runOrbitPrediction() {
         if (dm < best.dMoon) { best.dMoon = dm; best.tMoon = ts; best.azMoon = ps.az; best.elMoon = ps.el; best.altKm = ps.altKm; best.slantKm = ps.slantKm; best.velKmh = ps.velKmh; }
       }
 
-      best.isSunT = best.dSun < 14 && best.sunEl > 0;
-      best.isMoonT = !best.isSunT && best.dMoon < 14;
+      best.isSunT = best.dSun < 22 && best.sunEl > 2;
+      best.isMoonT = !best.isSunT && best.dMoon < 22;
       if (best.isSunT || best.isMoonT) {
         best.geom = computeTransitGeometry(best.isSunT ? best.tSun : best.tMoon, best.isSunT);
       }
@@ -455,25 +458,26 @@ function runOrbitPrediction() {
 
   currentEvents = events.filter(ev => {
     if ((ev.isSunT || ev.isMoonT) && ev.geom) return ev.geom.minKm <= maxSearchRadiusKm;
-    return ev.el >= 22 && ev.sunEl < -4 && ev.sunEl > -28;
-  }).slice(0, 14);
+    if (!onlyTransits) return ev.el >= 25 && ev.sunEl < -4 && ev.sunEl > -28;
+    return false;
+  }).slice(0, 15);
 
   if (!currentEvents.length) {
-    document.getElementById('map-float-badge').classList.remove('active');
-    container.innerHTML = `<div class="pass-card"><div class="pass-meta">Sin tránsitos dentro de <strong>${maxSearchRadiusKm} km</strong> ni pasos nocturnos brillantes en los próximos 5 días. Prueba a ampliar el radio en ⚙️.</div></div>`;
+    container.innerHTML = `<div class="pass-card"><div class="pass-meta">No hay tránsitos Sol/Luna cuya franja pase a menos de <strong>${maxSearchRadiusKm} km</strong> en los próximos 10 días. Prueba a subir el radio en ⚙️ (ej. 250 km) o desmarca "Solo tránsitos".</div></div>`;
     return;
   }
 
   container.innerHTML = currentEvents.map((ev, idx) => {
     const isTransit = ev.isSunT || ev.isMoonT;
-    const refTime = new Date(ev.isSunT ? ev.tSun : (ev.isMoonT ? ev.tMoon : ev.t));
+    const rawTs = isTransit && ev.geom ? ev.geom.bestTimeMs : (ev.isSunT ? ev.tSun : (ev.isMoonT ? ev.tMoon : ev.t));
+    const refTime = new Date(rawTs);
     const dateStr = refTime.toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: '2-digit' });
     const msStr = String(refTime.getMilliseconds()).padStart(3, '0');
     const timeStr = `${refTime.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}.${msStr}`;
     const teleLine = `🛰️ Alt: <strong>${Math.round(ev.altKm)} km</strong> · Vel: <strong>${Math.round(ev.velKmh).toLocaleString('es-ES')} km/h</strong> · Dist. ISS: <strong>${Math.round(ev.slantKm)} km</strong>`;
 
-    let badge = `<span class="pass-badge" style="background:rgba(16,185,129,0.22);color:#10b981;">✨ VISIBLE NOCHE (${ev.el.toFixed(0)}°)</span>`;
-    let posLine = `Culminación sobre ti: Az ${ev.az.toFixed(0)}° · Elevación ${ev.el.toFixed(1)}°`;
+    let badge = `<span class="pass-badge" style="background:rgba(16,185,129,0.22);color:#10b981;">✨ PASO NOCTURNO (${ev.el.toFixed(0)}°)</span>`;
+    let posLine = `Paso visible en cielo oscuro · Az ${ev.az.toFixed(0)}° · El ${ev.el.toFixed(1)}°`;
     if (ev.isSunT) {
       badge = `<span class="pass-badge" style="background:#fbbf24;color:#000;">☀️ TRÁNSITO SOLAR (${ev.geom.minKm.toFixed(1)} km)</span>`;
       posLine = `Eje central a <strong>${ev.geom.minKm.toFixed(1)} km</strong> · Az ${ev.azSun.toFixed(1)}° · El ${ev.elSun.toFixed(1)}°`;
