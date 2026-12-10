@@ -471,165 +471,169 @@ const GALACTIC_BAND = new Array(
 );
 
 function renderPlannerLoop() {
-  const canvas = document.getElementById('skyOverlay');
-  if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
-    canvas.width = window.innerWidth; canvas.height = window.innerHeight;
-  }
-  const ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
-  ctx.clearRect(0, 0, w, h);
-
-  if (!map) { requestAnimationFrame(renderPlannerLoop); return; }
-
-  const dt = getActiveDateTime();
-  const sun = SunCalc.getPosition(dt, camPos.lat, camPos.lon);
-  const sunAz = ((sun.azimuth * 180 / Math.PI) + 180 + 360) % 360, sunEl = sun.altitude * 180 / Math.PI;
-  const moon = SunCalc.getMoonPosition(dt, camPos.lat, camPos.lon);
-  const moonAz = ((moon.azimuth * 180 / Math.PI) + 180 + 360) % 360, moonEl = moon.altitude * 180 / Math.PI;
-  const gc = raDecToHorizontal(dt, 17.761, -29.008, camPos.lat, camPos.lon);
-  const times = SunCalc.getTimes(dt, camPos.lat, camPos.lon);
-  const moonRS = getMoonRiseSet(dt, camPos.lat, camPos.lon);
-
-  // Coordenadas exactas en pantalla usando objeto {lng, lat}
-  const pCam = map.project({ lng: camPos.lon, lat: camPos.lat });
-  const pTgt = map.project({ lng: targetPos.lon, lat: targetPos.lat });
-
-  if (!isNaN(pCam.x) && !isNaN(pCam.y)) {
-    const rayKm = 15;
-    const projectAzEnd = (azDeg) => {
-      const dest = destPoint(camPos.lat, camPos.lon, azDeg, rayKm);
-      return map.project({ lng: dest.at(1), lat: dest.at(0) });
-    };
-
-    const drawRayFromPin = (azDeg, color, fillRgba, width, dash, label, isCone) => {
-      const pEnd = projectAzEnd(azDeg);
-      if (isNaN(pEnd.x) || isNaN(pEnd.y)) return;
-      ctx.save();
-
-      if (isCone && realWidthConeMode) {
-        const pLeft = projectAzEnd(azDeg - 0.265);
-        const pRight = projectAzEnd(azDeg + 0.265);
-        ctx.fillStyle = fillRgba;
-        ctx.beginPath();
-        ctx.moveTo(pCam.x, pCam.y);
-        ctx.lineTo(pLeft.x, pLeft.y);
-        ctx.lineTo(pRight.x, pRight.y);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(pLeft.x, pLeft.y); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(pRight.x, pRight.y); ctx.stroke();
-      } else {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = width;
-        ctx.setLineDash(dash);
-        ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(pEnd.x, pEnd.y); ctx.stroke();
-      }
-
-      if (label) {
-        const ang = Math.atan2(pEnd.y - pCam.y, pEnd.x - pCam.x);
-        const lx = pCam.x + Math.cos(ang) * 125;
-        const ly = pCam.y + Math.sin(ang) * 125;
-        ctx.fillStyle = color;
-        ctx.font = '800 11px system-ui';
-        ctx.fillText(label, lx + 5, ly - 4);
-      }
-      ctx.restore();
-    };
-
-    // Línea geodésica Cámara -> Sujeto
-    if (!isNaN(pTgt.x) && !isNaN(pTgt.y)) {
-      ctx.save();
-      ctx.strokeStyle = '#10b981';
-      ctx.lineWidth = 3;
-      ctx.setLineDash(new Array(6, 5));
-      ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(pTgt.x, pTgt.y); ctx.stroke();
-      ctx.restore();
-    }
-
-    // Salida y Puesta del Sol
-    if (times.sunrise && !isNaN(times.sunrise.getTime())) {
-      const srAz = ((SunCalc.getPosition(times.sunrise, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360;
-      drawRayFromPin(srAz, 'rgba(253, 224, 71, 0.75)', '', 1.6, new Array(4, 4), `🌅 ${fmtTime(times.sunrise)}`, false);
-    }
-    if (times.sunset && !isNaN(times.sunset.getTime())) {
-      const ssAz = ((SunCalc.getPosition(times.sunset, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360;
-      drawRayFromPin(ssAz, 'rgba(249, 115, 22, 0.75)', '', 1.6, new Array(4, 4), `🌇 ${fmtTime(times.sunset)}`, false);
-    }
-
-    // Salida y Puesta de la Luna
-    if (moonRS.rise) {
-      const mrAz = ((SunCalc.getMoonPosition(moonRS.rise, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360;
-      drawRayFromPin(mrAz, 'rgba(125, 211, 252, 0.8)', '', 1.6, new Array(3, 5), `🌒 ${fmtTime(moonRS.rise)}`, false);
-    }
-    if (moonRS.set) {
-      const msAz = ((SunCalc.getMoonPosition(moonRS.set, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360;
-      drawRayFromPin(msAz, 'rgba(129, 140, 248, 0.8)', '', 1.6, new Array(3, 5), `🌘 ${fmtTime(moonRS.set)}`, false);
-    }
-
-    // Rayos principales en tiempo real (Sol, Luna, Centro Galáctico)
-    drawRayFromPin(gc.az, 'rgba(192, 132, 252, 0.85)', '', 2, new Array(2, 6), '🌌', false);
-    drawRayFromPin(moonAz, '#38bdf8', 'rgba(56, 189, 248, 0.28)', 2.8, new Array(), `🌙 ${moonAz.toFixed(0)}°`, true);
-    drawRayFromPin(sunAz, '#fbbf24', 'rgba(251, 191, 36, 0.28)', 3.2, new Array(), `☀️ ${sunAz.toFixed(0)}°`, true);
-  }
-
-  if (tripodViewActive) {
-    const mapBearing = (map.getBearing() + 360) % 360;
-    const mapPitch = map.getPitch();
-    const hFov = getHorizontalFOVDeg(currentFocal);
-    const pxPerDeg = w / hFov;
-    const horizonY = h * (0.5 + ((90 - mapPitch) / 90) * 0.45);
-
-    const projectAstro = (az, el) => {
-      let dAz = az - mapBearing;
-      if (dAz > 180) dAz -= 360; if (dAz < -180) dAz += 360;
-      return { x: (w / 2) + dAz * pxPerDeg, y: horizonY - el * pxPerDeg, visible: Math.abs(dAz) < (hFov * 0.75) };
-    };
-
-    ctx.save();
-    ctx.strokeStyle = 'rgba(192, 132, 252, 0.75)';
-    ctx.lineWidth = Math.max(4, 2.5 * pxPerDeg);
-    ctx.setLineDash(new Array(3, 8));
-    ctx.beginPath();
-    let started = false;
-    GALACTIC_BAND.forEach(n => {
-      const hz = raDecToHorizontal(dt, n.ra, n.dec, camPos.lat, camPos.lon);
-      const pt = projectAstro(hz.az, hz.el);
-      if (pt.visible && hz.el > -5) {
-        if (!started) { ctx.moveTo(pt.x, pt.y); started = true; }
-        else ctx.lineTo(pt.x, pt.y);
-      } else { started = false; }
-    });
-    ctx.stroke();
-    ctx.restore();
-
-    const sp = projectAstro(sunAz, sunEl);
-    if (sp.visible && sunEl > -5) {
-      const rSun = Math.max(9, 0.266 * pxPerDeg);
-      ctx.save();
-      ctx.fillStyle = 'rgba(251, 191, 36, 0.94)';
-      ctx.shadowColor = '#fbbf24'; ctx.shadowBlur = 18;
-      ctx.beginPath(); ctx.arc(sp.x, sp.y, rSun, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.font = '800 11px system-ui'; ctx.textAlign = 'center';
-      ctx.fillText(`☀️ Sol (${sunEl.toFixed(1)}°)`, sp.x, sp.y - rSun - 6);
-      ctx.restore();
-    }
-
-    const mp = projectAstro(moonAz, moonEl);
-    if (mp.visible && moonEl > -5) {
-      const rMoon = Math.max(9, 0.26 * pxPerDeg);
-      ctx.save();
-      ctx.fillStyle = 'rgba(241, 245, 249, 0.95)';
-      ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 14;
-      ctx.beginPath(); ctx.arc(mp.x, mp.y, rMoon, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#e0f2fe'; ctx.font = '800 11px system-ui'; ctx.textAlign = 'center';
-      ctx.fillText(`🌙 Luna (${moonEl.toFixed(1)}°)`, mp.x, mp.y - rMoon - 6);
-      ctx.restore();
-    }
-  }
-
   requestAnimationFrame(renderPlannerLoop);
+  try {
+    const canvas = document.getElementById('skyOverlay');
+    if (!canvas) return;
+    if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
+      canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+    }
+    const ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    if (!map || typeof map.project !== 'function') return;
+
+    const dt = getActiveDateTime();
+    const sun = SunCalc.getPosition(dt, camPos.lat, camPos.lon);
+    const sunAz = ((sun.azimuth * 180 / Math.PI) + 180 + 360) % 360, sunEl = sun.altitude * 180 / Math.PI;
+    const moon = SunCalc.getMoonPosition(dt, camPos.lat, camPos.lon);
+    const moonAz = ((moon.azimuth * 180 / Math.PI) + 180 + 360) % 360, moonEl = moon.altitude * 180 / Math.PI;
+    const gc = raDecToHorizontal(dt, 17.761, -29.008, camPos.lat, camPos.lon);
+    const times = SunCalc.getTimes(dt, camPos.lat, camPos.lon);
+    const moonRS = getMoonRiseSet(dt, camPos.lat, camPos.lon);
+
+    const pCam = map.project(new Array(camPos.lon, camPos.lat));
+    const pTgt = map.project(new Array(targetPos.lon, targetPos.lat));
+    const bearing = map.getBearing() || 0;
+    const pitchFactor = Math.cos((map.getPitch() || 0) * Math.PI / 180);
+    const rayLenPx = Math.max(w, h) * 0.55;
+
+    if (pCam && !isNaN(pCam.x) && !isNaN(pCam.y)) {
+      const drawRayFromPin = (azDeg, color, fillRgba, width, dash, label, isCone) => {
+        const rad = (azDeg - bearing) * Math.PI / 180;
+        const dx = Math.sin(rad);
+        const dy = -Math.cos(rad) * Math.max(0.28, pitchFactor);
+        const ex = pCam.x + dx * rayLenPx;
+        const ey = pCam.y + dy * rayLenPx;
+        ctx.save();
+
+        if (isCone && realWidthConeMode) {
+          const halfAng = (0.53 / 2) * Math.PI / 180;
+          const x1 = pCam.x + Math.sin(rad - halfAng) * rayLenPx;
+          const y1 = pCam.y - Math.cos(rad - halfAng) * Math.max(0.28, pitchFactor) * rayLenPx;
+          const x2 = pCam.x + Math.sin(rad + halfAng) * rayLenPx;
+          const y2 = pCam.y - Math.cos(rad + halfAng) * Math.max(0.28, pitchFactor) * rayLenPx;
+
+          ctx.fillStyle = fillRgba;
+          ctx.beginPath();
+          ctx.moveTo(pCam.x, pCam.y);
+          ctx.lineTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(x1, y1); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(x2, y2); ctx.stroke();
+        } else {
+          ctx.strokeStyle = color;
+          ctx.lineWidth = width;
+          ctx.setLineDash(dash);
+          ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(ex, ey); ctx.stroke();
+        }
+
+        if (label) {
+          const lx = pCam.x + dx * 125;
+          const ly = pCam.y + dy * 125;
+          ctx.fillStyle = color;
+          ctx.font = '800 11px system-ui';
+          ctx.fillText(label, lx + 5, ly - 4);
+        }
+        ctx.restore();
+      };
+
+      // Línea geodésica Cámara -> Sujeto
+      if (pTgt && !isNaN(pTgt.x) && !isNaN(pTgt.y)) {
+        ctx.save();
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 3;
+        ctx.setLineDash(new Array(6, 5));
+        ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(pTgt.x, pTgt.y); ctx.stroke();
+        ctx.restore();
+      }
+
+      // Salida y Puesta del Sol
+      if (times.sunrise && !isNaN(times.sunrise.getTime())) {
+        const srAz = ((SunCalc.getPosition(times.sunrise, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360;
+        drawRayFromPin(srAz, '#fde047', '', 1.7, new Array(4, 4), `🌅 ${fmtTime(times.sunrise)}`, false);
+      }
+      if (times.sunset && !isNaN(times.sunset.getTime())) {
+        const ssAz = ((SunCalc.getPosition(times.sunset, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360;
+        drawRayFromPin(ssAz, '#fb923c', '', 1.7, new Array(4, 4), `🌇 ${fmtTime(times.sunset)}`, false);
+      }
+
+      // Salida y Puesta de la Luna
+      if (moonRS.rise) {
+        const mrAz = ((SunCalc.getMoonPosition(moonRS.rise, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360;
+        drawRayFromPin(mrAz, '#7dd3fc', '', 1.7, new Array(3, 5), `🌒 ${fmtTime(moonRS.rise)}`, false);
+      }
+      if (moonRS.set) {
+        const msAz = ((SunCalc.getMoonPosition(moonRS.set, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360;
+        drawRayFromPin(msAz, '#818cf8', '', 1.7, new Array(3, 5), `🌘 ${fmtTime(moonRS.set)}`, false);
+      }
+
+      // Rayos principales en tiempo real (Sol, Luna, Centro Galáctico)
+      drawRayFromPin(gc.az, '#c084fc', '', 2.2, new Array(2, 6), '🌌', false);
+      drawRayFromPin(moonAz, '#38bdf8', 'rgba(56, 189, 248, 0.28)', 3, new Array(), `🌙 ${moonAz.toFixed(0)}°`, true);
+      drawRayFromPin(sunAz, '#fbbf24', 'rgba(251, 191, 36, 0.28)', 3.4, new Array(), `☀️ ${sunAz.toFixed(0)}°`, true);
+    }
+
+    if (tripodViewActive) {
+      const mapBearing = (bearing + 360) % 360;
+      const mapPitch = map.getPitch();
+      const hFov = getHorizontalFOVDeg(currentFocal);
+      const pxPerDeg = w / hFov;
+      const horizonY = h * (0.5 + ((90 - mapPitch) / 90) * 0.45);
+
+      const projectAstro = (az, el) => {
+        let dAz = az - mapBearing;
+        if (dAz > 180) dAz -= 360; if (dAz < -180) dAz += 360;
+        return { x: (w / 2) + dAz * pxPerDeg, y: horizonY - el * pxPerDeg, visible: Math.abs(dAz) < (hFov * 0.75) };
+      };
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.8)';
+      ctx.lineWidth = Math.max(4, 2.5 * pxPerDeg);
+      ctx.setLineDash(new Array(3, 8));
+      ctx.beginPath();
+      let started = false;
+      GALACTIC_BAND.forEach(n => {
+        const hz = raDecToHorizontal(dt, n.ra, n.dec, camPos.lat, camPos.lon);
+        const pt = projectAstro(hz.az, hz.el);
+        if (pt.visible && hz.el > -5) {
+          if (!started) { ctx.moveTo(pt.x, pt.y); started = true; }
+          else ctx.lineTo(pt.x, pt.y);
+        } else { started = false; }
+      });
+      ctx.stroke();
+      ctx.restore();
+
+      const sp = projectAstro(sunAz, sunEl);
+      if (sp.visible && sunEl > -5) {
+        const rSun = Math.max(9, 0.266 * pxPerDeg);
+        ctx.save();
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.94)';
+        ctx.shadowColor = '#fbbf24'; ctx.shadowBlur = 18;
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, rSun, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = '800 11px system-ui'; ctx.textAlign = 'center';
+        ctx.fillText(`☀️ Sol (${sunEl.toFixed(1)}°)`, sp.x, sp.y - rSun - 6);
+        ctx.restore();
+      }
+
+      const mp = projectAstro(moonAz, moonEl);
+      if (mp.visible && moonEl > -5) {
+        const rMoon = Math.max(9, 0.26 * pxPerDeg);
+        ctx.save();
+        ctx.fillStyle = 'rgba(241, 245, 249, 0.95)';
+        ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 14;
+        ctx.beginPath(); ctx.arc(mp.x, mp.y, rMoon, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e0f2fe'; ctx.font = '800 11px system-ui'; ctx.textAlign = 'center';
+        ctx.fillText(`🌙 Luna (${moonEl.toFixed(1)}°)`, mp.x, mp.y - rMoon - 6);
+        ctx.restore();
+      }
+    }
+  } catch (err) {}
 }
 </script>
 </body>
