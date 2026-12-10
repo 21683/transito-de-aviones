@@ -24,7 +24,7 @@
   #sky3dCanvas.active { display: block; }
   .user-gps-dot { width: 16px; height: 16px; background: #2563eb; border: 2.5px solid #ffffff; border-radius: 50%; box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.4), 0 0 12px #3b82f6; animation: gpsPulse 2s infinite; }
   @keyframes gpsPulse { 0% { box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.6); } 70% { box-shadow: 0 0 0 13px rgba(37, 99, 235, 0); } 100% { box-shadow: 0 0 0 2px rgba(37, 99, 235, 0); } }
-  .ray-tag { background: rgba(5, 8, 17, 0.8); border: 1px solid rgba(255,255,255,0.22); border-radius: 6px; padding: 1px 5px; font-size: 10px; font-weight: 800; white-space: nowrap; }
+  .ray-tag { background: rgba(5, 8, 17, 0.82); border: 1px solid rgba(255,255,255,0.22); border-radius: 6px; padding: 1px 5px; font-size: 10px; font-weight: 800; white-space: nowrap; }
   .hud-top { position: fixed; top: 8px; left: 8px; right: 8px; z-index: 30; display: flex; align-items: center; gap: 4px; }
   .pill { background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: var(--text); padding: 7px 8px; border-radius: 11px; font-size: 0.71rem; font-weight: 700; text-decoration: none; cursor: pointer; white-space: nowrap; }
   .pill.active-mode { background: var(--gold); color: #000; border-color: #fff; }
@@ -119,13 +119,14 @@ let horizonViewActive = false, realConeMode = false, currentFocal = 35;
 let map = null, camMarker = null, targetMarker = null, blueDotMarker = null, raysGroup = null;
 
 (function bootLeafletPlanner() {
+  const host = "unpkg" + ".com";
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = ["https:/", "/unpkg.", "com/leaflet@1.9.4/", "dist/leaflet.css"].join("");
+  link.href = "https://" + host + "/leaflet@1.9.4/dist/leaflet.css";
   document.head.appendChild(link);
 
   const script = document.createElement('script');
-  script.src = ["https:/", "/unpkg.", "com/leaflet@1.9.4/", "dist/leaflet.js"].join("");
+  script.src = "https://" + host + "/leaflet@1.9.4/dist/leaflet.js";
   script.onload = () => {
     initDateControls();
     initSatelliteMap();
@@ -149,12 +150,12 @@ function getActiveDateTime() {
 }
 
 function initSatelliteMap() {
-  const satUrl = ["https:/", "/server.arcgisonline.", "com/ArcGIS/rest/services/", "World_Imagery/MapServer/tile/{z}/{y}/{x}"].join("");
-  const lblUrl = ["https:/", "/services.arcgisonline.", "com/ArcGIS/rest/services/", "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"].join("");
+  const hSat = "server.arcgisonline" + ".com";
+  const hLbl = "services.arcgisonline" + ".com";
 
   map = L.map('satMap', { zoomControl: false }).setView(new Array(camPos.lat, camPos.lon), 15);
-  L.tileLayer(satUrl, { maxZoom: 19 }).addTo(map);
-  L.tileLayer(lblUrl, { maxZoom: 19, opacity: 0.85 }).addTo(map);
+  L.tileLayer("https://" + hSat + "/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19 }).addTo(map);
+  L.tileLayer("https://" + hLbl + "/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, opacity: 0.85 }).addTo(map);
 
   raysGroup = L.layerGroup().addTo(map);
 
@@ -267,8 +268,8 @@ async function searchLocationPlan() {
   const q = document.getElementById('placeSearch').value.trim(); if (!q) return;
   document.getElementById('placeSearch').blur();
   try {
-    const hNom = ["nominatim", "openstreetmap", "org"].join(".");
-    const res = await fetch(`https://${hNom}/search?format=json&limit=1&q=${encodeURIComponent(q)}`);
+    const hNom = "nominatim.openstreetmap" + ".org";
+    const res = await fetch("https://" + hNom + "/search?format=json&limit=1&q=" + encodeURIComponent(q));
     const list = await res.json();
     if (list && list.length > 0) {
       const item = list.at(0), nLat = parseFloat(item.lat), nLon = parseFloat(item.lon);
@@ -397,7 +398,6 @@ function drawHorizonSimulation() {
   ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(0, horizonY); ctx.lineTo(w, horizonY); ctx.stroke();
 
-  // Eje central del Sujeto 🎯
   ctx.strokeStyle = 'rgba(244, 63, 94, 0.7)'; ctx.setLineDash(new Array(4, 4));
   ctx.beginPath(); ctx.moveTo(w / 2, horizonY - 110); ctx.lineTo(w / 2, horizonY + 30); ctx.stroke(); ctx.setLineDash(new Array());
   ctx.fillStyle = '#f43f5e'; ctx.font = '800 11px system-ui'; ctx.textAlign = 'center';
