@@ -204,6 +204,84 @@ function syncActiveMeteorShowers(refDate) {
     else if (!active && idx !== -1) CELESTIAL_CATALOG.splice(idx, 1);
   });
 }
+const GALACTIC_NODES = new Array(
+  { ra: 0.9, dec: 60.5, w: 0.6 }, { ra: 2.5, dec: 58.0, w: 0.65 },
+  { ra: 4.2, dec: 48.0, w: 0.55 }, { ra: 5.5, dec: 32.0, w: 0.5 },
+  { ra: 6.6, dec: 12.0, w: 0.5 }, { ra: 7.5, dec: -12.0, w: 0.6 },
+  { ra: 8.8, dec: -38.0, w: 0.75 }, { ra: 10.7, dec: -59.0, w: 0.9 },
+  { ra: 12.8, dec: -62.5, w: 1.0 }, { ra: 15.2, dec: -55.0, w: 1.15 },
+  { ra: 16.8, dec: -42.0, w: 1.35 }, { ra: 17.76, dec: -29.0, w: 1.6, core: true },
+  { ra: 18.3, dec: -16.0, w: 1.4 }, { ra: 18.9, dec: -2.0, w: 1.15 },
+  { ra: 19.6, dec: 14.0, w: 1.0 }, { ra: 20.3, dec: 30.0, w: 0.9 },
+  { ra: 21.1, dec: 44.0, w: 0.8 }, { ra: 22.3, dec: 54.0, w: 0.65 },
+  { ra: 23.6, dec: 59.5, w: 0.6 }
+);
+
+const PP_MW_DOTS = new Array();
+(function buildPhotoPillsDots() {
+  let seed = 88412;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  for (let i = 0; i < 650; i++) {
+    const seg = Math.floor(rnd() * (GALACTIC_NODES.length - 1));
+    const t = rnd();
+    const spread = ((rnd() - 0.5) + (rnd() - 0.5)) * 1.15;
+    const size = rnd() > 0.85 ? 1.8 : (rnd() > 0.45 ? 1.2 : 0.8);
+    const alpha = 0.35 + rnd() * 0.55;
+    PP_MW_DOTS.push({ seg, t, spread, size, alpha });
+  }
+})();
+
+function drawPhotoPillsMilkyWay(ctx, activeDate, w, h, hFov) {
+  const proj = GALACTIC_NODES.map(n => {
+    const hz = raDecToHorizontal(activeDate, n.ra, n.dec, userPos.lat, userPos.lon);
+    return { ...n, hz, pt: projectToScreen(hz.az, hz.el, w, h, hFov) };
+  });
+
+  const bandHalfPx = Math.max(24, 11 * (w / hFov));
+  ctx.save();
+
+  // 1. Eje central sutil del plano galáctico (estilo PhotoPills)
+  ctx.strokeStyle = 'rgba(147, 197, 253, 0.28)';
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash(new Array(4, 6));
+  for (let i = 0; i < proj.length - 1; i++) {
+    const a = proj.at(i), b = proj.at(i + 1);
+    if ((!a.pt.inFront && !b.pt.inFront) || Math.abs(a.pt.x - b.pt.x) > w * 1.4) continue;
+    ctx.beginPath(); ctx.moveTo(a.pt.x, a.pt.y); ctx.lineTo(b.pt.x, b.pt.y); ctx.stroke();
+  }
+  ctx.setLineDash(new Array());
+
+  // 2. Nube limpia de puntos estelares que dibujan el arco galáctico
+  PP_MW_DOTS.forEach(d => {
+    const a = proj.at(d.seg), b = proj.at(d.seg + 1);
+    if (!a || !b || (!a.pt.inFront && !b.pt.inFront)) return;
+    if (Math.abs(a.pt.x - b.pt.x) > w * 1.4) return;
+
+    const dx = b.pt.x - a.pt.x, dy = b.pt.y - a.pt.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    const avgW = (a.w + b.w) * 0.5;
+    const sx = a.pt.x + dx * d.t + nx * d.spread * bandHalfPx * avgW;
+    const sy = a.pt.y + dy * d.t + ny * d.spread * bandHalfPx * avgW;
+
+    if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) return;
+    ctx.fillStyle = avgW > 1.2 ? `rgba(253, 230, 138, ${d.alpha})` : `rgba(186, 230, 253, ${d.alpha})`;
+    ctx.beginPath(); ctx.arc(sx, sy, d.size, 0, Math.PI * 2); ctx.fill();
+  });
+
+  // 3. Marcador preciso del Centro Galáctico
+  proj.forEach(n => {
+    if (!n.core || !n.pt.inFront) return;
+    if (n.pt.x < -80 || n.pt.x > w + 80 || n.pt.y < -80 || n.pt.y > h + 80) return;
+    ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(n.pt.x, n.pt.y, 13, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#fbbf24'; ctx.font = '800 11px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText(`🌌 Centro Galáctico (${n.hz.el.toFixed(0)}°)`, n.pt.x, n.pt.y - 18);
+  });
+
+  ctx.restore();
+}
+
 async function fetchLiveSkyEvents() {
   try {
     const cached = localStorage.getItem('live_comets_cache');
@@ -494,6 +572,7 @@ function renderSkyLoop() {
   const activeDate = getActiveDate(), hFov = getHorizontalFOVDeg(getEffectiveFF());
   syncActiveMeteorShowers(activeDate);
   const effAz = (camAzimuth + manualAzOffset + 360) % 360, effEl = Math.max(-89, Math.min(89, camElevation + manualElOffset));
+  drawPhotoPillsMilkyWay(ctx, activeDate, w, h, hFov);
 
   BG_STARS.forEach(s => {
     const hz = raDecToHorizontal(activeDate, s.ra, s.dec, userPos.lat, userPos.lon);
