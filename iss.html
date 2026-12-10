@@ -232,26 +232,47 @@ function getBearingCardinal(lat1, lon1, lat2, lon2) {
 }
 
 function computeTransitGeometry(tCenter, isSunT) {
-  const linePts = new Array();
-  let bestSpot = null, minKm = 99999;
-  for (let dtMs = -18000; dtMs <= 18000; dtMs += 1500) {
+  const linePts = new Array(), leftEdge = new Array(), rightEdge = new Array();
+  let bestSpot = null, minKm = 99999, halfWidthKm = 5.5;
+
+  for (let dtMs = -45000; dtMs <= 45000; dtMs += 2000) {
     const t = tCenter + dtMs, d = new Date(t);
     const p = propagateISSFor(t, userPos.lat, userPos.lon);
     const body = isSunT ? SunCalc.getPosition(d, userPos.lat, userPos.lon) : SunCalc.getMoonPosition(d, userPos.lat, userPos.lon);
     const bAz = (((body.azimuth * 180 / Math.PI) + 180 + 360) % 360) * Math.PI / 180;
     const bEl = body.altitude;
     const ux = Math.cos(bEl) * Math.sin(bAz), uy = Math.cos(bEl) * Math.cos(bAz), uz = Math.sin(bEl);
-    if (uz <= 0.05) continue;
+    if (uz <= 0.04) continue;
 
     const distRay = p.altKm / uz;
     const shadowLat = p.lat - ((distRay * uy) / 111.32);
     const shadowLon = p.lon - ((distRay * ux) / (111.32 * Math.cos(p.lat * Math.PI / 180)));
     linePts.push(new Array(shadowLat, shadowLon));
 
+    if (Math.abs(dtMs) <= 2000) {
+      halfWidthKm = Math.max(3.5, distRay * Math.tan(0.266 * Math.PI / 180));
+    }
+
     const km = haversineKm(userPos.lat, userPos.lon, shadowLat, shadowLon);
     if (km < minKm) { minKm = km; bestSpot = { lat: shadowLat, lon: shadowLon }; }
   }
-  return { linePts, bestSpot, minKm };
+
+  for (let i = 0; i < linePts.length; i++) {
+    const curr = linePts.at(i);
+    const prev = linePts.at(Math.max(0, i - 1));
+    const next = linePts.at(Math.min(linePts.length - 1, i + 1));
+    const dLat = next.at(0) - prev.at(0);
+    const dLon = (next.at(1) - prev.at(1)) * Math.cos(curr.at(0) * Math.PI / 180);
+    const len = Math.hypot(dLat, dLon) || 1;
+    const perpLat = (-dLon / len) * (halfWidthKm / 111.32);
+    const perpLon = (dLat / len) * (halfWidthKm / (111.32 * Math.cos(curr.at(0) * Math.PI / 180)));
+
+    leftEdge.push(new Array(curr.at(0) + perpLat, curr.at(1) + perpLon));
+    rightEdge.unshift(new Array(curr.at(0) - perpLat, curr.at(1) - perpLon));
+  }
+
+  const swathPoly = leftEdge.concat(rightEdge);
+  return { linePts, swathPoly, bestSpot, minKm, widthKm: halfWidthKm * 2 };
 }
 
 function drawTransitPathOnMap(evIndex) {
@@ -265,28 +286,54 @@ function drawTransitPathOnMap(evIndex) {
   if (optimalMarker) map.removeLayer(optimalMarker);
 
   const badge = document.getElementById('map-float-badge');
+
   if (!ev.geom || ev.geom.linePts.length < 2 || !ev.geom.bestSpot) {
+    const passTrack = new Array();
+    for (let dt = -90000; dt <= 90000; dt += 5000) {
+      const p = propagateISSFor(ev.t + dt, userPos.lat, userPos.lon);
+      passTrack.push(new Array(p.lat, p.lon));
+    }
+    transitCenterLine = L.polyline(passTrack, { color: '#10b981', weight: 2.5, dashArray: '6,5' }).addTo(map);
     badge.classList.remove('active');
+    map.fitBounds(transitCenterLine.getBounds(), { padding: new Array(35, 35), maxZoom: 7 });
     return;
   }
 
-  const { linePts, bestSpot, minKm } = ev.geom;
+  const { linePts, swathPoly, bestSpot, minKm, widthKm } = ev.geom;
   const col = ev.isSunT ? '#fbbf24' : '#38bdf8';
-  transitSwath = L.polyline(linePts, { color: col, weight: 16, opacity: 0.25 }).addTo(map);
-  transitCenterLine = L.polyline(linePts, { color: col, weight: 3 }).addTo(map);
-  guideDashLine = L.polyline(new Array(new Array(userPos.lat, userPos.lon), new Array(bestSpot.lat, bestSpot.lon)), { color: '#10b981', weight: 2, dashArray: '5,5' }).addTo(map);
 
-  const optIcon = L.divIcon({ html: '<div style="font-size:18px;">📸</div>', className: '', iconSize: new Array(20, 20), iconAnchor: new Array(10, 10) });
+  transitSwath = L.polygon(swathPoly, {
+    color: col,
+    weight: 1.2,
+    opacity: 0.65,
+    fillColor: col,
+    fillOpacity: 0.22
+  }).addTo(map);
+
+  transitCenterLine = L.polyline(linePts, {
+    color: col,
+    weight: 2.8,
+    opacity: 0.95
+  }).addTo(map);
+
+  guideDashLine = L.polyline(new Array(new Array(userPos.lat, userPos.lon), new Array(bestSpot.lat, bestSpot.lon)), {
+    color: '#10b981',
+    weight: 2,
+    dashArray: '5,5'
+  }).addTo(map);
+
+  const optIcon = L.divIcon({ html: '<div style="font-size:18px;filter:drop-shadow(0 0 4px #000);">📸</div>', className: '', iconSize: new Array(20, 20), iconAnchor: new Array(10, 10) });
   optimalMarker = L.marker(new Array(bestSpot.lat, bestSpot.lon), { icon: optIcon }).addTo(map);
 
   const dir = getBearingCardinal(userPos.lat, userPos.lon, bestSpot.lat, bestSpot.lon);
-  document.getElementById('float-badge-txt').innerHTML = minKm <= 3.5
-    ? `✅ <strong>En franja central</strong> (${minKm.toFixed(1)} km)`
-    : `📸 Eje más cercano: <strong>${minKm.toFixed(1)} km al ${dir}</strong>`;
+  const insideSwath = minKm <= (widthKm / 2);
+  document.getElementById('float-badge-txt').innerHTML = insideSwath
+    ? `✅ <strong>¡DENTRO DE LA FRANJA!</strong> (${minKm.toFixed(1)} km del eje · Ancho ${widthKm.toFixed(1)} km)`
+    : `📸 Eje central a <strong>${minKm.toFixed(1)} km al ${dir}</strong> (Ancho franja ${widthKm.toFixed(1)} km)`;
   document.getElementById('float-go-btn').onclick = () => setTargetLocation(bestSpot.lat, bestSpot.lon, 'Eje Central Tránsito');
   badge.classList.add('active');
 
-  map.fitBounds(L.latLngBounds(new Array(new Array(userPos.lat, userPos.lon), new Array(bestSpot.lat, bestSpot.lon))), { padding: new Array(45, 45), maxZoom: 11 });
+  map.fitBounds(L.latLngBounds(new Array(new Array(userPos.lat, userPos.lon), new Array(bestSpot.lat, bestSpot.lon))), { padding: new Array(48, 48), maxZoom: 11 });
 }
 
 async function fetchLiveISS() {
