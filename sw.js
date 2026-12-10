@@ -1,4 +1,4 @@
-const CACHE_NAME = 'astro-suite-v25';
+const CACHE_NAME = 'astro-suite-v26';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {
