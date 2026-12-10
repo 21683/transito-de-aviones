@@ -6,230 +6,395 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#050811">
-<title>Planificador Pro · AstroPhoto Suite</title>
+<title>Planificador 3D Pro · AstroPhoto Suite</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <script>
 !function(){"use strict";var w=Math.PI,i=Math.sin,c=Math.cos,o=Math.tan,a=Math.asin,d=Math.atan2,s=Math.acos,p=w/180,e=864e5,n=2440588,r=2451545;function m(t){return new Date((t+.5-n)*e)}function D(t){return t.valueOf()/e-.5+n-r}var u=23.4397*p;function f(t,n){return d(i(t)*c(u)-o(n)*i(u),c(t))}function P(t,n){return a(i(n)*c(u)+c(n)*i(u)*i(t))}function l(t,n,e){return d(i(t),c(t)*i(n)-o(e)*c(n))}function h(t,n,e){return a(i(n)*i(e)+c(n)*c(e)*c(t))}function M(t,n){return p*(280.16+360.9856235*t)-n}function y(t){return p*(357.5291+.98560028*t)}function b(t){return t+p*(1.9148*i(t)+.02*i(2*t)+3e-4*i(3*t))+102.9372*p+w}function g(t){t=b(y(t));return{dec:P(t,0),ra:f(t,0)}}function L(t,n,e){return 2451545+.0009+(t+e)/360+n+.0053*i(y(n))-.0069*i(2*b(y(n)))}var H={getPosition:function(t,n,e){var a=p*-e,e=p*n,n=D(t),t=g(n),a=M(n,a)-t.ra;return{azimuth:l(a,e,t.dec),altitude:h(a,e,t.dec)}},getTimes:function(t,n,e){var a=-e*p,r=n*p,u=Math.round(D(t)-.0009-a/(2*w)),o=L(0,u,a),s=g(o-2451545),c=function(t,n,e){return d(Math.sqrt(1-Math.pow((i(t)-i(n)*i(e))/(c(n)*c(e)),2)),(i(n)-i(t)*i(e))/(c(t)*c(e)))},f=function(t){var n=c(t*p,r,s.dec);return isNaN(n)?null:L(n,u,a)};return{solarNoon:m(o),nadir:m(o-.5),sunrise:m(f(-.833)),sunset:m(2*o-f(-.833)),goldenHourEnd:m(f(6)),goldenHour:m(2*o-f(6)),dawn:m(f(-6)),dusk:m(2*o-f(-6)),nauticalDawn:m(f(-12)),nauticalDusk:m(2*o-f(-12)),nightEnd:m(f(-18)),night:m(2*o-f(-18))}}};function v(t){var n=p*(134.963+13.064993*t),e=p*(93.272+13.22935*t),t=p*(218.316+13.176396*t)+6.289*p*i(n),e=5.128*p*i(e),n=385001-20905*c(n);return{ra:f(t,e),dec:P(t,e),dist:n}}H.getMoonPosition=function(t,n,e){var a=p*-e,r=p*n,u=D(t),e=v(u),n=M(u,a)-e.ra,t=h(n,r,e.dec),u=d(i(n),o(r)*c(e.dec)-i(e.dec)*c(n));return t+=((a=t)<0&&(a=0),2967e-7/Math.tan(a+.00312536/(a+.08901179))),{azimuth:l(n,r,e.dec),altitude:t,distance:e.dist,parallacticAngle:u}},H.getMoonIllumination=function(t){var n=D(t||new Date),e=g(n),a=v(n),r=149598e3,u=s(i(e.dec)*i(a.dec)+c(e.dec)*c(a.dec)*c(e.ra-a.ra)),o=d(r*i(u),a.dist-r*c(u)),t=d(c(e.dec)*i(e.ra-a.ra),i(e.dec)*c(a.dec)-c(e.dec)*i(a.dec)*c(e.ra-a.ra));return{fraction:(1+c(o))/2,phase:.5+.5*o*(t<0?-1:1)/w,angle:t}},window.SunCalc=H}();
 </script>
 <style>
   :root {
-    --bg: #050811; --card: #0f172a; --glass: rgba(9, 14, 28, 0.72);
-    --border: rgba(148, 163, 184, 0.24); --accent: #38bdf8;
+    --bg: #050811; --card: #0f172a; --glass: rgba(8, 13, 26, 0.72);
+    --border: rgba(148, 163, 184, 0.25); --accent: #38bdf8;
     --gold: #fbbf24; --green: #10b981; --danger: #f43f5e; --text: #f8fafc; --muted: #94a3b8;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-  body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 10px 10px 28px; }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
 
-  .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 6px; }
-  .back-btn { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 6px 11px; border-radius: 11px; text-decoration: none; font-size: 0.78rem; font-weight: 700; }
-  .search-box { display: flex; gap: 5px; margin-bottom: 8px; }
-  .search-box input { flex: 1; background: var(--card); border: 1px solid var(--border); color: #fff; padding: 7px 11px; border-radius: 11px; font-size: 0.8rem; outline: none; }
-  .btn-ui { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 11px; font-size: 0.74rem; font-weight: 700; cursor: pointer; }
+  #map3d { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; }
+  #skyOverlay { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
 
-  .map-wrap { position: relative; width: 100%; height: 48vh; min-height: 290px; border-radius: 18px; border: 1px solid var(--border); overflow: hidden; margin-bottom: 8px; background: #0b1120; }
-  #planMap { width: 100%; height: 100%; }
+  .hud-top { position: fixed; top: 8px; left: 8px; right: 8px; z-index: 20; display: flex; align-items: center; gap: 5px; }
+  .pill { background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: var(--text); padding: 6px 10px; border-radius: 11px; font-size: 0.74rem; font-weight: 700; text-decoration: none; cursor: pointer; white-space: nowrap; }
+  .pill.active-mode { background: var(--gold); color: #000; border-color: #fff; }
+  #placeSearch { flex: 1; min-width: 80px; background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(8px); color: #fff; padding: 6px 10px; border-radius: 11px; font-size: 0.78rem; outline: none; }
 
-  .geodesic-hud { position: absolute; top: 8px; left: 8px; right: 8px; z-index: 500; background: var(--glass); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.18); border-radius: 12px; padding: 6px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 0.71rem; }
-  .map-bottom-bar { position: absolute; bottom: 8px; left: 8px; right: 8px; z-index: 500; display: flex; gap: 5px; }
-  .map-pill { flex: 1; background: var(--glass); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 6px 4px; border-radius: 10px; font-size: 0.69rem; font-weight: 700; cursor: pointer; text-align: center; }
+  .geo-strip { position: fixed; top: 44px; left: 8px; right: 8px; z-index: 18; background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(8px); border-radius: 11px; padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 0.7rem; }
 
-  .time-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 8px 10px; margin-bottom: 8px; }
-  .time-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 0.74rem; }
-  input[type=range] { width: 100%; -webkit-appearance: none; height: 5px; background: rgba(255,255,255,0.2); border-radius: 5px; outline: none; }
-  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 2px solid #fff; cursor: pointer; }
+  /* Desplazadores laterales finos estilo Deneb */
+  .side-slider-wrap { position: fixed; top: 50%; transform: translateY(-50%); z-index: 20; background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(6px); border-radius: 14px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 32px; }
+  #left-trim-wrap { left: 6px; }
+  #right-trim-wrap { right: 6px; }
+  .side-lbl { font-size: 0.58rem; font-weight: 800; color: var(--accent); text-align: center; }
+  input[type=range].v-slider { writing-mode: vertical-lr; direction: rtl; width: 18px; height: 135px; accent-color: var(--gold); cursor: pointer; }
 
-  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 8px; }
-  .info-box { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 9px 11px; }
-  .info-box h3 { font-size: 0.75rem; color: var(--accent); margin-bottom: 5px; font-weight: 800; }
-  .info-row { display: flex; justify-content: space-between; font-size: 0.72rem; margin-bottom: 3px; color: var(--muted); }
-  .info-row strong { color: var(--text); }
-  .leaflet-control-attribution { display: none !important; }
+  .hud-bottom { position: fixed; bottom: 8px; left: 8px; right: 8px; z-index: 20; display: flex; flex-direction: column; gap: 5px; }
+  .bar-card { background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-radius: 13px; padding: 6px 10px; }
+  .row-flex { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 0.7rem; }
+  input[type=range].h-slider { flex: 1; height: 4px; accent-color: var(--accent); }
+  .pin-btn { background: rgba(255,255,255,0.1); border: 1px solid var(--border); color: #fff; padding: 4px 7px; border-radius: 8px; font-size: 0.68rem; font-weight: 700; cursor: pointer; }
+  .maplibregl-ctrl-attrib { display: none !important; }
 </style>
 </head>
 <body>
 
-<div class="top-bar">
-  <a href="index.html" class="back-btn">← Suite</a>
-  <div style="text-align:right;">
-    <strong style="color:var(--green); font-size:0.96rem;">🗺️ Planificador Pro</strong>
-    <div id="loc-lbl" style="font-size:0.67rem; color:var(--muted);">📸 Cámara: Herrera</div>
-  </div>
+<div id="map3d"></div>
+<canvas id="skyOverlay"></canvas>
+
+<div class="hud-top">
+  <a href="index.html" class="pill">← Suite</a>
+  <input type="text" id="placeSearch" placeholder="🔍 Lugar (Herrera, Teide, Alhambra...)" onkeydown="if(event.key==='Enter') searchLocation3D()">
+  <button class="pill" style="color:var(--green);" onclick="useMyGPS3D()" title="Mi GPS">📍</button>
+  <button id="btn-tripod" class="pill" onclick="toggleTripodView()">👁️ Vista 3D</button>
 </div>
 
-<div class="search-box">
-  <input type="text" id="placeSearch" placeholder="🔍 Buscar lugar para planificar..." onkeydown="if(event.key==='Enter') searchPlanLocation()">
-  <button class="btn-ui" style="background:var(--accent); color:#000; border:none;" onclick="searchPlanLocation()">Ir</button>
-  <button class="btn-ui" style="border-color:var(--green); color:var(--green);" onclick="useMyGPS()" title="Mi GPS">📍</button>
+<div class="geo-strip">
+  <span>📏 <strong id="geo-dist">-- m</strong> · Az <strong id="geo-az">--°</strong> · Disco <strong id="geo-disc" style="color:var(--gold);">-- m</strong></span>
+  <span id="astro-quick" style="color:var(--accent); font-weight:700;">☀️ --° · 🌙 --%</span>
 </div>
 
-<div class="map-wrap">
-  <div id="planMap"></div>
-
-  <div class="geodesic-hud">
-    <span>📏 <strong id="geo-dist">-- m</strong> · Az <strong id="geo-az">--°</strong></span>
-    <span>🌕 Disco: <strong id="geo-disc" style="color:var(--gold);">-- m</strong></span>
-  </div>
-
-  <div class="map-bottom-bar">
-    <button class="map-pill" style="color:var(--green);" onclick="bringPinHere('cam')">📸 Cámara aquí</button>
-    <button class="map-pill" style="color:var(--danger);" onclick="bringPinHere('target')">🎯 Sujeto aquí</button>
-    <button class="map-pill" onclick="swapPins()">⇄ Invertir</button>
-  </div>
+<!-- Desplazador Izquierdo: Desplazamiento lateral fino de la Cámara (◀ ▶) -->
+<div id="left-trim-wrap" class="side-slider-wrap" title="Desplazar cámara lateralmente">
+  <span class="side-lbl">◀▶</span>
+  <input type="range" id="latShiftSlider" class="v-slider" min="-250" max="250" value="0" oninput="onLateralShift(this.value)">
+  <span class="side-lbl" id="lat-shift-val">0m</span>
 </div>
 
-<div class="time-card">
-  <div class="time-hdr">
-    <span id="live-tag" style="color:var(--green); font-weight:800;">● HOY</span>
-    <input type="date" id="planDate" style="background:#04070e; border:1px solid var(--border); color:#fff; padding:3px 7px; border-radius:8px; font-size:0.75rem;" onchange="onDateOrSliderChange()">
-    <strong id="time-lbl" style="color:var(--gold);">--:--</strong>
-  </div>
-  <input type="range" id="minuteSlider" min="0" max="1439" value="720" oninput="onDateOrSliderChange()">
+<!-- Desplazador Derecho: Ajuste fino de minutos (▲ ▼) -->
+<div id="right-trim-wrap" class="side-slider-wrap" title="Ajuste fino de tiempo (±60 min)">
+  <span class="side-lbl">⏱️</span>
+  <input type="range" id="fineTimeSlider" class="v-slider" min="-60" max="60" value="0" oninput="onFineTimeShift(this.value)">
+  <span class="side-lbl" id="fine-time-val">0m</span>
 </div>
 
-<div class="info-grid">
-  <div class="info-box">
-    <h3>☀️ Sol y Luz Natural</h3>
-    <div class="info-row"><span>Az / El ahora:</span><strong id="sun-pos">--° / --°</strong></div>
-    <div class="info-row"><span>Amanecer:</span><strong id="sun-rise">--:--</strong></div>
-    <div class="info-row"><span>Atardecer:</span><strong id="sun-set">--:--</strong></div>
-    <div class="info-row"><span>Hora Dorada:</span><strong id="sun-gold" style="color:var(--gold);">--:--</strong></div>
-    <div class="info-row"><span>Noche cerrada:</span><strong id="sun-night" style="color:var(--accent);">--:--</strong></div>
+<div class="hud-bottom">
+  <div class="bar-card">
+    <div class="row-flex" style="margin-bottom:4px;">
+      <span>🔭 <strong id="focal-lbl" style="color:var(--accent);">35 mm</strong> <span id="fov-lbl" style="color:var(--muted);">(FOV 54°)</span></span>
+      <div style="display:flex; gap:4px;">
+        <button class="pin-btn" style="color:var(--green);" onclick="movePinToCenter('cam')">📸 Aquí</button>
+        <button class="pin-btn" style="color:var(--danger);" onclick="movePinToCenter('target')">🎯 Aquí</button>
+        <button class="pin-btn" onclick="swapPins3D()">⇄</button>
+      </div>
+    </div>
+    <div class="row-flex">
+      <span style="font-size:0.62rem; color:var(--muted);">8mm</span>
+      <input type="range" id="focalSlider" class="h-slider" min="0" max="1000" value="342" oninput="onFocalSlider(this.value)">
+      <span style="font-size:0.62rem; color:var(--muted);">600</span>
+    </div>
   </div>
 
-  <div class="info-box">
-    <h3>🌙 Luna y Vía Láctea</h3>
-    <div class="info-row"><span>Az / El ahora:</span><strong id="moon-pos">--° / --°</strong></div>
-    <div class="info-row"><span>Iluminación:</span><strong id="moon-illum" style="color:var(--gold);">--%</strong></div>
-    <div class="info-row"><span>Fase:</span><strong id="moon-phase">--</strong></div>
-    <div class="info-row"><span>Centro Gal.:</span><strong id="gc-pos">--° / --°</strong></div>
-    <div class="info-row"><span>Alineación 🎯:</span><strong id="align-status" style="color:var(--green);">--</strong></div>
+  <div class="bar-card">
+    <div class="row-flex" style="margin-bottom:4px;">
+      <input type="date" id="planDate" style="background:#04070e; border:1px solid var(--border); color:#fff; padding:2px 6px; border-radius:7px; font-size:0.72rem;" onchange="onTimeChange()">
+      <span id="sun-times-mini" style="color:var(--gold); font-size:0.66rem;">🌅 --:-- · 🌇 --:-- · 🌌 --:--</span>
+      <strong id="time-lbl" style="color:#fff;">--:--</strong>
+    </div>
+    <div class="row-flex">
+      <span style="font-size:0.62rem; color:var(--muted);">00h</span>
+      <input type="range" id="minuteSlider" class="h-slider" min="0" max="1439" value="720" oninput="onTimeChange()">
+      <span style="font-size:0.62rem; color:var(--muted);">24h</span>
+    </div>
   </div>
 </div>
 <script>
+let baseCamPos = { lat: 37.3620, lon: -4.8490 };
 let camPos = { lat: 37.3620, lon: -4.8490 };
 let targetPos = { lat: 37.3665, lon: -4.8435 };
-let map = null, camMarker = null, targetMarker = null, geoLine = null;
-let sunNowLine = null, moonNowLine = null, sunriseLine = null, sunsetLine = null, gcNowLine = null;
+let lateralOffsetMeters = 0, fineMinutesOffset = 0;
+let tripodViewActive = false;
+let currentFocal = 35;
 
-(function bootPlanner() {
-  const hostUnpkg = "unpkg" + ".com";
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = `https://${hostUnpkg}/leaflet@1.9.4/dist/leaflet.css`;
-  document.head.appendChild(link);
+let map = null, camMarker = null, targetMarker = null;
 
-  const script = document.createElement('script');
-  script.src = `https://${hostUnpkg}/leaflet@1.9.4/dist/leaflet.js`;
-  script.onload = () => {
-    initDateAndSlider();
-    initPlannerMap();
-    useMyGPS();
-    updateAllPlanner();
+(function bootMapLibre3D() {
+  const hUnpkg = "unpkg" + ".com";
+  const css = document.createElement('link');
+  css.rel = 'stylesheet';
+  css.href = `https://${hUnpkg}/maplibre-gl@4.7.1/dist/maplibre-gl.css`;
+  document.head.appendChild(css);
+
+  const js = document.createElement('script');
+  js.src = `https://${hUnpkg}/maplibre-gl@4.7.1/dist/maplibre-gl.js`;
+  js.onload = () => {
+    initDateControls();
+    init3DScene();
+    useMyGPS3D();
+    requestAnimationFrame(renderSkyOverlayLoop);
   };
-  document.head.appendChild(script);
+  document.head.appendChild(js);
 })();
 
-function initDateAndSlider() {
+function initDateControls() {
   const now = new Date();
   const yyyy = now.getFullYear(), mm = String(now.getMonth() + 1).padStart(2, '0'), dd = String(now.getDate()).padStart(2, '0');
   document.getElementById('planDate').value = `${yyyy}-${mm}-${dd}`;
   document.getElementById('minuteSlider').value = now.getHours() * 60 + now.getMinutes();
 }
 
-function getSelectedDateTime() {
+function getActiveDateTime() {
   const dv = document.getElementById('planDate').value;
-  const mins = parseInt(document.getElementById('minuteSlider').value, 10) || 0;
+  const baseMins = parseInt(document.getElementById('minuteSlider').value, 10) || 0;
+  const totalMins = baseMins + fineMinutesOffset;
   const parts = dv ? dv.split('-').map(Number) : new Array(2026, 12, 10);
-  return new Date(parts.at(0), parts.at(1) - 1, parts.at(2), Math.floor(mins / 60), mins % 60, 0);
+  return new Date(parts.at(0), parts.at(1) - 1, parts.at(2), 0, totalMins, 0);
 }
 
-function onDateOrSliderChange() {
-  updateAllPlanner();
+function init3DScene() {
+  const hOpenFree = "tiles.openfreemap" + ".org";
+  const hAwsDem = "s3.amazonaws" + ".com";
+
+  map = new maplibregl.Map({
+    container: 'map3d',
+    style: `https://${hOpenFree}/styles/liberty`,
+    center: new Array(camPos.lon, camPos.lat),
+    zoom: 14.5,
+    pitch: 55,
+    bearing: 35,
+    maxPitch: 85,
+    antialias: true
+  });
+
+  map.on('style.load', () => {
+    // 1. Fuente de Relieve Topográfico Real (DEM Terrarium global para montañas y valles 3D)
+    map.addSource('terrain-dem', {
+      type: 'raster-dem',
+      tiles: new Array(`https://${hAwsDem}/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png`),
+      encoding: 'terrarium',
+      tileSize: 256,
+      maxzoom: 15
+    });
+    map.setTerrain({ source: 'terrain-dem', exaggeration: 1.25 });
+
+    // 2. Capa de atmósfera/cielo oscuro nocturno para realismo 3D
+    if (map.setSky) {
+      map.setSky({
+        'sky-color': '#050918',
+        'sky-horizon-blend': 0.35,
+        'horizon-color': '#0f172a',
+        'horizon-fog-blend': 0.5,
+        'fog-color': '#050811',
+        'fog-ground-blend': 0.2
+      });
+    }
+
+    // 3. Edificios y monumentos en 3D
+    const layers = map.getStyle().layers;
+    let labelLayerId = null;
+    for (let i = 0; i < layers.length; i++) {
+      if (layers.at(i).type === 'symbol' && layers.at(i).layout && layers.at(i).layout['text-field']) {
+        labelLayerId = layers.at(i).id;
+        break;
+      }
+    }
+    if (map.getSource('openmaptiles') && !map.getLayer('3d-buildings-custom')) {
+      map.addLayer({
+        id: '3d-buildings-custom',
+        source: 'openmaptiles',
+        'source-layer': 'building',
+        type: 'fill-extrusion',
+        minzoom: 13,
+        paint: {
+          'fill-extrusion-color': '#1e293b',
+          'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 12],
+          'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+          'fill-extrusion-opacity': 0.88
+        }
+      }, labelLayerId);
+    }
+
+    // 4. Líneas geodésicas y rayos Sol/Luna/Galaxia sobre el terreno 3D
+    map.addSource('plan-lines', {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: new Array() }
+    });
+
+    map.addLayer({
+      id: 'plan-lines-layer',
+      type: 'line',
+      source: 'plan-lines',
+      paint: {
+        'line-color': ['get', 'color'],
+        'line-width': ['get', 'width'],
+        'line-opacity': 0.9
+      }
+    });
+
+    createDraggablePins();
+    updateGeodesicsAndData();
+  });
 }
+function createDraggablePins() {
+  const camEl = document.createElement('div');
+  camEl.innerHTML = '<div style="background:#10b981;color:#000;border:2px solid #fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 0 10px #10b981;cursor:grab;">📸</div>';
+  camMarker = new maplibregl.Marker({ element: camEl, draggable: true })
+    .setLngLat(new Array(camPos.lon, camPos.lat))
+    .addTo(map);
 
-function initPlannerMap() {
-  map = L.map('planMap', { zoomControl: false }).setView(new Array(camPos.lat, camPos.lon), 14);
-  const hostOsm = "tile.openstreetmap" + ".org";
-  L.tileLayer(`https://${hostOsm}/{z}/{x}/{y}.png`, { maxZoom: 19 }).addTo(map);
-  document.querySelector('#planMap .leaflet-tile-pane').style.filter = 'invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%)';
+  const tgtEl = document.createElement('div');
+  tgtEl.innerHTML = '<div style="background:#f43f5e;color:#fff;border:2px solid #fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 0 10px #f43f5e;cursor:grab;">🎯</div>';
+  targetMarker = new maplibregl.Marker({ element: tgtEl, draggable: true })
+    .setLngLat(new Array(targetPos.lon, targetPos.lat))
+    .addTo(map);
 
-  const camIcon = L.divIcon({ html: '<div style="background:#10b981;color:#000;border:2px solid #fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 0 8px #10b981;">📸</div>', className: '', iconSize: new Array(26, 26), iconAnchor: new Array(13, 13) });
-  const tgtIcon = L.divIcon({ html: '<div style="background:#f43f5e;color:#fff;border:2px solid #fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 0 8px #f43f5e;">🎯</div>', className: '', iconSize: new Array(26, 26), iconAnchor: new Array(13, 13) });
-
-  camMarker = L.marker(new Array(camPos.lat, camPos.lon), { icon: camIcon, draggable: true }).addTo(map);
-  targetMarker = L.marker(new Array(targetPos.lat, targetPos.lon), { icon: tgtIcon, draggable: true }).addTo(map);
-
-  camMarker.on('drag', e => {
-    const ll = e.target.getLatLng();
+  camMarker.on('drag', () => {
+    const ll = camMarker.getLngLat();
+    baseCamPos = { lat: ll.lat, lon: ll.lng };
     camPos = { lat: ll.lat, lon: ll.lng };
-    document.getElementById('loc-lbl').innerText = `📸 ${camPos.lat.toFixed(4)}°, ${camPos.lon.toFixed(4)}°`;
-    updateAllPlanner();
+    lateralOffsetMeters = 0;
+    document.getElementById('latShiftSlider').value = 0;
+    document.getElementById('lat-shift-val').innerText = '0m';
+    updateGeodesicsAndData();
   });
 
-  targetMarker.on('drag', e => {
-    const ll = e.target.getLatLng();
+  targetMarker.on('drag', () => {
+    const ll = targetMarker.getLngLat();
     targetPos = { lat: ll.lat, lon: ll.lng };
-    updateAllPlanner();
+    applyLateralOffset();
+    updateGeodesicsAndData();
   });
 }
 
-function bringPinHere(which) {
+function applyLateralOffset() {
+  const geo = getGeodesicInfo(baseCamPos.lat, baseCamPos.lon, targetPos.lat, targetPos.lon);
+  const perpAz = (geo.az + 90) % 360;
+  const shifted = destPoint(baseCamPos.lat, baseCamPos.lon, perpAz, lateralOffsetMeters / 1000);
+  camPos = { lat: shifted.at(0), lon: shifted.at(1) };
+  if (camMarker) camMarker.setLngLat(new Array(camPos.lon, camPos.lat));
+  if (tripodViewActive && map) syncCameraToTripod();
+}
+
+function onLateralShift(val) {
+  lateralOffsetMeters = parseFloat(val) || 0;
+  document.getElementById('lat-shift-val').innerText = `${lateralOffsetMeters > 0 ? '+' : ''}${Math.round(lateralOffsetMeters)}m`;
+  applyLateralOffset();
+  updateGeodesicsAndData();
+}
+
+function onFineTimeShift(val) {
+  fineMinutesOffset = parseInt(val, 10) || 0;
+  document.getElementById('fine-time-val').innerText = `${fineMinutesOffset > 0 ? '+' : ''}${fineMinutesOffset}m`;
+  updateGeodesicsAndData();
+}
+
+function onTimeChange() {
+  updateGeodesicsAndData();
+}
+
+function toggleTripodView() {
+  tripodViewActive = !tripodViewActive;
+  const btn = document.getElementById('btn-tripod');
+  if (tripodViewActive) {
+    btn.classList.add('active-mode');
+    btn.innerText = '🗺️ Mapa Aéreo';
+    syncCameraToTripod();
+  } else {
+    btn.classList.remove('active-mode');
+    btn.innerText = '👁️ Vista 3D';
+    if (map) map.easeTo({ pitch: 55, zoom: 14.5, duration: 700 });
+  }
+}
+
+function syncCameraToTripod() {
+  if (!map) return;
+  const geo = getGeodesicInfo(camPos.lat, camPos.lon, targetPos.lat, targetPos.lon);
+  const hFov = getHorizontalFOVDeg(currentFocal);
+  // Calcular zoom equivalente de MapLibre al FOV de la lente seleccionada
+  const zoomEq = Math.max(12, Math.min(20, 15.2 + Math.log2(54 / hFov)));
+  map.jumpTo({
+    center: new Array(camPos.lon, camPos.lat),
+    bearing: geo.az,
+    pitch: 84.5,
+    zoom: zoomEq
+  });
+}
+
+function onFocalSlider(v) {
+  currentFocal = 8 * Math.pow(600 / 8, parseFloat(v) / 1000);
+  const fov = getHorizontalFOVDeg(currentFocal);
+  document.getElementById('focal-lbl').innerText = `${currentFocal < 20 ? currentFocal.toFixed(1) : Math.round(currentFocal)} mm`;
+  document.getElementById('fov-lbl').innerText = `(FOV ${Math.round(fov)}°)`;
+  if (tripodViewActive) syncCameraToTripod();
+}
+
+function getHorizontalFOVDeg(ff) {
+  return 2 * Math.atan(36 / (2 * ff)) * 180 / Math.PI;
+}
+
+function movePinToCenter(which) {
   if (!map) return;
   const c = map.getCenter();
   if (which === 'cam') {
+    baseCamPos = { lat: c.lat, lon: c.lng };
     camPos = { lat: c.lat, lon: c.lng };
-    camMarker.setLatLng(new Array(c.lat, c.lng));
+    lateralOffsetMeters = 0;
+    document.getElementById('latShiftSlider').value = 0;
+    document.getElementById('lat-shift-val').innerText = '0m';
+    if (camMarker) camMarker.setLngLat(new Array(c.lng, c.lat));
   } else {
     targetPos = { lat: c.lat, lon: c.lng };
-    targetMarker.setLatLng(new Array(c.lat, c.lng));
+    if (targetMarker) targetMarker.setLngLat(new Array(c.lng, c.lat));
   }
-  updateAllPlanner();
+  updateGeodesicsAndData();
 }
 
-function swapPins() {
+function swapPins3D() {
   const tmp = { ...camPos };
+  baseCamPos = { ...targetPos };
   camPos = { ...targetPos };
   targetPos = tmp;
-  if (camMarker) camMarker.setLatLng(new Array(camPos.lat, camPos.lon));
-  if (targetMarker) targetMarker.setLatLng(new Array(targetPos.lat, targetPos.lon));
-  updateAllPlanner();
+  lateralOffsetMeters = 0;
+  document.getElementById('latShiftSlider').value = 0;
+  document.getElementById('lat-shift-val').innerText = '0m';
+  if (camMarker) camMarker.setLngLat(new Array(camPos.lon, camPos.lat));
+  if (targetMarker) targetMarker.setLngLat(new Array(targetPos.lon, targetPos.lat));
+  updateGeodesicsAndData();
 }
-
-function useMyGPS() {
+function useMyGPS3D() {
   if ("geolocation" in navigator) {
     navigator.geolocation.getCurrentPosition(p => {
       const dLat = targetPos.lat - camPos.lat, dLon = targetPos.lon - camPos.lon;
+      baseCamPos = { lat: p.coords.latitude, lon: p.coords.longitude };
       camPos = { lat: p.coords.latitude, lon: p.coords.longitude };
       targetPos = { lat: camPos.lat + dLat, lon: camPos.lon + dLon };
-      document.getElementById('loc-lbl').innerText = `📸 GPS (${camPos.lat.toFixed(4)}°, ${camPos.lon.toFixed(4)}°)`;
-      if (camMarker) camMarker.setLatLng(new Array(camPos.lat, camPos.lon));
-      if (targetMarker) targetMarker.setLatLng(new Array(targetPos.lat, targetPos.lon));
-      if (map) map.setView(new Array(camPos.lat, camPos.lon), 14);
-      updateAllPlanner();
+      if (camMarker) camMarker.setLngLat(new Array(camPos.lon, camPos.lat));
+      if (targetMarker) targetMarker.setLngLat(new Array(targetPos.lon, targetPos.lat));
+      if (map) map.flyTo({ center: new Array(camPos.lon, camPos.lat), zoom: 14.5 });
+      updateGeodesicsAndData();
     }, () => {});
   }
 }
 
-async function searchPlanLocation() {
+async function searchLocation3D() {
   const q = document.getElementById('placeSearch').value.trim();
   if (!q) return;
   document.getElementById('placeSearch').blur();
   try {
-    const hostNom = "nominatim.openstreetmap" + ".org";
-    const res = await fetch(`https://${hostNom}/search?format=json&limit=1&q=${encodeURIComponent(q)}`);
+    const hNom = "nominatim.openstreetmap" + ".org";
+    const res = await fetch(`https://${hNom}/search?format=json&limit=1&q=${encodeURIComponent(q)}`);
     const list = await res.json();
     if (list && list.length > 0) {
       const item = list.at(0), nLat = parseFloat(item.lat), nLon = parseFloat(item.lon);
+      baseCamPos = { lat: nLat, lon: nLon };
       camPos = { lat: nLat, lon: nLon };
       targetPos = { lat: nLat + 0.0045, lon: nLon + 0.0055 };
-      document.getElementById('loc-lbl').innerText = `📸 ${item.display_name.split(',').slice(0, 2).join(',')}`;
-      if (camMarker) camMarker.setLatLng(new Array(camPos.lat, camPos.lon));
-      if (targetMarker) targetMarker.setLatLng(new Array(targetPos.lat, targetPos.lon));
-      if (map) map.setView(new Array(nLat, nLon), 14);
-      updateAllPlanner();
+      if (camMarker) camMarker.setLngLat(new Array(camPos.lon, camPos.lat));
+      if (targetMarker) targetMarker.setLngLat(new Array(targetPos.lon, targetPos.lat));
+      if (map) map.flyTo({ center: new Array(nLon, nLat), zoom: 14.5 });
+      updateGeodesicsAndData();
     }
   } catch (e) {}
 }
+
 function destPoint(latDeg, lonDeg, azDeg, distKm) {
   const R = 6371, rad = Math.PI / 180, deg = 180 / Math.PI;
   const lat1 = latDeg * rad, lon1 = lonDeg * rad, brng = azDeg * rad, d = distKm / R;
@@ -249,11 +414,10 @@ function getGeodesicInfo(lat1, lon1, lat2, lon2) {
   return { distM, az };
 }
 
-function getGalacticCoreHorizontal(date, latDeg, lonDeg) {
+function raDecToHorizontal(date, raHours, decDeg, latDeg, lonDeg) {
   const rad = Math.PI / 180, d = (date.valueOf() / 86400000 + 2440587.5) - 2451545.0;
   let lstHours = ((18.697374558 + 24.06570982441908 * d) % 24 + lonDeg / 15) % 24;
   if (lstHours < 0) lstHours += 24;
-  const raHours = 17.761, decDeg = -29.008;
   const haRad = (lstHours - raHours) * 15 * rad, decRad = decDeg * rad, latRad = latDeg * rad;
   const altRad = Math.asin(Math.max(-1, Math.min(1, Math.sin(decRad) * Math.sin(latRad) + Math.cos(decRad) * Math.cos(latRad) * Math.cos(haRad))));
   const y = -Math.sin(haRad) * Math.cos(decRad);
@@ -265,19 +429,8 @@ function fmtTime(d) {
   if (!d || isNaN(d.getTime())) return '--:--';
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
-
-function getMoonPhaseName(p) {
-  if (p < 0.03 || p > 0.97) return '🌑 Nueva';
-  if (p < 0.22) return '🌒 Creciente';
-  if (p < 0.28) return '🌓 Cuarto Crec.';
-  if (p < 0.47) return '🌔 Gibosa Crec.';
-  if (p < 0.53) return '🌕 Llena';
-  if (p < 0.72) return '🌖 Gibosa Meng.';
-  if (p < 0.78) return '🌗 Cuarto Meng.';
-  return '🌘 Menguante';
-}
-function updateAllPlanner() {
-  const dt = getSelectedDateTime();
+function updateGeodesicsAndData() {
+  const dt = getActiveDateTime();
   document.getElementById('time-lbl').innerText = fmtTime(dt);
 
   const geo = getGeodesicInfo(camPos.lat, camPos.lon, targetPos.lat, targetPos.lon);
@@ -291,57 +444,119 @@ function updateAllPlanner() {
   const sunAz = ((sun.azimuth * 180 / Math.PI) + 180 + 360) % 360, sunEl = sun.altitude * 180 / Math.PI;
   const moon = SunCalc.getMoonPosition(dt, camPos.lat, camPos.lon);
   const moonAz = ((moon.azimuth * 180 / Math.PI) + 180 + 360) % 360, moonEl = moon.altitude * 180 / Math.PI;
-  const gc = getGalacticCoreHorizontal(dt, camPos.lat, camPos.lon);
-
-  const times = SunCalc.getTimes(dt, camPos.lat, camPos.lon);
   const illum = SunCalc.getMoonIllumination(dt);
+  const times = SunCalc.getTimes(dt, camPos.lat, camPos.lon);
 
-  document.getElementById('sun-pos').innerText = `${sunAz.toFixed(0)}° / ${sunEl.toFixed(1)}°`;
-  document.getElementById('sun-rise').innerText = fmtTime(times.sunrise);
-  document.getElementById('sun-set').innerText = fmtTime(times.sunset);
-  document.getElementById('sun-gold').innerText = fmtTime(times.goldenHour);
-  document.getElementById('sun-night').innerText = `${fmtTime(times.night)} - ${fmtTime(times.nightEnd)}`;
+  document.getElementById('astro-quick').innerText = `☀️ ${sunAz.toFixed(0)}°/${sunEl.toFixed(0)}° · 🌙 ${Math.round(illum.fraction * 100)}%`;
+  document.getElementById('sun-times-mini').innerText = `🌅 ${fmtTime(times.sunrise)} · 🌇 ${fmtTime(times.sunset)} · 🌌 ${fmtTime(times.night)}`;
 
-  document.getElementById('moon-pos').innerText = `${moonAz.toFixed(0)}° / ${moonEl.toFixed(1)}°`;
-  document.getElementById('moon-illum').innerText = `${Math.round(illum.fraction * 100)}%`;
-  document.getElementById('moon-phase').innerText = getMoonPhaseName(illum.phase);
-  document.getElementById('gc-pos').innerText = `${gc.az.toFixed(0)}° / ${gc.el.toFixed(1)}°`;
+  if (!map || !map.getSource('plan-lines')) return;
+  const rayKm = Math.max(2.5, (geo.distM / 1000) * 1.8);
+  const sunEnd = destPoint(camPos.lat, camPos.lon, sunAz, rayKm);
+  const moonEnd = destPoint(camPos.lat, camPos.lon, moonAz, rayKm);
 
-  // Comprobar si algún astro coincide con el azimut entre Cámara -> Sujeto
-  const diffSun = Math.abs(((sunAz - geo.az + 540) % 360) - 180);
-  const diffMoon = Math.abs(((moonAz - geo.az + 540) % 360) - 180);
-  const diffGC = Math.abs(((gc.az - geo.az + 540) % 360) - 180);
-  let alignTxt = 'Ajusta hora o pin';
-  if (diffSun < 2.5 && sunEl > -1) alignTxt = `☀️ ¡SOL ALINEADO! (${sunEl.toFixed(1)}°)`;
-  else if (diffMoon < 2.5 && moonEl > -1) alignTxt = `🌙 ¡LUNA ALINEADA! (${moonEl.toFixed(1)}°)`;
-  else if (diffGC < 4 && gc.el > 0) alignTxt = `🌌 ¡NÚCLEO GAL. ALINEADO!`;
-  document.getElementById('align-status').innerText = alignTxt;
-
-  if (!map) return;
-  const rayKm = Math.max(2, (geo.distM / 1000) * 1.6);
-
-  if (geoLine) map.removeLayer(geoLine);
-  geoLine = L.polyline(new Array(new Array(camPos.lat, camPos.lon), new Array(targetPos.lat, targetPos.lon)), { color: '#10b981', weight: 2.5, dashArray: '5,5' }).addTo(map);
-
-  if (sunNowLine) map.removeLayer(sunNowLine);
-  sunNowLine = L.polyline(new Array(new Array(camPos.lat, camPos.lon), destPoint(camPos.lat, camPos.lon, sunAz, rayKm)), { color: '#fbbf24', weight: 3 }).addTo(map);
-
-  if (moonNowLine) map.removeLayer(moonNowLine);
-  moonNowLine = L.polyline(new Array(new Array(camPos.lat, camPos.lon), destPoint(camPos.lat, camPos.lon, moonAz, rayKm)), { color: '#38bdf8', weight: 2.5 }).addTo(map);
-
-  if (gcNowLine) map.removeLayer(gcNowLine);
-  gcNowLine = L.polyline(new Array(new Array(camPos.lat, camPos.lon), destPoint(camPos.lat, camPos.lon, gc.az, rayKm)), { color: '#c084fc', weight: 2, dashArray: '3,6' }).addTo(map);
+  const features = new Array(
+    { type: 'Feature', properties: { color: '#10b981', width: 3 }, geometry: { type: 'LineString', coordinates: new Array(new Array(camPos.lon, camPos.lat), new Array(targetPos.lon, targetPos.lat)) } },
+    { type: 'Feature', properties: { color: '#fbbf24', width: 3 }, geometry: { type: 'LineString', coordinates: new Array(new Array(camPos.lon, camPos.lat), new Array(sunEnd.at(1), sunEnd.at(0))) } },
+    { type: 'Feature', properties: { color: '#38bdf8', width: 2.5 }, geometry: { type: 'LineString', coordinates: new Array(new Array(camPos.lon, camPos.lat), new Array(moonEnd.at(1), moonEnd.at(0))) } }
+  );
 
   if (times.sunrise && !isNaN(times.sunrise.getTime())) {
     const srAz = ((SunCalc.getPosition(times.sunrise, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360;
-    if (sunriseLine) map.removeLayer(sunriseLine);
-    sunriseLine = L.polyline(new Array(new Array(camPos.lat, camPos.lon), destPoint(camPos.lat, camPos.lon, srAz, rayKm)), { color: '#fde047', weight: 1.4, opacity: 0.45 }).addTo(map);
+    const srEnd = destPoint(camPos.lat, camPos.lon, srAz, rayKm);
+    features.push({ type: 'Feature', properties: { color: '#fde047', width: 1.5 }, geometry: { type: 'LineString', coordinates: new Array(new Array(camPos.lon, camPos.lat), new Array(srEnd.at(1), srEnd.at(0))) } });
   }
   if (times.sunset && !isNaN(times.sunset.getTime())) {
     const ssAz = ((SunCalc.getPosition(times.sunset, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360;
-    if (sunsetLine) map.removeLayer(sunsetLine);
-    sunsetLine = L.polyline(new Array(new Array(camPos.lat, camPos.lon), destPoint(camPos.lat, camPos.lon, ssAz, rayKm)), { color: '#f97316', weight: 1.4, opacity: 0.45 }).addTo(map);
+    const ssEnd = destPoint(camPos.lat, camPos.lon, ssAz, rayKm);
+    features.push({ type: 'Feature', properties: { color: '#f97316', width: 1.5 }, geometry: { type: 'LineString', coordinates: new Array(new Array(camPos.lon, camPos.lat), new Array(ssEnd.at(1), ssEnd.at(0))) } });
   }
+
+  map.getSource('plan-lines').setData({ type: 'FeatureCollection', features });
+}
+
+const GALACTIC_BAND = new Array(
+  { ra: 0.9, dec: 60.5 }, { ra: 2.5, dec: 58.0 }, { ra: 4.2, dec: 48.0 },
+  { ra: 5.5, dec: 32.0 }, { ra: 6.6, dec: 12.0 }, { ra: 7.5, dec: -12.0 },
+  { ra: 8.8, dec: -38.0 }, { ra: 10.7, dec: -59.0 }, { ra: 12.8, dec: -62.5 },
+  { ra: 15.2, dec: -55.0 }, { ra: 16.8, dec: -42.0 }, { ra: 17.76, dec: -29.0, core: true },
+  { ra: 18.3, dec: -16.0 }, { ra: 18.9, dec: -2.0 }, { ra: 19.6, dec: 14.0 },
+  { ra: 20.3, dec: 30.0 }, { ra: 21.1, dec: 44.0 }, { ra: 22.3, dec: 54.0 }, { ra: 23.6, dec: 59.5 }
+);
+
+function renderSkyOverlayLoop() {
+  const canvas = document.getElementById('skyOverlay');
+  if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
+    canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+  }
+  const ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  if (map && map.getPitch() > 62) {
+    const dt = getActiveDateTime();
+    const mapBearing = (map.getBearing() + 360) % 360;
+    const mapPitch = map.getPitch();
+    const hFov = getHorizontalFOVDeg(currentFocal);
+    const pxPerDeg = w / hFov;
+    // Altura del horizonte en pantalla según el pitch de MapLibre
+    const horizonY = h * (0.5 + ((90 - mapPitch) / 90) * 0.45);
+
+    const projectAstro = (az, el) => {
+      let dAz = az - mapBearing;
+      if (dAz > 180) dAz -= 360; if (dAz < -180) dAz += 360;
+      return { x: (w / 2) + dAz * pxPerDeg, y: horizonY - el * pxPerDeg, visible: Math.abs(dAz) < (hFov * 0.75) };
+    };
+
+    // 1. Arco de Vía Láctea sobre el terreno 3D
+    ctx.save();
+    ctx.strokeStyle = 'rgba(168, 85, 247, 0.55)';
+    ctx.lineWidth = Math.max(4, 3 * pxPerDeg);
+    ctx.setLineDash(new Array(3, 8));
+    ctx.beginPath();
+    let started = false;
+    GALACTIC_BAND.forEach(n => {
+      const hz = raDecToHorizontal(dt, n.ra, n.dec, camPos.lat, camPos.lon);
+      const pt = projectAstro(hz.az, hz.el);
+      if (pt.visible && hz.el > -5) {
+        if (!started) { ctx.moveTo(pt.x, pt.y); started = true; }
+        else ctx.lineTo(pt.x, pt.y);
+      } else { started = false; }
+    });
+    ctx.stroke();
+    ctx.restore();
+
+    // 2. Sol escalado fielmente al zoom (0.53° de diámetro real)
+    const sun = SunCalc.getPosition(dt, camPos.lat, camPos.lon);
+    const sunAz = ((sun.azimuth * 180 / Math.PI) + 180 + 360) % 360, sunEl = sun.altitude * 180 / Math.PI;
+    const sp = projectAstro(sunAz, sunEl);
+    if (sp.visible && sunEl > -4) {
+      const rSun = Math.max(8, 0.266 * pxPerDeg);
+      ctx.save();
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.9)';
+      ctx.shadowColor = '#fbbf24'; ctx.shadowBlur = 18;
+      ctx.beginPath(); ctx.arc(sp.x, sp.y, rSun, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '800 11px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText(`☀️ Sol (${sunEl.toFixed(1)}°)`, sp.x, sp.y - rSun - 6);
+      ctx.restore();
+    }
+
+    // 3. Luna escalada fielmente al zoom (0.52° de diámetro real)
+    const moon = SunCalc.getMoonPosition(dt, camPos.lat, camPos.lon);
+    const moonAz = ((moon.azimuth * 180 / Math.PI) + 180 + 360) % 360, moonEl = moon.altitude * 180 / Math.PI;
+    const mp = projectAstro(moonAz, moonEl);
+    if (mp.visible && moonEl > -4) {
+      const rMoon = Math.max(8, 0.26 * pxPerDeg);
+      ctx.save();
+      ctx.fillStyle = 'rgba(241, 245, 249, 0.92)';
+      ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.arc(mp.x, mp.y, rMoon, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e0f2fe'; ctx.font = '800 11px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText(`🌙 Luna (${moonEl.toFixed(1)}°)`, mp.x, mp.y - rMoon - 6);
+      ctx.restore();
+    }
+  }
+
+  requestAnimationFrame(renderSkyOverlayLoop);
 }
 </script>
 </body>
