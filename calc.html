@@ -198,7 +198,7 @@ function calcNPF() {
   const dec = Math.min(89, Math.max(0, parseFloat(document.getElementById('npf-dec').value) || 0));
 
   const sensorH = sensorW / 1.5;
-  const pixelPitchUm = Math.sqrt((sensorW * sensorH) / mp) * 1000;
+  const pixelPitchUm = Math.sqrt((sensorW * sensorH) / (mp * 1000000)) * 1000;
   const cosDec = Math.max(0.05, Math.cos(dec * Math.PI / 180));
   const npfExact = ((16.9 * fstop + 0.10 * focal + 13.7 * pixelPitchUm) / (focal * cosDec));
   const rule500 = 500 / (focal * crop);
