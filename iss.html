@@ -456,9 +456,9 @@ function runOrbitPrediction() {
   }
 
   const events = new Array(); let inPass = false, best = null;
-  for (let t = now; t <= end; t += 20000) {
+  for (let t = now; t <= end; t += 5000) {
     const p = propagateISSFor(t, userPos.lat, userPos.lon);
-    if (p.el > -5) {
+    if (p.el > -8) {
       const dt = new Date(t), sun = SunCalc.getPosition(dt, userPos.lat, userPos.lon), moon = SunCalc.getMoonPosition(dt, userPos.lat, userPos.lon);
       const sunAz = ((sun.azimuth * 180 / Math.PI) + 180 + 360) % 360, sunEl = sun.altitude * 180 / Math.PI;
       const moonAz = ((moon.azimuth * 180 / Math.PI) + 180 + 360) % 360, moonEl = moon.altitude * 180 / Math.PI;
@@ -472,19 +472,19 @@ function runOrbitPrediction() {
       }
     } else if (inPass) {
       inPass = false;
-      if (best.dSun < 75 && best.sunEl > 0.5) {
+      if (best.dSun < 95 && best.sunEl > -1) {
         const gSun = computeTransitGeometry(best.tSun, true);
         if (gSun.bestSpot && gSun.minKm <= maxSearchRadiusKm) {
           events.push({ ...best, isSunT: true, isMoonT: false, geom: gSun });
         }
       }
-      if (best.dMoon < 75) {
+      if (best.dMoon < 95) {
         const gMoon = computeTransitGeometry(best.tMoon, false);
         if (gMoon.bestSpot && gMoon.minKm <= maxSearchRadiusKm) {
           events.push({ ...best, isSunT: false, isMoonT: true, geom: gMoon });
         }
       }
-      if (!onlyTransits && best.el >= 25 && best.sunEl < -4 && best.sunEl > -28) {
+      if (!onlyTransits && best.el >= 22 && best.sunEl < -4 && best.sunEl > -28) {
         events.push({ ...best, isSunT: false, isMoonT: false, geom: null });
       }
     }
