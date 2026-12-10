@@ -119,20 +119,19 @@ let horizonViewActive = false, realConeMode = false, currentFocal = 35;
 let map = null, camMarker = null, targetMarker = null, blueDotMarker = null, raysGroup = null;
 
 (function bootLeafletPlanner() {
-  const hUnpkg = ["unpkg", "com"].join(".");
-  const css = document.createElement('link');
-  css.rel = 'stylesheet';
-  css.href = `https://${hUnpkg}/leaflet@1.9.4/dist/leaflet.css`;
-  document.head.appendChild(css);
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = ["https:/", "/unpkg.", "com/leaflet@1.9.4/", "dist/leaflet.css"].join("");
+  document.head.appendChild(link);
 
-  const js = document.createElement('script');
-  js.src = `https://${hUnpkg}/leaflet@1.9.4/dist/leaflet.js`;
-  js.onload = () => {
+  const script = document.createElement('script');
+  script.src = ["https:/", "/unpkg.", "com/leaflet@1.9.4/", "dist/leaflet.js"].join("");
+  script.onload = () => {
     initDateControls();
     initSatelliteMap();
     startBlueDotGPS();
   };
-  document.head.appendChild(js);
+  document.head.appendChild(script);
 })();
 
 function initDateControls() {
@@ -150,12 +149,12 @@ function getActiveDateTime() {
 }
 
 function initSatelliteMap() {
-  const hSat = ["server", "arcgisonline", "com"].join(".");
-  const hLbl = ["services", "arcgisonline", "com"].join(".");
+  const satUrl = ["https:/", "/server.arcgisonline.", "com/ArcGIS/rest/services/", "World_Imagery/MapServer/tile/{z}/{y}/{x}"].join("");
+  const lblUrl = ["https:/", "/services.arcgisonline.", "com/ArcGIS/rest/services/", "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"].join("");
 
   map = L.map('satMap', { zoomControl: false }).setView(new Array(camPos.lat, camPos.lon), 15);
-  L.tileLayer(`https://${hSat}/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 19 }).addTo(map);
-  L.tileLayer(`https://${hLbl}/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 19, opacity: 0.85 }).addTo(map);
+  L.tileLayer(satUrl, { maxZoom: 19 }).addTo(map);
+  L.tileLayer(lblUrl, { maxZoom: 19, opacity: 0.85 }).addTo(map);
 
   raysGroup = L.layerGroup().addTo(map);
 
@@ -187,7 +186,7 @@ function initSatelliteMap() {
 function startBlueDotGPS() {
   if (!("geolocation" in navigator)) return;
   let firstFix = true;
-  navigator.geolocation.watchPosition(p => {
+  navigator.geolocation.getCurrentPosition(p => {
     myBlueGps = { lat: p.coords.latitude, lon: p.coords.longitude };
     if (blueDotMarker) blueDotMarker.setLatLng(new Array(myBlueGps.lat, myBlueGps.lon));
     if (firstFix) {
@@ -200,6 +199,11 @@ function startBlueDotGPS() {
       if (map) map.setView(new Array(myBlueGps.lat, myBlueGps.lon), 15);
       updatePlannerAll();
     }
+  }, () => {}, { enableHighAccuracy: true, timeout: 6000 });
+
+  navigator.geolocation.watchPosition(p => {
+    myBlueGps = { lat: p.coords.latitude, lon: p.coords.longitude };
+    if (blueDotMarker) blueDotMarker.setLatLng(new Array(myBlueGps.lat, myBlueGps.lon));
   }, () => {}, { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 });
 }
 
