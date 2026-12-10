@@ -98,7 +98,7 @@
 </div>
 
 <div class="section-hdr">
-  <h2 id="list-hdr-title">🎯 Tránsitos ≤ 100 km (10 días)</h2>
+  <h2 id="list-hdr-title">🎯 Tránsitos ≤ 100 km (20 días)</h2>
   <button class="btn-ui" style="background:var(--gold); color:#000; border:none;" onclick="runOrbitPrediction()">🔄</button>
 </div>
 
@@ -141,7 +141,7 @@ function toggleSettingsDrop() {
 
 function onRadiusChange() {
   maxSearchRadiusKm = parseInt(document.getElementById('maxRadiusSelect').value, 10) || 100;
-  document.getElementById('list-hdr-title').innerText = `🎯 Tránsitos ≤ ${maxSearchRadiusKm} km (15 días)`;
+  document.getElementById('list-hdr-title').innerText = `🎯 Tránsitos ≤ ${maxSearchRadiusKm} km (20 días)`;
   document.getElementById('settings-drop').classList.remove('active');
   updateRadiusCircle();
   runOrbitPrediction();
@@ -235,7 +235,7 @@ function projectShadow3D(p, dateObj, isSunT) {
   const subLat = p.lat * rad, subLon = p.lon * rad;
   const body = isSunT ? SunCalc.getPosition(dateObj, p.lat, p.lon) : SunCalc.getMoonPosition(dateObj, p.lat, p.lon);
   const el = body.altitude;
-  if (el <= 0.02) return null;
+  if (el <= -0.015) return null;
 
   const az = (((body.azimuth * deg) + 180 + 360) % 360) * rad;
   const uE = Math.cos(el) * Math.sin(az);
@@ -267,7 +267,7 @@ function computeTransitGeometry(tCenter, isSunT) {
   const linePts = new Array(), leftEdge = new Array(), rightEdge = new Array();
   let bestSpot = null, minKm = 99999, halfWidthKm = 5.5, bestTimeMs = tCenter;
 
-  for (let dtMs = -160000; dtMs <= 160000; dtMs += 2000) {
+  for (let dtMs = -180000; dtMs <= 180000; dtMs += 500) {
     const t = tCenter + dtMs, d = new Date(t);
     const p = propagateISSFor(t, userPos.lat, userPos.lon);
     const sh = projectShadow3D(p, d, isSunT);
@@ -279,7 +279,7 @@ function computeTransitGeometry(tCenter, isSunT) {
       minKm = km;
       bestSpot = { lat: sh.lat, lon: sh.lon };
       bestTimeMs = t;
-      halfWidthKm = Math.max(3.8, sh.rayKm * Math.tan(0.266 * Math.PI / 180));
+      halfWidthKm = Math.max(4.0, sh.rayKm * Math.tan(0.266 * Math.PI / 180));
     }
   }
 
@@ -439,7 +439,7 @@ function propagateISSFor(dateMs, obsLatDeg, obsLonDeg) {
 }
 
 function runOrbitPrediction() {
-  const container = document.getElementById('passes-list'), now = Date.now(), end = now + 15 * 86400000;
+  const container = document.getElementById('passes-list'), now = Date.now(), end = now + 20 * 86400000;
   const onlyTransits = document.getElementById('onlyTransitsChk') ? document.getElementById('onlyTransitsChk').checked : true;
 
   if (transitSwath) map.removeLayer(transitSwath);
@@ -458,7 +458,7 @@ function runOrbitPrediction() {
   const events = new Array(); let inPass = false, best = null;
   for (let t = now; t <= end; t += 5000) {
     const p = propagateISSFor(t, userPos.lat, userPos.lon);
-    if (p.el > -8) {
+    if (p.el > -12) {
       const dt = new Date(t), sun = SunCalc.getPosition(dt, userPos.lat, userPos.lon), moon = SunCalc.getMoonPosition(dt, userPos.lat, userPos.lon);
       const sunAz = ((sun.azimuth * 180 / Math.PI) + 180 + 360) % 360, sunEl = sun.altitude * 180 / Math.PI;
       const moonAz = ((moon.azimuth * 180 / Math.PI) + 180 + 360) % 360, moonEl = moon.altitude * 180 / Math.PI;
@@ -472,15 +472,15 @@ function runOrbitPrediction() {
       }
     } else if (inPass) {
       inPass = false;
-      if (best.dSun < 95 && best.sunEl > -1) {
+      if (best.dSun < 110) {
         const gSun = computeTransitGeometry(best.tSun, true);
-        if (gSun.bestSpot && gSun.minKm <= maxSearchRadiusKm) {
+        if (gSun.bestSpot && gSun.linePts.length >= 2 && gSun.minKm <= maxSearchRadiusKm) {
           events.push({ ...best, isSunT: true, isMoonT: false, geom: gSun });
         }
       }
-      if (best.dMoon < 95) {
+      if (best.dMoon < 110) {
         const gMoon = computeTransitGeometry(best.tMoon, false);
-        if (gMoon.bestSpot && gMoon.minKm <= maxSearchRadiusKm) {
+        if (gMoon.bestSpot && gMoon.linePts.length >= 2 && gMoon.minKm <= maxSearchRadiusKm) {
           events.push({ ...best, isSunT: false, isMoonT: true, geom: gMoon });
         }
       }
@@ -492,7 +492,7 @@ function runOrbitPrediction() {
 
   currentEvents = events.slice(0, 20);
   if (!currentEvents.length) {
-    container.innerHTML = `<div class="pass-card"><div class="pass-meta">No hay tránsitos Sol/Luna cuya franja pase a menos de <strong>${maxSearchRadiusKm} km</strong> en los próximos 15 días. Prueba a subir el radio en ⚙️ o desmarca "Solo tránsitos".</div></div>`;
+    container.innerHTML = `<div class="pass-card"><div class="pass-meta">No hay tránsitos Sol/Luna cuya franja pase a menos de <strong>${maxSearchRadiusKm} km</strong> en los próximos 20 días. Prueba a subir el radio en ⚙️ o desmarca "Solo tránsitos".</div></div>`;
     return;
   }
 
