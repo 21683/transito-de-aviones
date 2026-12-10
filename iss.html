@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -14,31 +13,41 @@
 </script>
 <style>
   :root {
-    --bg: #050811; --card: #0f172a; --border: rgba(148, 163, 184, 0.22);
-    --accent: #38bdf8; --gold: #fbbf24; --green: #10b981; --text: #f8fafc; --muted: #94a3b8;
+    --bg: #050811; --card: #0f172a; --glass: rgba(9, 14, 28, 0.68);
+    --border: rgba(148, 163, 184, 0.24); --accent: #38bdf8;
+    --gold: #fbbf24; --green: #10b981; --text: #f8fafc; --muted: #94a3b8;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-  body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 12px 12px 30px; }
-  .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }
-  .back-btn { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 7px 12px; border-radius: 12px; text-decoration: none; font-size: 0.8rem; font-weight: 700; }
-  .search-box { display: flex; gap: 6px; margin-bottom: 10px; }
-  .search-box input { flex: 1; background: var(--card); border: 1px solid var(--border); color: #fff; padding: 8px 12px; border-radius: 12px; font-size: 0.82rem; outline: none; }
-  .btn-ui { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 7px 11px; border-radius: 12px; font-size: 0.75rem; font-weight: 700; cursor: pointer; }
-  #issMap { width: 100%; height: 265px; border-radius: 18px; border: 1px solid var(--border); margin-bottom: 8px; background: #0b1120; }
-  .suggest-box { display: none; background: rgba(16, 185, 129, 0.12); border: 1.5px solid var(--green); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; font-size: 0.78rem; line-height: 1.45; }
-  .suggest-box.active { display: block; }
-  .live-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
-  .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 8px; text-align: center; }
-  .stat-val { font-size: 0.92rem; font-weight: 800; color: var(--accent); }
-  .stat-lbl { font-size: 0.64rem; color: var(--muted); margin-top: 2px; }
-  .section-hdr { display: flex; justify-content: space-between; align-items: center; margin: 10px 0 8px; }
-  .section-hdr h2 { font-size: 0.86rem; font-weight: 800; color: var(--gold); }
-  .pass-card { background: var(--card); border: 1px solid var(--border); border-radius: 15px; padding: 11px 13px; margin-bottom: 8px; cursor: pointer; transition: border-color 0.15s; }
+  body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 10px 10px 28px; }
+
+  .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 6px; }
+  .back-btn { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 6px 11px; border-radius: 11px; text-decoration: none; font-size: 0.78rem; font-weight: 700; }
+  .search-box { display: flex; gap: 5px; margin-bottom: 8px; position: relative; }
+  .search-box input { flex: 1; background: var(--card); border: 1px solid var(--border); color: #fff; padding: 7px 11px; border-radius: 11px; font-size: 0.8rem; outline: none; }
+  .btn-ui { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 11px; font-size: 0.74rem; font-weight: 700; cursor: pointer; }
+
+  #settings-drop { display: none; position: absolute; top: 40px; right: 0; z-index: 600; background: #0f172a; border: 1.5px solid var(--accent); border-radius: 14px; padding: 12px; width: 230px; box-shadow: 0 10px 25px rgba(0,0,0,0.75); }
+  #settings-drop.active { display: block; }
+  #settings-drop label { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 5px; font-weight: 700; }
+  #settings-drop select { width: 100%; background: #04070e; border: 1px solid var(--border); color: #fff; padding: 7px; border-radius: 9px; font-size: 0.82rem; }
+
+  .map-wrap { position: relative; width: 100%; height: 54vh; min-height: 320px; border-radius: 18px; border: 1px solid var(--border); overflow: hidden; margin-bottom: 10px; background: #0b1120; }
+  #issMap { width: 100%; height: 100%; }
+
+  #map-float-badge { display: none; position: absolute; top: 10px; left: 10px; right: 10px; z-index: 500; background: var(--glass); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid var(--green); border-radius: 12px; padding: 7px 10px; font-size: 0.73rem; justify-content: space-between; align-items: center; gap: 8px; }
+  #map-float-badge.active { display: flex; }
+
+  .map-bottom-controls { position: absolute; bottom: 10px; left: 10px; right: 10px; z-index: 500; display: flex; gap: 6px; }
+  .map-pill { flex: 1; background: var(--glass); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 6px 4px; border-radius: 10px; font-size: 0.7rem; font-weight: 700; cursor: pointer; text-align: center; }
+
+  .section-hdr { display: flex; justify-content: space-between; align-items: center; margin: 6px 0 8px; }
+  .section-hdr h2 { font-size: 0.84rem; font-weight: 800; color: var(--gold); }
+  .pass-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; }
   .pass-card.transit { border-color: var(--gold); background: rgba(251, 191, 36, 0.08); }
   .pass-card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   .pass-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; gap: 6px; }
-  .pass-badge { font-size: 0.67rem; font-weight: 800; padding: 2px 8px; border-radius: 8px; white-space: nowrap; }
-  .pass-meta { font-size: 0.74rem; color: var(--muted); line-height: 1.45; }
+  .pass-badge { font-size: 0.66rem; font-weight: 800; padding: 2px 7px; border-radius: 7px; white-space: nowrap; }
+  .pass-meta { font-size: 0.73rem; color: var(--muted); line-height: 1.45; }
   .leaflet-control-attribution { display: none !important; }
 </style>
 </head>
@@ -47,42 +56,55 @@
 <div class="top-bar">
   <a href="index.html" class="back-btn">← Suite</a>
   <div style="text-align:right;">
-    <strong style="color:var(--accent); font-size:1rem;">🛰️ Radar y Tránsitos ISS</strong>
-    <div id="gps-lbl" style="font-size:0.69rem; color:var(--green);">📍 Detectando GPS...</div>
+    <strong style="color:var(--accent); font-size:0.96rem;">🛰️ Tránsitos ISS</strong>
+    <div id="gps-lbl" style="font-size:0.67rem; color:var(--green);">📍 Detectando GPS...</div>
   </div>
 </div>
 
 <div class="search-box">
-  <input type="text" id="placeInput" placeholder="🔍 Buscar lugar o toca el mapa (Sevilla, Teide...)" onkeydown="if(event.key==='Enter') searchLocation()">
+  <input type="text" id="placeInput" placeholder="🔍 Lugar o toca el mapa..." onkeydown="if(event.key==='Enter') searchLocation()">
   <button class="btn-ui" style="background:var(--accent); color:#000; border:none;" onclick="searchLocation()">Ir</button>
-  <button class="btn-ui" style="border-color:var(--green); color:var(--green);" onclick="detectMyGPS()">📍 GPS</button>
+  <button class="btn-ui" style="border-color:var(--green); color:var(--green);" onclick="detectMyGPS()" title="Mi GPS">📍</button>
+  <button class="btn-ui" onclick="toggleSettingsDrop()" title="Ajustes de radio">⚙️</button>
+
+  <div id="settings-drop">
+    <label>📏 Radio máximo de búsqueda</label>
+    <select id="maxRadiusSelect" onchange="onRadiusChange()">
+      <option value="25">Hasta 25 km</option>
+      <option value="50">Hasta 50 km</option>
+      <option value="100" selected>Hasta 100 km</option>
+      <option value="250">Hasta 250 km</option>
+      <option value="500">Hasta 500 km</option>
+    </select>
+    <div style="font-size:0.66rem; color:var(--muted); margin-top:6px;">Filtra tránsitos cuya línea central pase dentro de este radio.</div>
+  </div>
 </div>
 
-<div id="issMap"></div>
+<div class="map-wrap">
+  <div id="issMap"></div>
 
-<div style="display:flex; gap:6px; margin-bottom:10px;">
-  <button class="btn-ui" style="flex:1;" onclick="centerMapOn('user')">🎯 Mi Punto</button>
-  <button class="btn-ui" style="flex:1; border-color:var(--gold); color:var(--gold);" onclick="centerMapOn('transit')">☀️ Línea Central</button>
-  <button class="btn-ui" style="flex:1; border-color:var(--accent); color:var(--accent);" onclick="centerMapOn('iss')">🛰️ ISS Vivo</button>
-</div>
+  <div id="map-float-badge">
+    <span id="float-badge-txt">📸 Eje central</span>
+    <button id="float-go-btn" style="background:var(--green); color:#000; border:none; padding:4px 8px; border-radius:8px; font-size:0.68rem; font-weight:800; cursor:pointer; white-space:nowrap;">Ir al eje</button>
+  </div>
 
-<div id="shoot-suggestion" class="suggest-box"></div>
-
-<div class="live-strip">
-  <div class="stat-card"><div class="stat-val" id="iss-alt">418 km</div><div class="stat-lbl">Altitud Orbital</div></div>
-  <div class="stat-card"><div class="stat-val" id="iss-vel">27.580 km/h</div><div class="stat-lbl">Velocidad</div></div>
-  <div class="stat-card"><div class="stat-val" id="iss-dist">-- km</div><div class="stat-lbl">Distancia al punto</div></div>
+  <div class="map-bottom-controls">
+    <button class="map-pill" onclick="centerMapOn('user')">🎯 Mi Punto</button>
+    <button class="map-pill" style="color:var(--gold);" onclick="centerMapOn('transit')">☀️ Línea Central</button>
+    <button class="map-pill" style="color:var(--accent);" onclick="centerMapOn('iss')">🛰️ ISS Vivo</button>
+  </div>
 </div>
 
 <div class="section-hdr">
-  <h2>🎯 Tránsitos y Pasos (Toca uno para ver su franja)</h2>
-  <button class="btn-ui" style="background:var(--gold); color:#000; border:none;" onclick="runOrbitPrediction()">🔄 Recalcular</button>
+  <h2 id="list-hdr-title">🎯 Tránsitos en radio de 100 km (5 días)</h2>
+  <button class="btn-ui" style="background:var(--gold); color:#000; border:none;" onclick="runOrbitPrediction()">🔄</button>
 </div>
 
 <div id="passes-list"></div>
 <script>
 let userPos = { lat: 37.362, lon: -4.849, label: 'Herrera (Base)' };
-let map = null, issMarker = null, userMarker = null, orbitLine = null;
+let maxSearchRadiusKm = 100;
+let map = null, issMarker = null, userMarker = null, orbitLine = null, radiusCircle = null;
 let transitSwath = null, transitCenterLine = null, guideDashLine = null, optimalMarker = null;
 let currentEvents = new Array();
 
@@ -110,8 +132,33 @@ let tleData = parseTLE(FALLBACK_L1, FALLBACK_L2);
   document.head.appendChild(script);
 })();
 
+function toggleSettingsDrop() {
+  document.getElementById('settings-drop').classList.toggle('active');
+}
+
+function onRadiusChange() {
+  maxSearchRadiusKm = parseInt(document.getElementById('maxRadiusSelect').value, 10) || 100;
+  document.getElementById('list-hdr-title').innerText = `🎯 Tránsitos ≤ ${maxSearchRadiusKm} km (5 días)`;
+  document.getElementById('settings-drop').classList.remove('active');
+  updateRadiusCircle();
+  runOrbitPrediction();
+}
+
+function updateRadiusCircle() {
+  if (!map) return;
+  if (radiusCircle) map.removeLayer(radiusCircle);
+  radiusCircle = L.circle(new Array(userPos.lat, userPos.lon), {
+    radius: maxSearchRadiusKm * 1000,
+    color: '#38bdf8',
+    weight: 1,
+    fillColor: '#38bdf8',
+    fillOpacity: 0.05,
+    dashArray: '4,4'
+  }).addTo(map);
+}
+
 function initMap() {
-  map = L.map('issMap', { zoomControl: false }).setView(new Array(userPos.lat, userPos.lon), 6);
+  map = L.map('issMap', { zoomControl: false }).setView(new Array(userPos.lat, userPos.lon), 7);
   const tiles = ["https:/", "/tile.openstreet", "map.org/{z}/{x}/{y}.png"].join("");
   L.tileLayer(tiles, { maxZoom: 18 }).addTo(map);
   document.querySelector('#issMap .leaflet-tile-pane').style.filter = 'invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%)';
@@ -122,7 +169,9 @@ function initMap() {
   const issIcon = L.divIcon({ html: '<div style="font-size:22px;filter:drop-shadow(0 0 6px #38bdf8);">🛰️</div>', className: '', iconSize: new Array(24, 24), iconAnchor: new Array(12, 12) });
   issMarker = L.marker(new Array(0, 0), { icon: issIcon }).addTo(map);
 
+  updateRadiusCircle();
   map.on('click', e => {
+    document.getElementById('settings-drop').classList.remove('active');
     setTargetLocation(e.latlng.lat, e.latlng.lng, `Punto Mapa (${e.latlng.lat.toFixed(3)}°, ${e.latlng.lng.toFixed(3)}°)`);
   });
 }
@@ -131,12 +180,13 @@ function setTargetLocation(lat, lon, label) {
   userPos = { lat, lon, label };
   document.getElementById('gps-lbl').innerText = `📍 ${label}`;
   if (userMarker) userMarker.setLatLng(new Array(lat, lon));
+  updateRadiusCircle();
   if (map) map.setView(new Array(lat, lon), Math.max(map.getZoom(), 7));
   runOrbitPrediction();
 }
 
 function detectMyGPS() {
-  document.getElementById('gps-lbl').innerText = '📡 Obteniendo GPS...';
+  document.getElementById('gps-lbl').innerText = '📡 Buscando GPS...';
   if ("geolocation" in navigator) {
     navigator.geolocation.getCurrentPosition(p => {
       setTargetLocation(p.coords.latitude, p.coords.longitude, `Mi GPS (${p.coords.latitude.toFixed(3)}°, ${p.coords.longitude.toFixed(3)}°)`);
@@ -177,8 +227,31 @@ function getBearingCardinal(lat1, lon1, lat2, lon2) {
   const rad = Math.PI / 180, y = Math.sin((lon2 - lon1) * rad) * Math.cos(lat2 * rad);
   const x = Math.cos(lat1 * rad) * Math.sin(lat2 * rad) - Math.sin(lat1 * rad) * Math.cos(lat2 * rad) * Math.cos((lon2 - lon1) * rad);
   const brng = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
-  const dirs = new Array('Norte', 'Noreste', 'Este', 'Sureste', 'Sur', 'Suroeste', 'Oeste', 'Noroeste');
+  const dirs = new Array('N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO');
   return dirs.at(Math.round(brng / 45) % 8);
+}
+
+function computeTransitGeometry(tCenter, isSunT) {
+  const linePts = new Array();
+  let bestSpot = null, minKm = 99999;
+  for (let dtMs = -18000; dtMs <= 18000; dtMs += 1500) {
+    const t = tCenter + dtMs, d = new Date(t);
+    const p = propagateISSFor(t, userPos.lat, userPos.lon);
+    const body = isSunT ? SunCalc.getPosition(d, userPos.lat, userPos.lon) : SunCalc.getMoonPosition(d, userPos.lat, userPos.lon);
+    const bAz = (((body.azimuth * 180 / Math.PI) + 180 + 360) % 360) * Math.PI / 180;
+    const bEl = body.altitude;
+    const ux = Math.cos(bEl) * Math.sin(bAz), uy = Math.cos(bEl) * Math.cos(bAz), uz = Math.sin(bEl);
+    if (uz <= 0.05) continue;
+
+    const distRay = p.altKm / uz;
+    const shadowLat = p.lat - ((distRay * uy) / 111.32);
+    const shadowLon = p.lon - ((distRay * ux) / (111.32 * Math.cos(p.lat * Math.PI / 180)));
+    linePts.push(new Array(shadowLat, shadowLon));
+
+    const km = haversineKm(userPos.lat, userPos.lon, shadowLat, shadowLon);
+    if (km < minKm) { minKm = km; bestSpot = { lat: shadowLat, lon: shadowLon }; }
+  }
+  return { linePts, bestSpot, minKm };
 }
 
 function drawTransitPathOnMap(evIndex) {
@@ -191,51 +264,29 @@ function drawTransitPathOnMap(evIndex) {
   if (guideDashLine) map.removeLayer(guideDashLine);
   if (optimalMarker) map.removeLayer(optimalMarker);
 
-  const isSunT = ev.dSun < ev.dMoon && ev.sunEl > 0;
-  const tCenter = isSunT ? ev.tSun : ev.tMoon;
-  const linePts = new Array();
-  let bestSpot = null, minKm = 99999;
-
-  for (let dtMs = -18000; dtMs <= 18000; dtMs += 1500) {
-    const t = tCenter + dtMs, d = new Date(t);
-    const p = propagateISSFor(t, userPos.lat, userPos.lon);
-    const body = isSunT ? SunCalc.getPosition(d, userPos.lat, userPos.lon) : SunCalc.getMoonPosition(d, userPos.lat, userPos.lon);
-    const bAz = (((body.azimuth * 180 / Math.PI) + 180 + 360) % 360) * Math.PI / 180;
-    const bEl = body.altitude;
-    const ux = Math.cos(bEl) * Math.sin(bAz), uy = Math.cos(bEl) * Math.cos(bAz), uz = Math.sin(bEl);
-    if (uz <= 0.05) continue;
-
-    const distRay = p.altKm / uz;
-    const dNorthKm = distRay * uy, dEastKm = distRay * ux;
-    const shadowLat = p.lat - (dNorthKm / 111.32);
-    const shadowLon = p.lon - (dEastKm / (111.32 * Math.cos(p.lat * Math.PI / 180)));
-    linePts.push(new Array(shadowLat, shadowLon));
-
-    const km = haversineKm(userPos.lat, userPos.lon, shadowLat, shadowLon);
-    if (km < minKm) { minKm = km; bestSpot = { lat: shadowLat, lon: shadowLon }; }
+  const badge = document.getElementById('map-float-badge');
+  if (!ev.geom || ev.geom.linePts.length < 2 || !ev.geom.bestSpot) {
+    badge.classList.remove('active');
+    return;
   }
 
-  const suggestEl = document.getElementById('shoot-suggestion');
-  if (linePts.length >= 2 && bestSpot) {
-    const col = isSunT ? '#fbbf24' : '#38bdf8';
-    transitSwath = L.polyline(linePts, { color: col, weight: 16, opacity: 0.25 }).addTo(map);
-    transitCenterLine = L.polyline(linePts, { color: col, weight: 3 }).addTo(map);
-    guideDashLine = L.polyline(new Array(new Array(userPos.lat, userPos.lon), new Array(bestSpot.lat, bestSpot.lon)), { color: '#10b981', weight: 2, dashArray: '5,5' }).addTo(map);
+  const { linePts, bestSpot, minKm } = ev.geom;
+  const col = ev.isSunT ? '#fbbf24' : '#38bdf8';
+  transitSwath = L.polyline(linePts, { color: col, weight: 16, opacity: 0.25 }).addTo(map);
+  transitCenterLine = L.polyline(linePts, { color: col, weight: 3 }).addTo(map);
+  guideDashLine = L.polyline(new Array(new Array(userPos.lat, userPos.lon), new Array(bestSpot.lat, bestSpot.lon)), { color: '#10b981', weight: 2, dashArray: '5,5' }).addTo(map);
 
-    const optIcon = L.divIcon({ html: '<div style="font-size:18px;">📸</div>', className: '', iconSize: new Array(20, 20), iconAnchor: new Array(10, 10) });
-    optimalMarker = L.marker(new Array(bestSpot.lat, bestSpot.lon), { icon: optIcon }).addTo(map);
+  const optIcon = L.divIcon({ html: '<div style="font-size:18px;">📸</div>', className: '', iconSize: new Array(20, 20), iconAnchor: new Array(10, 10) });
+  optimalMarker = L.marker(new Array(bestSpot.lat, bestSpot.lon), { icon: optIcon }).addTo(map);
 
-    const dir = getBearingCardinal(userPos.lat, userPos.lon, bestSpot.lat, bestSpot.lon);
-    const advice = minKm <= 3.5
-      ? `✅ <strong>¡ESTÁS DENTRO DE LA FRANJA CENTRAL!</strong> (${minKm.toFixed(1)} km del eje). Prepara el disparador aquí mismo.`
-      : `🚗 <strong>Sugerencia de disparo:</strong> Desplázate <strong>${minKm.toFixed(1)} km hacia el ${dir}</strong> hasta el icono 📸 sobre la línea central para clavar el tránsito por el centro del disco.`;
+  const dir = getBearingCardinal(userPos.lat, userPos.lon, bestSpot.lat, bestSpot.lon);
+  document.getElementById('float-badge-txt').innerHTML = minKm <= 3.5
+    ? `✅ <strong>En franja central</strong> (${minKm.toFixed(1)} km)`
+    : `📸 Eje más cercano: <strong>${minKm.toFixed(1)} km al ${dir}</strong>`;
+  document.getElementById('float-go-btn').onclick = () => setTargetLocation(bestSpot.lat, bestSpot.lon, 'Eje Central Tránsito');
+  badge.classList.add('active');
 
-    suggestEl.innerHTML = `${advice}<div style="margin-top:6px;"><button class="btn-ui" style="background:#10b981;color:#000;border:none;" onclick="setTargetLocation(${bestSpot.lat.toFixed(5)}, ${bestSpot.lon.toFixed(5)}, 'Centro Franja Tránsito')">📍 Mover punto al centro exacto</button></div>`;
-    suggestEl.classList.add('active');
-    map.fitBounds(L.latLngBounds(new Array(new Array(userPos.lat, userPos.lon), new Array(bestSpot.lat, bestSpot.lon))), { padding: new Array(40, 40), maxZoom: 11 });
-  } else {
-    suggestEl.classList.remove('active');
-  }
+  map.fitBounds(L.latLngBounds(new Array(new Array(userPos.lat, userPos.lon), new Array(bestSpot.lat, bestSpot.lon))), { padding: new Array(45, 45), maxZoom: 11 });
 }
 
 async function fetchLiveISS() {
@@ -245,9 +296,6 @@ async function fetchLiveISS() {
     if (!res.ok) return;
     const d = await res.json();
     if (issMarker) issMarker.setLatLng(new Array(d.latitude, d.longitude));
-    document.getElementById('iss-alt').innerText = `${Math.round(d.altitude)} km`;
-    document.getElementById('iss-vel').innerText = `${Math.round(d.velocity)} km/h`;
-    document.getElementById('iss-dist').innerText = `${Math.round(haversineKm(userPos.lat, userPos.lon, d.latitude, d.longitude))} km`;
   } catch (e) {}
 }
 
@@ -303,10 +351,12 @@ function propagateISSFor(dateMs, obsLatDeg, obsLonDeg) {
   const obsLat = obsLatDeg * rad, obsLon = obsLonDeg * rad;
   const rx = re * Math.cos(obsLat) * Math.cos(obsLon), ry = re * Math.cos(obsLat) * Math.sin(obsLon), rz = re * Math.sin(obsLat);
   const dx = xEcef - rx, dy = yEcef - ry, dz = zEci - rz;
+  const slantKm = Math.hypot(dx, dy, dz);
+  const velKmh = Math.sqrt(398600.4418 * (2 / r - 1 / aKm)) * 3600;
   const s = -Math.sin(obsLat) * Math.cos(obsLon) * dx - Math.sin(obsLat) * Math.sin(obsLon) * dy + Math.cos(obsLat) * dz;
   const e = -Math.sin(obsLon) * dx + Math.cos(obsLon) * dy;
   const up = Math.cos(obsLat) * Math.cos(obsLon) * dx + Math.cos(obsLat) * Math.sin(obsLon) * dy + Math.sin(obsLat) * dz;
-  return { lat, lon, altKm: r - re, az: (Math.atan2(e, -s) * deg + 360) % 360, el: Math.asin(Math.max(-1, Math.min(1, up / Math.hypot(dx, dy, dz)))) * deg };
+  return { lat, lon, altKm: r - re, slantKm, velKmh, az: (Math.atan2(e, -s) * deg + 360) % 360, el: Math.asin(Math.max(-1, Math.min(1, up / slantKm))) * deg };
 }
 
 function runOrbitPrediction() {
@@ -327,9 +377,9 @@ function runOrbitPrediction() {
       const moonAz = ((moon.azimuth * 180 / Math.PI) + 180 + 360) % 360, moonEl = moon.altitude * 180 / Math.PI;
       const dSun = Math.hypot((p.az - sunAz) * Math.cos(p.el * Math.PI / 180), p.el - sunEl);
       const dMoon = Math.hypot((p.az - moonAz) * Math.cos(p.el * Math.PI / 180), p.el - moonEl);
-      if (!inPass) { inPass = true; best = { t, el: p.el, az: p.az, dSun, tSun: t, azSun: p.az, elSun: p.el, sunEl, dMoon, tMoon: t, azMoon: p.az, elMoon: p.el }; }
+      if (!inPass) { inPass = true; best = { t, el: p.el, az: p.az, altKm: p.altKm, slantKm: p.slantKm, velKmh: p.velKmh, dSun, tSun: t, azSun: p.az, elSun: p.el, sunEl, dMoon, tMoon: t, azMoon: p.az, elMoon: p.el }; }
       else {
-        if (p.el > best.el) { best.el = p.el; best.az = p.az; best.t = t; best.sunEl = sunEl; }
+        if (p.el > best.el) { best.el = p.el; best.az = p.az; best.t = t; best.sunEl = sunEl; best.altKm = p.altKm; best.slantKm = p.slantKm; best.velKmh = p.velKmh; }
         if (dSun < best.dSun) { best.dSun = dSun; best.tSun = t; best.azSun = p.az; best.elSun = p.el; }
         if (dMoon < best.dMoon) { best.dMoon = dMoon; best.tMoon = t; best.azMoon = p.az; best.elMoon = p.el; }
       }
@@ -343,32 +393,51 @@ function runOrbitPrediction() {
         const mAz = ((m2.azimuth * 180 / Math.PI) + 180 + 360) % 360, mEl = m2.altitude * 180 / Math.PI;
         const ds = Math.hypot((ps.az - sAz) * Math.cos(ps.el * Math.PI / 180), ps.el - sEl);
         const dm = Math.hypot((ps.az - mAz) * Math.cos(ps.el * Math.PI / 180), ps.el - mEl);
-        if (ds < best.dSun) { best.dSun = ds; best.tSun = ts; best.azSun = ps.az; best.elSun = ps.el; best.sunEl = sEl; }
-        if (dm < best.dMoon) { best.dMoon = dm; best.tMoon = ts; best.azMoon = ps.az; best.elMoon = ps.el; }
+        if (ds < best.dSun) { best.dSun = ds; best.tSun = ts; best.azSun = ps.az; best.elSun = ps.el; best.sunEl = sEl; best.altKm = ps.altKm; best.slantKm = ps.slantKm; best.velKmh = ps.velKmh; }
+        if (dm < best.dMoon) { best.dMoon = dm; best.tMoon = ts; best.azMoon = ps.az; best.elMoon = ps.el; best.altKm = ps.altKm; best.slantKm = ps.slantKm; best.velKmh = ps.velKmh; }
+      }
+
+      best.isSunT = best.dSun < 14 && best.sunEl > 0;
+      best.isMoonT = !best.isSunT && best.dMoon < 14;
+      if (best.isSunT || best.isMoonT) {
+        best.geom = computeTransitGeometry(best.isSunT ? best.tSun : best.tMoon, best.isSunT);
       }
       events.push(best);
     }
   }
 
-  currentEvents = events.filter(ev => ev.el >= 12 || ev.dSun < 12 || ev.dMoon < 12).slice(0, 14);
-  if (!currentEvents.length) { container.innerHTML = '<div class="pass-card"><div class="pass-meta">No hay pasos cercanos en los próximos 5 días en este punto.</div></div>'; return; }
+  currentEvents = events.filter(ev => {
+    if ((ev.isSunT || ev.isMoonT) && ev.geom) return ev.geom.minKm <= maxSearchRadiusKm;
+    return ev.el >= 22 && ev.sunEl < -4 && ev.sunEl > -28;
+  }).slice(0, 14);
+
+  if (!currentEvents.length) {
+    document.getElementById('map-float-badge').classList.remove('active');
+    container.innerHTML = `<div class="pass-card"><div class="pass-meta">Sin tránsitos dentro de <strong>${maxSearchRadiusKm} km</strong> ni pasos nocturnos brillantes en los próximos 5 días. Prueba a ampliar el radio en ⚙️.</div></div>`;
+    return;
+  }
 
   container.innerHTML = currentEvents.map((ev, idx) => {
-    const isSunT = ev.dSun < 10 && ev.sunEl > 0, isMoonT = ev.dMoon < 10, isVis = !isSunT && !isMoonT && ev.sunEl < -4 && ev.sunEl > -28;
-    const isTransit = isSunT || isMoonT, refTime = new Date(isSunT ? ev.tSun : (isMoonT ? ev.tMoon : ev.t));
+    const isTransit = ev.isSunT || ev.isMoonT;
+    const refTime = new Date(ev.isSunT ? ev.tSun : (ev.isMoonT ? ev.tMoon : ev.t));
     const dateStr = refTime.toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: '2-digit' });
     const msStr = String(refTime.getMilliseconds()).padStart(3, '0');
     const timeStr = `${refTime.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}.${msStr}`;
+    const teleLine = `🛰️ Alt: <strong>${Math.round(ev.altKm)} km</strong> · Vel: <strong>${Math.round(ev.velKmh).toLocaleString('es-ES')} km/h</strong> · Dist. ISS: <strong>${Math.round(ev.slantKm)} km</strong>`;
 
-    let badge = `<span class="pass-badge" style="background:rgba(148,163,184,0.2);color:#cbd5e1;">🛰️ Paso (${ev.el.toFixed(0)}°)</span>`;
-    let extra = `Culminación: Az ${ev.az.toFixed(0)}° · Altura máx ${ev.el.toFixed(1)}°`;
-    if (isSunT) { badge = `<span class="pass-badge" style="background:#fbbf24;color:#000;">☀️ PASO SOLAR (${ev.dSun.toFixed(2)}°)</span>`; extra = `Toca para ver franja central · Sep. Sol: <strong>${ev.dSun.toFixed(2)}°</strong> · Az ${ev.azSun.toFixed(1)}°`; }
-    else if (isMoonT) { badge = `<span class="pass-badge" style="background:#e2e8f0;color:#000;">🌙 PASO LUNAR (${ev.dMoon.toFixed(2)}°)</span>`; extra = `Toca para ver franja central · Sep. Luna: <strong>${ev.dMoon.toFixed(2)}°</strong> · Az ${ev.azMoon.toFixed(1)}°`; }
-    else if (isVis) { badge = `<span class="pass-badge" style="background:rgba(16,185,129,0.22);color:#10b981;">✨ VISIBLE NOCHE (${ev.el.toFixed(0)}°)</span>`; extra = `Paso nocturno iluminado · Az ${ev.az.toFixed(0)}° · Altura máx ${ev.el.toFixed(1)}°`; }
-    return `<div class="pass-card ${isTransit ? 'transit' : ''}" onclick="drawTransitPathOnMap(${idx})"><div class="pass-top"><strong>${dateStr} · ${timeStr}</strong>${badge}</div><div class="pass-meta">${extra}</div></div>`;
+    let badge = `<span class="pass-badge" style="background:rgba(16,185,129,0.22);color:#10b981;">✨ VISIBLE NOCHE (${ev.el.toFixed(0)}°)</span>`;
+    let posLine = `Culminación sobre ti: Az ${ev.az.toFixed(0)}° · Elevación ${ev.el.toFixed(1)}°`;
+    if (ev.isSunT) {
+      badge = `<span class="pass-badge" style="background:#fbbf24;color:#000;">☀️ TRÁNSITO SOLAR (${ev.geom.minKm.toFixed(1)} km)</span>`;
+      posLine = `Eje central a <strong>${ev.geom.minKm.toFixed(1)} km</strong> · Az ${ev.azSun.toFixed(1)}° · El ${ev.elSun.toFixed(1)}°`;
+    } else if (ev.isMoonT) {
+      badge = `<span class="pass-badge" style="background:#e2e8f0;color:#000;">🌙 TRÁNSITO LUNAR (${ev.geom.minKm.toFixed(1)} km)</span>`;
+      posLine = `Eje central a <strong>${ev.geom.minKm.toFixed(1)} km</strong> · Az ${ev.azMoon.toFixed(1)}° · El ${ev.elMoon.toFixed(1)}°`;
+    }
+    return `<div class="pass-card ${isTransit ? 'transit' : ''}" onclick="drawTransitPathOnMap(${idx})"><div class="pass-top"><strong>${dateStr} · ${timeStr}</strong>${badge}</div><div class="pass-meta">${posLine}<br>${teleLine}</div></div>`;
   }).join('');
 
-  const firstTransitIdx = currentEvents.findIndex(ev => (ev.dSun < 10 && ev.sunEl > 0) || ev.dMoon < 10);
+  const firstTransitIdx = currentEvents.findIndex(ev => ev.isSunT || ev.isMoonT);
   if (firstTransitIdx !== -1) drawTransitPathOnMap(firstTransitIdx);
 }
 </script>
