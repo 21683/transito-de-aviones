@@ -13,34 +13,45 @@
 </script>
 <style>
   :root {
-    --bg: #050811; --glass: rgba(8, 13, 26, 0.84);
-    --border: rgba(148, 163, 184, 0.3); --accent: #38bdf8;
+    --bg: #050811; --glass: rgba(8, 13, 26, 0.56); --glass-strong: rgba(8, 13, 26, 0.78);
+    --border: rgba(255, 255, 255, 0.22); --accent: #38bdf8;
     --gold: #fbbf24; --green: #10b981; --danger: #f43f5e; --text: #f8fafc; --muted: #cbd5e1;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
   html, body { width: 100%; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
   #satMap { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; }
-  #sky3dCanvas { display: none; position: fixed; inset: 0; width: 100%; height: 100%; z-index: 15; pointer-events: none; background: linear-gradient(180deg, #030712 0%, #0f172a 55%, #1e293b 56%, #090d16 100%); }
+  #sky3dCanvas { display: none; position: fixed; inset: 0; width: 100%; height: 100%; z-index: 15; pointer-events: none; background: linear-gradient(180deg, rgba(3,7,18,0.92) 0%, rgba(15,23,42,0.88) 55%, rgba(30,41,59,0.85) 56%, rgba(9,13,22,0.9) 100%); }
   #sky3dCanvas.active { display: block; }
+
   .user-gps-dot { width: 16px; height: 16px; background: #2563eb; border: 2.5px solid #ffffff; border-radius: 50%; box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.45), 0 0 12px #3b82f6; animation: gpsPulse 2s infinite; }
   @keyframes gpsPulse { 0% { box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.65); } 70% { box-shadow: 0 0 0 14px rgba(37, 99, 235, 0); } 100% { box-shadow: 0 0 0 2px rgba(37, 99, 235, 0); } }
-  .ray-tag { background: rgba(5, 8, 17, 0.85); border: 1px solid rgba(255,255,255,0.25); border-radius: 6px; padding: 1px 5px; font-size: 10px; font-weight: 800; white-space: nowrap; }
-  .hud-top { position: fixed; top: 8px; left: 8px; right: 8px; z-index: 30; display: flex; align-items: center; gap: 4px; }
-  .pill { background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: var(--text); padding: 7px 8px; border-radius: 11px; font-size: 0.71rem; font-weight: 700; text-decoration: none; cursor: pointer; white-space: nowrap; }
-  .pill.active-mode { background: var(--gold); color: #000; border-color: #fff; }
-  #placeSearch { flex: 1; min-width: 60px; background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(8px); color: #fff; padding: 7px 9px; border-radius: 11px; font-size: 0.76rem; outline: none; }
-  .geo-strip { position: fixed; top: 46px; left: 8px; right: 8px; z-index: 25; background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(8px); border-radius: 11px; padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 0.7rem; }
-  .side-box { position: fixed; top: 50%; transform: translateY(-50%); z-index: 30; background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(6px); border-radius: 14px; width: 38px; height: 175px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 6px 0; }
+  .ray-tag { background: rgba(5, 8, 17, 0.72); border: 1px solid rgba(255,255,255,0.22); border-radius: 6px; padding: 1px 5px; font-size: 10px; font-weight: 800; white-space: nowrap; }
+
+  .hud-top { position: fixed; top: 8px; left: 8px; right: 8px; z-index: 35; display: flex; align-items: center; gap: 5px; }
+  .pill { background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: var(--text); padding: 7px 9px; border-radius: 11px; font-size: 0.73rem; font-weight: 700; text-decoration: none; cursor: pointer; white-space: nowrap; }
+  .pill.active-mode { background: rgba(251, 191, 36, 0.85); color: #000; border-color: #fff; }
+  #placeSearch { flex: 1; min-width: 60px; background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(8px); color: #fff; padding: 7px 10px; border-radius: 11px; font-size: 0.76rem; outline: none; }
+
+  #tools-drawer { display: none; position: fixed; top: 48px; right: 8px; z-index: 40; width: 245px; background: var(--glass-strong); border: 1px solid var(--border); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-radius: 15px; padding: 10px; flex-direction: column; gap: 6px; box-shadow: 0 10px 28px rgba(0,0,0,0.6); }
+  #tools-drawer.open { display: flex; }
+  .drawer-btn { width: 100%; background: rgba(255,255,255,0.08); border: 1px solid var(--border); color: var(--text); padding: 8px 10px; border-radius: 10px; font-size: 0.74rem; font-weight: 700; text-align: left; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+  .drawer-btn.on { border-color: var(--gold); background: rgba(251, 191, 36, 0.2); color: var(--gold); }
+
+  .geo-strip { position: fixed; top: 46px; left: 8px; right: 8px; z-index: 25; background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(6px); border-radius: 11px; padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 0.7rem; }
+
+  /* Desplazador lateral fino oculto hasta activar Vista Horizonte/VR */
+  .side-box { display: none; position: fixed; top: 50%; transform: translateY(-50%); z-index: 30; background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(6px); border-radius: 14px; width: 36px; height: 185px; flex-direction: column; justify-content: space-between; align-items: center; padding: 6px 0; }
+  .side-box.visible { display: flex; }
   #left-trim-wrap { left: 6px; }
-  #right-trim-wrap { right: 6px; }
-  .side-lbl { font-size: 0.6rem; font-weight: 800; color: var(--accent); }
-  .v-rot-wrap { width: 120px; height: 30px; display: flex; align-items: center; justify-content: center; transform: rotate(-90deg); }
-  .v-rot-wrap input[type=range] { width: 120px; height: 6px; accent-color: var(--gold); cursor: pointer; }
+  .side-lbl { font-size: 0.58rem; font-weight: 800; color: var(--accent); }
+  .v-rot-wrap { width: 130px; height: 28px; display: flex; align-items: center; justify-content: center; transform: rotate(-90deg); }
+  .v-rot-wrap input[type=range] { width: 130px; height: 5px; accent-color: var(--gold); cursor: pointer; }
+
   .hud-bottom { position: fixed; bottom: 8px; left: 8px; right: 8px; z-index: 30; display: flex; flex-direction: column; gap: 6px; }
   .bar-card { background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-radius: 13px; padding: 7px 10px; }
   .row-flex { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 0.71rem; }
-  input[type=range].h-slider { flex: 1; height: 6px; accent-color: var(--accent); cursor: pointer; }
-  .pin-btn { background: rgba(255,255,255,0.12); border: 1px solid var(--border); color: #fff; padding: 4px 8px; border-radius: 8px; font-size: 0.68rem; font-weight: 700; cursor: pointer; }
+  input[type=range].h-slider { flex: 1; height: 5px; accent-color: var(--accent); cursor: pointer; }
+  .pin-btn { background: rgba(255,255,255,0.12); border: 1px solid var(--border); color: #fff; padding: 3px 7px; border-radius: 8px; font-size: 0.68rem; font-weight: 700; cursor: pointer; }
   .leaflet-control-attribution { display: none !important; }
 </style>
 </head>
@@ -51,10 +62,18 @@
 
 <div class="hud-top">
   <a href="index.html" class="pill">← Suite</a>
-  <input type="text" id="placeSearch" placeholder="🔍 Lugar..." onkeydown="if(event.key==='Enter') searchLocationPlan()">
-  <button class="pill" style="color:#60a5fa;" onclick="centerOnBlueDot()" title="Ir a mi punto azul GPS">🔵</button>
-  <button id="btn-raymode" class="pill" onclick="toggleConeMode()">📏 Cono Real</button>
-  <button id="btn-tripod" class="pill" onclick="toggleHorizonView()">👁️ Horizonte</button>
+  <input type="text" id="placeSearch" placeholder="🔍 Buscar lugar..." onkeydown="if(event.key==='Enter') searchLocationPlan()">
+  <button class="pill" style="color:#60a5fa;" onclick="centerOnBlueDot()" title="Centrar en mi punto azul">🔵</button>
+  <button id="btn-drawer" class="pill" onclick="toggleToolsDrawer()">☰ Herramientas</button>
+</div>
+
+<div id="tools-drawer">
+  <button class="drawer-btn" onclick="bringCamToBlueDot()"><span>📸 Traer Cámara a mi GPS</span><span>🔵</span></button>
+  <button class="drawer-btn" onclick="movePinHere('cam')"><span>📸 Cámara al centro mapa</span><span>➕</span></button>
+  <button class="drawer-btn" onclick="movePinHere('target')"><span>🎯 Sujeto al centro mapa</span><span>➕</span></button>
+  <button class="drawer-btn" onclick="swapPins()"><span>⇄ Invertir Cámara y Sujeto</span><span>🔄</span></button>
+  <button id="btn-raymode" class="drawer-btn" onclick="toggleConeMode()"><span>📐 Cono Óptico Real (0.53°)</span><span id="cone-state">OFF</span></button>
+  <button id="btn-tripod" class="drawer-btn" onclick="toggleHorizonView()"><span>👁️ Vista Horizonte / VR</span><span id="vr-state">OFF</span></button>
 </div>
 
 <div class="geo-strip">
@@ -62,49 +81,41 @@
   <span id="astro-quick" style="color:var(--accent); font-weight:700;">☀️ --° · 🌙 --%</span>
 </div>
 
+<!-- Desplazador fino lento de cámara (solo aparece al activar Horizonte/VR) -->
 <div id="left-trim-wrap" class="side-box">
   <span class="side-lbl">◀▶</span>
   <div class="v-rot-wrap">
-    <input type="range" id="latShiftSlider" min="-300" max="300" value="0" oninput="onLateralShift(this.value)" onchange="onLateralShift(this.value)">
+    <input type="range" id="latShiftSlider" min="-80" max="80" step="0.5" value="0" oninput="onLateralShift(this.value)" onchange="onLateralShift(this.value)">
   </div>
   <span class="side-lbl" id="lat-shift-val">0m</span>
 </div>
 
-<div id="right-trim-wrap" class="side-box">
-  <span class="side-lbl">⏱️</span>
-  <div class="v-rot-wrap">
-    <input type="range" id="fineTimeSlider" min="-90" max="90" value="0" oninput="onFineTimeShift(this.value)" onchange="onFineTimeShift(this.value)">
-  </div>
-  <span class="side-lbl" id="fine-time-val">0m</span>
-</div>
-
 <div class="hud-bottom">
   <div class="bar-card">
-    <div class="row-flex" style="margin-bottom:5px;">
+    <div class="row-flex" style="margin-bottom:4px;">
       <span>🔭 <strong id="focal-lbl" style="color:var(--accent);">35 mm</strong> <span id="fov-lbl" style="color:var(--muted);">(FOV 54°)</span></span>
-      <div style="display:flex; gap:4px;">
-        <button class="pin-btn" style="color:var(--green);" onclick="movePinHere('cam')">📸 Aquí</button>
-        <button class="pin-btn" style="color:var(--danger);" onclick="movePinHere('target')">🎯 Aquí</button>
-        <button class="pin-btn" onclick="swapPins()">⇄</button>
-      </div>
+      <span id="sun-times-mini" style="color:var(--gold); font-size:0.65rem;">🌅 --:-- · 🌇 --:-- · 🌌 --:--</span>
     </div>
     <div class="row-flex">
-      <span style="font-size:0.64rem; color:var(--muted);">8mm</span>
+      <span style="font-size:0.62rem; color:var(--muted);">8mm</span>
       <input type="range" id="focalSlider" class="h-slider" min="0" max="1000" value="342" oninput="onFocalSlider(this.value)" onchange="onFocalSlider(this.value)">
-      <span style="font-size:0.64rem; color:var(--muted);">600</span>
+      <span style="font-size:0.62rem; color:var(--muted);">600</span>
     </div>
   </div>
 
   <div class="bar-card">
-    <div class="row-flex" style="margin-bottom:5px;">
-      <input type="date" id="planDate" style="background:#04070e; border:1px solid var(--border); color:#fff; padding:2px 6px; border-radius:7px; font-size:0.72rem;" onchange="updatePlannerAll()">
-      <span id="sun-times-mini" style="color:var(--gold); font-size:0.66rem;">🌅 --:-- · 🌇 --:-- · 🌌 --:--</span>
-      <strong id="time-lbl" style="color:#fff;">--:--</strong>
+    <div class="row-flex" style="margin-bottom:4px;">
+      <button class="pin-btn" onclick="stepInfiniteTime(-1440)">-1d</button>
+      <button class="pin-btn" onclick="stepInfiniteTime(-60)">-1h</button>
+      <strong id="time-lbl" style="color:var(--gold); font-size:0.74rem;">--/-- · --:--</strong>
+      <button class="pin-btn" style="color:var(--green);" onclick="resetToNow()">HOY</button>
+      <button class="pin-btn" onclick="stepInfiniteTime(60)">+1h</button>
+      <button class="pin-btn" onclick="stepInfiniteTime(1440)">+1d</button>
     </div>
     <div class="row-flex">
-      <span style="font-size:0.64rem; color:var(--muted);">00h</span>
-      <input type="range" id="minuteSlider" class="h-slider" min="0" max="1439" value="720" oninput="updatePlannerAll()" onchange="updatePlannerAll()">
-      <span style="font-size:0.64rem; color:var(--muted);">24h</span>
+      <span style="font-size:0.62rem; color:var(--muted);">-12h</span>
+      <input type="range" id="infTimeSlider" class="h-slider" min="-720" max="720" value="0" oninput="onInfSliderMove(this.value)" onchange="onInfSliderRelease()">
+      <span style="font-size:0.62rem; color:var(--muted);">+12h</span>
     </div>
   </div>
 </div>
@@ -113,15 +124,14 @@ let myBlueGps = null;
 let baseCamPos = { lat: 37.3620, lon: -4.8490 };
 let camPos = { lat: 37.3620, lon: -4.8490 };
 let targetPos = { lat: 37.3665, lon: -4.8435 };
-let lateralOffsetMeters = 0, fineMinutesOffset = 0;
+let lateralOffsetMeters = 0;
+let baseTimeMs = Date.now(), sliderOffsetMins = 0;
 let horizonViewActive = false, realConeMode = false, currentFocal = 35;
 
 let map = null, camMarker = null, targetMarker = null, blueDotMarker = null, raysGroup = null;
 
 (function bootLeafletPlanner() {
-  initDateControls();
   startBlueDotGPS();
-
   const link = document.createElement('link');
   link.rel = 'stylesheet';
   link.href = ["https:/", "/unpkg.", "com/leaflet@1.9.4/", "dist/leaflet.css"].join("");
@@ -139,18 +149,8 @@ let map = null, camMarker = null, targetMarker = null, blueDotMarker = null, ray
   document.head.appendChild(script);
 })();
 
-function initDateControls() {
-  const now = new Date();
-  const yyyy = now.getFullYear(), mm = String(now.getMonth() + 1).padStart(2, '0'), dd = String(now.getDate()).padStart(2, '0');
-  document.getElementById('planDate').value = `${yyyy}-${mm}-${dd}`;
-  document.getElementById('minuteSlider').value = now.getHours() * 60 + now.getMinutes();
-}
-
 function getActiveDateTime() {
-  const dv = document.getElementById('planDate').value;
-  const baseMins = parseInt(document.getElementById('minuteSlider').value, 10) || 0;
-  const parts = dv ? dv.split('-').map(Number) : new Array(2026, 12, 11);
-  return new Date(parts.at(0), parts.at(1) - 1, parts.at(2), 0, baseMins + fineMinutesOffset, 0);
+  return new Date(baseTimeMs + sliderOffsetMins * 60000);
 }
 
 function initSatelliteMap() {
@@ -170,10 +170,10 @@ function initSatelliteMap() {
   const blueIcon = L.divIcon({ html: '<div class="user-gps-dot"></div>', className: '', iconSize: new Array(16, 16), iconAnchor: new Array(8, 8) });
   blueDotMarker = L.marker(new Array(startLat, startLon), { icon: blueIcon, zIndexOffset: 900 }).addTo(map);
 
-  const camIcon = L.divIcon({ html: '<div style="background:#10b981;color:#000;border:2px solid #fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 0 10px #10b981;">📸</div>', className: '', iconSize: new Array(28, 28), iconAnchor: new Array(14, 14) });
+  const camIcon = L.divIcon({ html: '<div style="background:rgba(16,185,129,0.88);color:#000;border:2px solid #fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 0 10px #10b981;">📸</div>', className: '', iconSize: new Array(28, 28), iconAnchor: new Array(14, 14) });
   camMarker = L.marker(new Array(camPos.lat, camPos.lon), { icon: camIcon, draggable: true, zIndexOffset: 1000 }).addTo(map);
 
-  const tgtIcon = L.divIcon({ html: '<div style="background:#f43f5e;color:#fff;border:2px solid #fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 0 10px #f43f5e;">🎯</div>', className: '', iconSize: new Array(28, 28), iconAnchor: new Array(14, 14) });
+  const tgtIcon = L.divIcon({ html: '<div style="background:rgba(244,63,94,0.88);color:#fff;border:2px solid #fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 0 10px #f43f5e;">🎯</div>', className: '', iconSize: new Array(28, 28), iconAnchor: new Array(14, 14) });
   targetMarker = L.marker(new Array(targetPos.lat, targetPos.lon), { icon: tgtIcon, draggable: true, zIndexOffset: 1000 }).addTo(map);
 
   camMarker.on('drag', e => {
@@ -189,24 +189,19 @@ function initSatelliteMap() {
     applyLateralOffset(); updatePlannerAll();
   });
 
+  map.on('click', () => document.getElementById('tools-drawer').classList.remove('open'));
   updatePlannerAll();
 }
 
 function startBlueDotGPS() {
   if (!("geolocation" in navigator)) return;
-  let firstFix = true;
+  let centeredOnce = false;
   const applyFix = p => {
     myBlueGps = { lat: p.coords.latitude, lon: p.coords.longitude };
     if (blueDotMarker) blueDotMarker.setLatLng(new Array(myBlueGps.lat, myBlueGps.lon));
-    if (firstFix) {
-      firstFix = false;
-      const dLat = targetPos.lat - camPos.lat, dLon = targetPos.lon - camPos.lon;
-      baseCamPos = { ...myBlueGps }; camPos = { ...myBlueGps };
-      targetPos = { lat: camPos.lat + dLat, lon: camPos.lon + dLon };
-      if (camMarker) camMarker.setLatLng(new Array(camPos.lat, camPos.lon));
-      if (targetMarker) targetMarker.setLatLng(new Array(targetPos.lat, targetPos.lon));
-      if (map) map.setView(new Array(myBlueGps.lat, myBlueGps.lon), 15);
-      updatePlannerAll();
+    if (!centeredOnce && map) {
+      centeredOnce = true;
+      map.setView(new Array(myBlueGps.lat, myBlueGps.lon), 15);
     }
   };
   navigator.geolocation.getCurrentPosition(applyFix, () => {}, { enableHighAccuracy: true, timeout: 6000 });
@@ -214,28 +209,62 @@ function startBlueDotGPS() {
 }
 
 function centerOnBlueDot() {
-  if (myBlueGps && map) {
-    map.setView(new Array(myBlueGps.lat, myBlueGps.lon), 16);
-  } else {
-    startBlueDotGPS();
-  }
+  if (myBlueGps && map) map.setView(new Array(myBlueGps.lat, myBlueGps.lon), 16);
+  else startBlueDotGPS();
 }
+function toggleToolsDrawer() {
+  document.getElementById('tools-drawer').classList.toggle('open');
+}
+
+function bringCamToBlueDot() {
+  if (!myBlueGps) return;
+  baseCamPos = { ...myBlueGps }; camPos = { ...myBlueGps };
+  lateralOffsetMeters = 0; document.getElementById('latShiftSlider').value = 0; document.getElementById('lat-shift-val').innerText = '0m';
+  if (camMarker) camMarker.setLatLng(new Array(camPos.lat, camPos.lon));
+  if (map) map.setView(new Array(camPos.lat, camPos.lon), 15);
+  document.getElementById('tools-drawer').classList.remove('open');
+  updatePlannerAll();
+}
+
 function toggleConeMode() {
   realConeMode = !realConeMode;
-  const btn = document.getElementById('btn-raymode');
-  btn.classList.toggle('active-mode', realConeMode);
-  btn.innerText = realConeMode ? '📐 Cono 0.53°' : '📏 Cono Real';
+  document.getElementById('btn-raymode').classList.toggle('on', realConeMode);
+  document.getElementById('cone-state').innerText = realConeMode ? 'ON' : 'OFF';
   updatePlannerAll();
 }
 
 function toggleHorizonView() {
   horizonViewActive = !horizonViewActive;
-  const btn = document.getElementById('btn-tripod');
-  const cv = document.getElementById('sky3dCanvas');
-  btn.classList.toggle('active-mode', horizonViewActive);
-  btn.innerText = horizonViewActive ? '🛰️ Satélite' : '👁️ Horizonte';
-  cv.classList.toggle('active', horizonViewActive);
+  document.getElementById('btn-tripod').classList.toggle('on', horizonViewActive);
+  document.getElementById('vr-state').innerText = horizonViewActive ? 'ON' : 'OFF';
+  document.getElementById('sky3dCanvas').classList.toggle('active', horizonViewActive);
+  document.getElementById('left-trim-wrap').classList.toggle('visible', horizonViewActive);
+  document.getElementById('tools-drawer').classList.remove('open');
   if (horizonViewActive) drawHorizonSimulation();
+}
+
+function onInfSliderMove(v) {
+  sliderOffsetMins = parseInt(v, 10) || 0;
+  updatePlannerAll();
+}
+
+function onInfSliderRelease() {
+  baseTimeMs += sliderOffsetMins * 60000;
+  sliderOffsetMins = 0;
+  document.getElementById('infTimeSlider').value = 0;
+  updatePlannerAll();
+}
+
+function stepInfiniteTime(mins) {
+  baseTimeMs += mins * 60000;
+  updatePlannerAll();
+}
+
+function resetToNow() {
+  baseTimeMs = Date.now();
+  sliderOffsetMins = 0;
+  document.getElementById('infTimeSlider').value = 0;
+  updatePlannerAll();
 }
 
 function applyLateralOffset() {
@@ -245,8 +274,12 @@ function applyLateralOffset() {
   if (camMarker) camMarker.setLatLng(new Array(camPos.lat, camPos.lon));
 }
 
-function onLateralShift(val) { lateralOffsetMeters = parseFloat(val) || 0; document.getElementById('lat-shift-val').innerText = `${lateralOffsetMeters > 0 ? '+' : ''}${Math.round(lateralOffsetMeters)}m`; applyLateralOffset(); updatePlannerAll(); }
-function onFineTimeShift(val) { fineMinutesOffset = parseInt(val, 10) || 0; document.getElementById('fine-time-val').innerText = `${fineMinutesOffset > 0 ? '+' : ''}${fineMinutesOffset}m`; updatePlannerAll(); }
+function onLateralShift(val) {
+  lateralOffsetMeters = parseFloat(val) || 0;
+  document.getElementById('lat-shift-val').innerText = `${lateralOffsetMeters > 0 ? '+' : ''}${lateralOffsetMeters.toFixed(1)}m`;
+  applyLateralOffset();
+  updatePlannerAll();
+}
 
 function onFocalSlider(v) {
   currentFocal = 8 * Math.pow(600 / 8, parseFloat(v) / 1000);
@@ -264,6 +297,7 @@ function movePinHere(which) {
   const c = map.getCenter();
   if (which === 'cam') { baseCamPos = { lat: c.lat, lon: c.lng }; camPos = { lat: c.lat, lon: c.lng }; lateralOffsetMeters = 0; document.getElementById('latShiftSlider').value = 0; document.getElementById('lat-shift-val').innerText = '0m'; if (camMarker) camMarker.setLatLng(new Array(c.lat, c.lng)); }
   else { targetPos = { lat: c.lat, lon: c.lng }; if (targetMarker) targetMarker.setLatLng(new Array(c.lat, c.lng)); }
+  document.getElementById('tools-drawer').classList.remove('open');
   updatePlannerAll();
 }
 
@@ -272,6 +306,7 @@ function swapPins() {
   lateralOffsetMeters = 0; document.getElementById('latShiftSlider').value = 0; document.getElementById('lat-shift-val').innerText = '0m';
   if (camMarker) camMarker.setLatLng(new Array(camPos.lat, camPos.lon));
   if (targetMarker) targetMarker.setLatLng(new Array(targetPos.lat, targetPos.lon));
+  document.getElementById('tools-drawer').classList.remove('open');
   updatePlannerAll();
 }
 
@@ -284,11 +319,7 @@ async function searchLocationPlan() {
     const list = await res.json();
     if (list && list.length > 0) {
       const item = list.at(0), nLat = parseFloat(item.lat), nLon = parseFloat(item.lon);
-      baseCamPos = { lat: nLat, lon: nLon }; camPos = { lat: nLat, lon: nLon }; targetPos = { lat: nLat + 0.0045, lon: nLon + 0.0055 };
-      if (camMarker) camMarker.setLatLng(new Array(camPos.lat, camPos.lon));
-      if (targetMarker) targetMarker.setLatLng(new Array(targetPos.lat, targetPos.lon));
       if (map) map.setView(new Array(nLat, nLon), 15);
-      updatePlannerAll();
     }
   } catch (e) {}
 }
@@ -331,6 +362,7 @@ function getMoonRiseSet(date, lat, lon) {
   return { rise, set };
 }
 function addRayLayer(azDeg, distKm, color, weight, dash, label, isCone) {
+  if (!raysGroup || isNaN(azDeg)) return;
   const origin = new Array(camPos.lat, camPos.lon);
   const endPt = destPoint(camPos.lat, camPos.lon, azDeg, distKm);
 
@@ -339,7 +371,9 @@ function addRayLayer(azDeg, distKm, color, weight, dash, label, isCone) {
     const rightPt = destPoint(camPos.lat, camPos.lon, azDeg + 0.265, distKm);
     L.polygon(new Array(origin, leftPt, rightPt), { color: color, weight: 1.5, fillColor: color, fillOpacity: 0.28 }).addTo(raysGroup);
   } else {
-    L.polyline(new Array(origin, endPt), { color: color, weight: weight, dashArray: dash || null, opacity: 0.92 }).addTo(raysGroup);
+    const opts = { color: color, weight: weight, opacity: 0.92 };
+    if (dash) opts.dashArray = dash;
+    L.polyline(new Array(origin, endPt), opts).addTo(raysGroup);
   }
 
   if (label) {
@@ -351,7 +385,9 @@ function addRayLayer(azDeg, distKm, color, weight, dash, label, isCone) {
 
 function updatePlannerAll() {
   const dt = getActiveDateTime();
-  document.getElementById('time-lbl').innerText = fmtTime(dt);
+  const dStr = dt.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: '2-digit' });
+  document.getElementById('time-lbl').innerText = `${dStr} · ${fmtTime(dt)}`;
+
   const geo = getGeodesicInfo(camPos.lat, camPos.lon, targetPos.lat, targetPos.lon);
   document.getElementById('geo-dist').innerText = geo.distM >= 1000 ? `${(geo.distM / 1000).toFixed(2)} km` : `${Math.round(geo.distM)} m`;
   document.getElementById('geo-az').innerText = `${geo.az.toFixed(1)}°`;
@@ -381,8 +417,8 @@ function updatePlannerAll() {
     if (moonRS.set) addRayLayer(((SunCalc.getMoonPosition(moonRS.set, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, rayKm, '#818cf8', 1.8, '3,5', `🌘 ${fmtTime(moonRS.set)}`, false);
 
     addRayLayer(gc.az, rayKm, '#c084fc', 2.2, '2,6', '🌌', false);
-    addRayLayer(moonAz, rayKm, '#38bdf8', 3, null, `🌙 ${moonAz.toFixed(0)}°`, true);
-    addRayLayer(sunAz, rayKm, '#fbbf24', 3.4, null, `☀️ ${sunAz.toFixed(0)}°`, true);
+    addRayLayer(moonAz, rayKm, '#38bdf8', 3, '', `🌙 ${moonAz.toFixed(0)}°`, true);
+    addRayLayer(sunAz, rayKm, '#fbbf24', 3.4, '', `☀️ ${sunAz.toFixed(0)}°`, true);
   }
 
   if (horizonViewActive) drawHorizonSimulation();
