@@ -102,7 +102,7 @@
 
 <div class="geo-strip">
   <span>📏 <strong id="geo-dist">-- m</strong> · Az <strong id="geo-az">--°</strong> · Disco <strong id="geo-disc" style="color:var(--gold);">-- m</strong></span>
-  <span id="astro-quick" style="color:var(--accent); font-weight:700;">☀️ --° · 🌙 --%</span><span id="sightline-status" style="color:var(--muted);font-size:0.62rem;">⛰️ Visibilidad: calculando…</span>
+  <span id="astro-quick" style="color:var(--accent); font-weight:700;">☀️ --° · 🌙 --%</span><button id="btn-astro-quick" class="pin-btn" onclick="toggleAstroExtensions()" title="Mostrar/ocultar prolongaciones discontinuas del Sol y la Luna para la hora elegida">☀️🌙 ↗</button><span id="sightline-status" style="color:var(--muted);font-size:0.62rem;">⛰️ Visibilidad: calculando…</span>
 </div>
 
 <div id="left-trim-wrap" class="side-box">
@@ -149,11 +149,12 @@ let lateralOffsetMeters = 0;
 let currentTimeMs = Date.now();
 let mapMode = '2d';
 let vrDragState = null, vrDragHandlersInstalled = false;
-let vrBearing = 0, vrPitch = 88.5, vrPitchMin = 78, vrPitchMax = 89.5, vrGroundRetryQueued = false;
+let vrBearing = 0, vrPitch = 88.5, vrPitchMin = 86.5, vrPitchMax = 89.6, vrGroundRetryQueued = false;
 let realConeMode = false, currentFocal = 35, sensorFormat = 'ff';
 let extendBehindCamera = false;
 let extendAstroDirections = false;
 let vrPointerLast = null;
+let pendingVRRequest = false;
 
 let map = null, camMarker = null, targetMarker = null, blueDotMarker = null;
 let buildingsCacheKey = '';
@@ -267,7 +268,7 @@ function initUnifiedScene() {
     map.addSource('planning-astro-extension', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'planning-rays-line', type: 'line', source: 'planning-rays',
       layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': ['coalesce', ['get', 'color'], '#fbbf24'], 'line-width': ['coalesce', ['get', 'width'], 3.5], 'line-opacity': 1.0 } });
+      paint: { 'line-color': ['coalesce', ['get', 'color'], '#fbbf24'], 'line-width': ['coalesce', ['get', 'width'], 3.5], 'line-opacity': ['coalesce', ['get', 'opacity'], 1.0] } });
     map.addLayer({ id: 'planning-target-line-layer', type: 'line', source: 'planning-target-line',
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': '#10b981', 'line-width': 3.5, 'line-opacity': 1 } });
@@ -276,10 +277,11 @@ function initUnifiedScene() {
       paint: { 'line-color': '#10b981', 'line-width': 2.8, 'line-dasharray': [2, 2], 'line-opacity': 0.9 } });
     map.addLayer({ id: 'planning-astro-extension-layer', type: 'line', source: 'planning-astro-extension',
       layout: { 'line-cap': 'round', 'line-join': 'round', 'visibility': 'none' },
-      paint: { 'line-color': ['get','color'], 'line-width': 3.2, 'line-dasharray': [1.4, 1.8], 'line-opacity': 0.98 } });
+      paint: { 'line-color': ['get','color'], 'line-width': 3.2, 'line-dasharray': [1.4, 1.8], 'line-opacity': ['coalesce',['get','opacity'],0.95] } });
     fetch3DBuildingsAround();
     updatePlannerAll();
     refreshPlanningLines(true);
+    if (pendingVRRequest) { pendingVRRequest = false; toggleGroundVR(); }
     if (map.setSky) map.setSky({ 'sky-color': '#030712', 'sky-horizon-blend': 0.25, 'horizon-color': '#1e293b', 'horizon-fog-blend': 0.4, 'fog-color': '#050811', 'fog-ground-blend': 0.08 });
   });
 }
@@ -494,41 +496,36 @@ function toggleTilt2D3D() {
   }
 }
 
-function applyVRFreeCamera(retry = 0) {
+function applyVRFreeCamera() {
   if (!map || mapMode !== 'vr') return;
-  const ground = map.queryTerrainElevation
-    ? map.queryTerrainElevation([camPos.lon, camPos.lat], { exaggerated: false }) : null;
-  if (!Number.isFinite(ground) && retry < 5) {
-    if (!vrGroundRetryQueued) {
-      vrGroundRetryQueued = true;
-      map.once('idle', () => { vrGroundRetryQueued = false; applyVRFreeCamera(retry + 1); });
-    }
-    return;
-  }
-  const eyeAltitude = (Number.isFinite(ground) ? ground : 0) + 1.7;
-  if (typeof map.calculateCameraOptionsFromTo !== 'function') {
-    // Fallback: el API de MapLibre 4.7.1 sí soporta calculateCameraOptionsFromTo.
-    map.jumpTo({center:[camPos.lon,camPos.lat],bearing:vrBearing,pitch:85,zoom:17});
-    return;
-  }
-  // Mira un punto lejano sobre el azimut elegido. La diferencia de altura define
-  // una inclinación pequeña respecto al horizonte, sin acercar la cámara al suelo.
-  const lookDistance = 1200;
-  const look = destPoint(camPos.lat, camPos.lon, vrBearing, lookDistance/1000);
-  const downAngle = (90 - vrPitch) * Math.PI / 180;
-  const lookAltitude = eyeAltitude - Math.tan(downAngle) * lookDistance;
   try {
-    const opts = map.calculateCameraOptionsFromTo(
-      new maplibregl.LngLat(camPos.lon,camPos.lat), eyeAltitude,
-      new maplibregl.LngLat(look[1],look[0]), lookAltitude
-    );
-    map.jumpTo(opts);
-    if (Number.isFinite(opts.pitch)) vrPitch = opts.pitch;
+    const sampledGround = map.queryTerrainElevation
+      ? map.queryTerrainElevation([camPos.lon, camPos.lat], { exaggerated: false }) : null;
+    const ground = Number.isFinite(sampledGround) ? sampledGround : 0;
+    const eyeAltitude = ground + 1.7;
+    const downAngle = Math.max(0.4, Math.min(3.5, 90 - vrPitch)) * Math.PI / 180;
+    // La visual apunta a un punto del terreno: distancia calculada para que el rayo
+    // salga desde 1,7 m y llegue al suelo con la inclinación elegida.
+    const lookDistance = Math.max(25, Math.min(250, 1.7 / Math.tan(downAngle)));
+    const look = destPoint(camPos.lat, camPos.lon, vrBearing, lookDistance / 1000);
+    const sampledTargetGround = map.queryTerrainElevation
+      ? map.queryTerrainElevation([look[1], look[0]], { exaggerated: false }) : null;
+    const targetGround = Number.isFinite(sampledTargetGround) ? sampledTargetGround : ground;
+    if (typeof map.calculateCameraOptionsFromTo === 'function') {
+      const opts = map.calculateCameraOptionsFromTo(
+        new maplibregl.LngLat(camPos.lon, camPos.lat), eyeAltitude,
+        new maplibregl.LngLat(look[1], look[0]), targetGround
+      );
+      map.jumpTo(opts);
+    } else {
+      map.jumpTo({ center: [camPos.lon, camPos.lat], bearing: vrBearing, pitch: 84.5, zoom: 17.2 });
+    }
   } catch (err) {
-    console.warn('No se pudo situar la cámara VR; se aplica encuadre alternativo:',err);
-    map.jumpTo({center:[camPos.lon,camPos.lat],bearing:vrBearing,pitch:84.5,zoom:17.2});
+    console.warn('VR: fallo al calcular cámara desde el pin; usando encuadre alternativo.', err);
+    map.jumpTo({ center: [camPos.lon, camPos.lat], bearing: vrBearing, pitch: 84.5, zoom: 17.2 });
   }
 }
+
 function setVRInteraction(enabled) {
   if (!map) return;
   const container = document.getElementById('mainMap');
@@ -580,39 +577,51 @@ function setVRInteraction(enabled) {
   }
 }
 function toggleGroundVR() {
-  if (!map) return;
+  if (!map) {
+    pendingVRRequest = true;
+    const btn = document.getElementById('btn-vr');
+    if (btn) btn.textContent = '👁️ VR…';
+    return;
+  }
   const vrCanvas = document.getElementById('overlayCanvas');
   if (mapMode === 'vr') {
     mapMode = '2d';
     document.getElementById('btn-vr').classList.remove('active-btn');
+    document.getElementById('btn-vr').textContent = '👁️ VR';
     document.getElementById('btn-2d3d').classList.remove('active-btn');
     document.getElementById('left-trim-wrap').classList.remove('visible');
     setVRInteraction(false);
-    if (vrCanvas) vrCanvas.style.display='none';
+    if (vrCanvas) vrCanvas.style.display = 'none';
     if (map.setMaxPitch) map.setMaxPitch(85);
     setPlanningLayersVisibility(true);
     if (map.setTerrain) map.setTerrain(null);
     map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
-    map.easeTo({ center:[camPos.lon,camPos.lat], pitch:0, bearing:0, zoom:15.5, duration:450 });
+    map.resize();
+    map.easeTo({ center: [camPos.lon, camPos.lat], pitch: 0, bearing: 0, zoom: 15.5, duration: 450 });
     refreshPlanningLines(true);
   } else {
     mapMode = 'vr';
     document.getElementById('btn-vr').classList.add('active-btn');
+    document.getElementById('btn-vr').textContent = '✕ VR';
     document.getElementById('btn-2d3d').classList.remove('active-btn');
     document.getElementById('left-trim-wrap').classList.add('visible');
-    if (vrCanvas) vrCanvas.style.display='block';
+    if (vrCanvas) vrCanvas.style.display = 'block';
     if (map.setMaxPitch) map.setMaxPitch(89.9);
     setPlanningLayersVisibility(false);
     setVRInteraction(true);
-    if (map.setTerrain) {
-      try { map.setTerrain({ source:'dem', exaggeration:1.0 }); } catch(e) { console.warn('Terreno 3D no disponible todavía:',e); }
-    }
-    const geo=getGeodesicInfo(camPos.lat,camPos.lon,targetPos.lat,targetPos.lon);
-    vrBearing=geo.az;
-    vrPitch=88.5;
-    // Entrada inmediata y fiable al encuadre de visor; no depender de que el DEM responda.
-    map.jumpTo({ center:[camPos.lon,camPos.lat], bearing:vrBearing, pitch:84.5, zoom:17.2 });
-    requestAnimationFrame(() => { if(mapMode==='vr') { applyVRFreeCamera(); drawVRSkyOverlay(); } });
+    try { if (map.setTerrain) map.setTerrain({ source: 'dem', exaggeration: 1.0 }); } catch (e) { console.warn('VR: terreno no disponible aún', e); }
+    const geo = getGeodesicInfo(camPos.lat, camPos.lon, targetPos.lat, targetPos.lon);
+    vrBearing = geo.az;
+    vrPitch = 88.5;
+    map.resize();
+    map.jumpTo({ center: [camPos.lon, camPos.lat], bearing: vrBearing, pitch: 84.5, zoom: 17.2 });
+    // Dos pasadas: inmediata y al quedar el mapa en reposo; la segunda recoge DEM si ya cargó.
+    requestAnimationFrame(() => {
+      if (mapMode !== 'vr') return;
+      applyVRFreeCamera();
+      drawVRSkyOverlay();
+      map.once('idle', () => { if (mapMode === 'vr') applyVRFreeCamera(); });
+    });
     fetch3DBuildingsAround();
   }
 }
@@ -634,22 +643,21 @@ function aimCameraAtTarget() {
     if(map.setMaxPitch) map.setMaxPitch(89.9);
     vrBearing=geo.az;
     vrPitch=88.5;
-    vrPitchMin=78.0; vrPitchMax=89.2;
+    vrPitchMin=86.5; vrPitchMax=89.6;
     setPlanningLayersVisibility(false);
     if(map.setTerrain) map.setTerrain({source:'dem',exaggeration:1.0});
     buildingsCacheKey=''; fetch3DBuildingsAround();
-    const ground=map.queryTerrainElevation?map.queryTerrainElevation([camPos.lon,camPos.lat],{exaggerated:false}):null;
-    const targetGround=map.queryTerrainElevation?map.queryTerrainElevation([targetPos.lon,targetPos.lat],{exaggerated:false}):null;
-    if(typeof map.calculateCameraOptionsFromTo==='function' && Number.isFinite(ground)){
+    const groundValue=map.queryTerrainElevation?map.queryTerrainElevation([camPos.lon,camPos.lat],{exaggerated:false}):null;
+    const targetValue=map.queryTerrainElevation?map.queryTerrainElevation([targetPos.lon,targetPos.lat],{exaggerated:false}):null;
+    const ground=Number.isFinite(groundValue)?groundValue:0;
+    const targetGround=Number.isFinite(targetValue)?targetValue:ground;
+    if(typeof map.calculateCameraOptionsFromTo==='function'){
       try{
         const opts=map.calculateCameraOptionsFromTo(
           new maplibregl.LngLat(camPos.lon,camPos.lat),ground+1.7,
-          new maplibregl.LngLat(targetPos.lon,targetPos.lat),
-          Number.isFinite(targetGround)?targetGround+1.2:ground
+          new maplibregl.LngLat(targetPos.lon,targetPos.lat),targetGround+1.2
         );
         map.jumpTo(opts);
-        if(Number.isFinite(opts.bearing)) vrBearing=((opts.bearing%360)+360)%360;
-        if(Number.isFinite(opts.pitch)) vrPitch=opts.pitch;
       }catch(err){applyVRFreeCamera();}
     }else{
       map.jumpTo({center:[camPos.lon,camPos.lat],bearing:vrBearing,pitch:84.5,zoom:17.2});
@@ -897,6 +905,10 @@ function toggleAstroExtensions() {
   const state = document.getElementById('astro-extension-state');
   if (btn) btn.classList.toggle('on', extendAstroDirections);
   if (state) state.textContent = extendAstroDirections ? 'ON' : 'OFF';
+  const quick = document.getElementById('btn-astro-quick');
+  if (quick) quick.classList.toggle('on', extendAstroDirections);
+  const drawer = document.getElementById('btn-astro-extension');
+  if (drawer) drawer.classList.toggle('on', extendAstroDirections);
   if (map && map.getLayer('planning-astro-extension-layer')) {
     map.setLayoutProperty('planning-astro-extension-layer', 'visibility', extendAstroDirections && mapMode !== 'vr' ? 'visible' : 'none');
   }
@@ -908,12 +920,11 @@ function refreshPlanningLines(force = false) {
   if (mapMode === 'vr') return;
   setPlanningLayersVisibility(true);
   const dt = getActiveDateTime();
-  const key = `${Math.floor(dt.getTime()/60000)}|${camPos.lat.toFixed(6)}|${camPos.lon.toFixed(6)}|${targetPos.lat.toFixed(6)}|${targetPos.lon.toFixed(6)}|${extendBehindCamera}`;
+  const key = `${Math.floor(dt.getTime()/60000)}|${camPos.lat.toFixed(6)}|${camPos.lon.toFixed(6)}|${targetPos.lat.toFixed(6)}|${targetPos.lon.toFixed(6)}|${extendBehindCamera}|${extendAstroDirections}`;
   if (!force && key === lastPlanningLineKey) return;
   lastPlanningLineKey = key;
   const makeRay = (az, color, width, opacity=1) => {
     if (!Number.isFinite(az)) return null;
-    // Rayos largos (150 km) para que no parezcan segmentos cortos.
     const end = destPoint(camPos.lat, camPos.lon, az, 150);
     return { type:'Feature', properties:{color,width,opacity}, geometry:{type:'LineString',coordinates:[[camPos.lon,camPos.lat],[end[1],end[0]]]} };
   };
@@ -923,34 +934,38 @@ function refreshPlanningLines(force = false) {
   const moonNow=SunCalc.getMoonPosition(dt,camPos.lat,camPos.lon);
   const sunAz=(sunNow.azimuth*180/Math.PI+180+360)%360;
   const moonAz=(moonNow.azimuth*180/Math.PI+180+360)%360;
+  const sunAlt=sunNow.altitude*180/Math.PI;
+  const moonAlt=moonNow.altitude*180/Math.PI;
+  // Transición suave: plena intensidad a +2°, desvanecido progresivo hasta -4°.
+  const horizonFade = alt => {
+    const t=Math.max(0,Math.min(1,(alt+4)/6));
+    return t*t*(3-2*t);
+  };
   const times=SunCalc.getTimes(dt,camPos.lat,camPos.lon);
   const moonRS=getCachedMoonRiseSet(dt,camPos.lat,camPos.lon);
   const add=f=>{if(f)features.push(f);};
-  // Salidas luminosas; puestas deliberadamente más oscuras.
-  if(times.sunrise){const p=SunCalc.getPosition(times.sunrise,camPos.lat,camPos.lon);add(makeRay((p.azimuth*180/Math.PI+540)%360,'#fff176',3.2));}
-  if(times.sunset){const p=SunCalc.getPosition(times.sunset,camPos.lat,camPos.lon);add(makeRay((p.azimuth*180/Math.PI+540)%360,'#b45309',3.2));}
-  if(moonRS.rise){const p=SunCalc.getMoonPosition(moonRS.rise,camPos.lat,camPos.lon);add(makeRay((p.azimuth*180/Math.PI+540)%360,'#bae6fd',3));}
-  if(moonRS.set){const p=SunCalc.getMoonPosition(moonRS.set,camPos.lat,camPos.lon);add(makeRay((p.azimuth*180/Math.PI+540)%360,'#4338a8',3));}
-  // Posición instantánea solo mientras el astro está sobre el horizonte.
-  if(sunNow.altitude>0) {
-    add(makeRay(sunAz,'#fbbf24',4));
-    if (extendAstroDirections) {
-      const end=destPoint(camPos.lat,camPos.lon,sunAz,300);
-      astroExtensionFeatures.push({type:'Feature',properties:{color:'#fde047'},geometry:{type:'LineString',coordinates:[[camPos.lon,camPos.lat],[end[1],end[0]] ]}});
-    }
-  }
-  if(moonNow.altitude>0) {
-    add(makeRay(moonAz,'#38bdf8',3.8));
-    if (extendAstroDirections) {
-      const end=destPoint(camPos.lat,camPos.lon,moonAz,300);
-      astroExtensionFeatures.push({type:'Feature',properties:{color:'#7dd3fc'},geometry:{type:'LineString',coordinates:[[camPos.lon,camPos.lat],[end[1],end[0]] ]}});
-    }
+  // Rayos de salida y puesta: fijos, distinguiendo amanecer/atardecer.
+  if(times.sunrise){const p=SunCalc.getPosition(times.sunrise,camPos.lat,camPos.lon);add(makeRay((p.azimuth*180/Math.PI+540)%360,'#fff176',3.2,1));}
+  if(times.sunset){const p=SunCalc.getPosition(times.sunset,camPos.lat,camPos.lon);add(makeRay((p.azimuth*180/Math.PI+540)%360,'#b45309',3.2,1));}
+  if(moonRS.rise){const p=SunCalc.getMoonPosition(moonRS.rise,camPos.lat,camPos.lon);add(makeRay((p.azimuth*180/Math.PI+540)%360,'#bae6fd',3,1));}
+  if(moonRS.set){const p=SunCalc.getMoonPosition(moonRS.set,camPos.lat,camPos.lon);add(makeRay((p.azimuth*180/Math.PI+540)%360,'#4338a8',3,1));}
+  // Dirección real del instante: se desvanece alrededor del horizonte, nunca desaparece de golpe.
+  const sunFade=horizonFade(sunAlt), moonFade=horizonFade(moonAlt);
+  if(sunFade>0.005) add(makeRay(sunAz,'#fbbf24',4,sunFade));
+  if(moonFade>0.005) add(makeRay(moonAz,'#38bdf8',3.8,moonFade));
+  // Extensiones discontinuas: siempre representan el azimut calculado para la hora
+  // seleccionada, también si el astro está bajo el horizonte. No dependen de la visibilidad.
+  if(extendAstroDirections){
+    const sunEnd=destPoint(camPos.lat,camPos.lon,sunAz,300);
+    const moonEnd=destPoint(camPos.lat,camPos.lon,moonAz,300);
+    astroExtensionFeatures.push({type:'Feature',properties:{color:'#fde047',opacity:0.98},geometry:{type:'LineString',coordinates:[[camPos.lon,camPos.lat],[sunEnd[1],sunEnd[0]]]}});
+    astroExtensionFeatures.push({type:'Feature',properties:{color:'#7dd3fc',opacity:0.98},geometry:{type:'LineString',coordinates:[[camPos.lon,camPos.lat],[moonEnd[1],moonEnd[0]]]}});
   }
   map.getSource('planning-rays').setData({type:'FeatureCollection',features});
   const astroExtSource=map.getSource('planning-astro-extension');
-  if (astroExtSource) astroExtSource.setData({type:'FeatureCollection',features:astroExtensionFeatures});
-  if (map.getLayer('planning-astro-extension-layer')) {
-    map.setLayoutProperty('planning-astro-extension-layer','visibility',extendAstroDirections && mapMode !== 'vr' ? 'visible' : 'none');
+  if(astroExtSource) astroExtSource.setData({type:'FeatureCollection',features:astroExtensionFeatures});
+  if(map.getLayer('planning-astro-extension-layer')) {
+    map.setLayoutProperty('planning-astro-extension-layer','visibility',extendAstroDirections?'visible':'none');
   }
   map.getSource('planning-target-line').setData({type:'FeatureCollection',features:[{
     type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[[camPos.lon,camPos.lat],[targetPos.lon,targetPos.lat]]}
