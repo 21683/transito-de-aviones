@@ -97,6 +97,7 @@
   <button class="drawer-btn" onclick="swapPins()"><span>⇄ Invertir Cámara y Escena</span><span>🔄</span></button>
   <button id="btn-raymode" class="drawer-btn" onclick="toggleConeMode()"><span>📐 Cono Óptico Real (0.53°)</span><span id="cone-state">OFF</span></button>
   <button class="drawer-btn" onclick="aimCameraAtTarget()"><span>🎯 Apuntar VR a Escena</span><span>🧭</span></button>
+  <button id="btn-astro-extension" class="drawer-btn" onclick="toggleAstroExtensions()"><span>☀️🌙 Extender rayos discontinuos (hora elegida)</span><span id="astro-extension-state">OFF</span></button>
 </div>
 
 <div class="geo-strip">
@@ -151,6 +152,7 @@ let vrDragState = null, vrDragHandlersInstalled = false;
 let vrBearing = 0, vrPitch = 88.5, vrPitchMin = 78, vrPitchMax = 89.5, vrGroundRetryQueued = false;
 let realConeMode = false, currentFocal = 35, sensorFormat = 'ff';
 let extendBehindCamera = false;
+let extendAstroDirections = false;
 let vrPointerLast = null;
 
 let map = null, camMarker = null, targetMarker = null, blueDotMarker = null;
@@ -262,6 +264,7 @@ function initUnifiedScene() {
     map.addSource('planning-rays', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('planning-target-line', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('planning-back-extension', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addSource('planning-astro-extension', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'planning-rays-line', type: 'line', source: 'planning-rays',
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': ['coalesce', ['get', 'color'], '#fbbf24'], 'line-width': ['coalesce', ['get', 'width'], 3.5], 'line-opacity': 1.0 } });
@@ -271,6 +274,9 @@ function initUnifiedScene() {
     map.addLayer({ id: 'planning-back-extension-layer', type: 'line', source: 'planning-back-extension',
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': '#10b981', 'line-width': 2.8, 'line-dasharray': [2, 2], 'line-opacity': 0.9 } });
+    map.addLayer({ id: 'planning-astro-extension-layer', type: 'line', source: 'planning-astro-extension',
+      layout: { 'line-cap': 'round', 'line-join': 'round', 'visibility': 'none' },
+      paint: { 'line-color': ['get','color'], 'line-width': 3.2, 'line-dasharray': [1.4, 1.8], 'line-opacity': 0.98 } });
     fetch3DBuildingsAround();
     updatePlannerAll();
     refreshPlanningLines(true);
@@ -519,7 +525,8 @@ function applyVRFreeCamera(retry = 0) {
     map.jumpTo(opts);
     if (Number.isFinite(opts.pitch)) vrPitch = opts.pitch;
   } catch (err) {
-    console.warn('No se pudo situar la cámara VR:',err);
+    console.warn('No se pudo situar la cámara VR; se aplica encuadre alternativo:',err);
+    map.jumpTo({center:[camPos.lon,camPos.lat],bearing:vrBearing,pitch:84.5,zoom:17.2});
   }
 }
 function setVRInteraction(enabled) {
@@ -574,30 +581,39 @@ function setVRInteraction(enabled) {
 }
 function toggleGroundVR() {
   if (!map) return;
+  const vrCanvas = document.getElementById('overlayCanvas');
   if (mapMode === 'vr') {
     mapMode = '2d';
     document.getElementById('btn-vr').classList.remove('active-btn');
     document.getElementById('btn-2d3d').classList.remove('active-btn');
     document.getElementById('left-trim-wrap').classList.remove('visible');
     setVRInteraction(false);
-    const vrCanvas = document.getElementById('overlayCanvas'); if (vrCanvas) vrCanvas.style.display='none';
+    if (vrCanvas) vrCanvas.style.display='none';
     if (map.setMaxPitch) map.setMaxPitch(85);
     setPlanningLayersVisibility(true);
     if (map.setTerrain) map.setTerrain(null);
     map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
-    map.easeTo({ pitch: 0, bearing: 0, zoom: 15.5, duration: 450 });
+    map.easeTo({ center:[camPos.lon,camPos.lat], pitch:0, bearing:0, zoom:15.5, duration:450 });
+    refreshPlanningLines(true);
   } else {
     mapMode = 'vr';
     document.getElementById('btn-vr').classList.add('active-btn');
     document.getElementById('btn-2d3d').classList.remove('active-btn');
     document.getElementById('left-trim-wrap').classList.add('visible');
-    setVRInteraction(true);
-    const vrCanvas = document.getElementById('overlayCanvas'); if (vrCanvas) vrCanvas.style.display='block';
+    if (vrCanvas) vrCanvas.style.display='block';
     if (map.setMaxPitch) map.setMaxPitch(89.9);
     setPlanningLayersVisibility(false);
-    if (map.setTerrain) map.setTerrain({ source: 'dem', exaggeration: 1.12 });
+    setVRInteraction(true);
+    if (map.setTerrain) {
+      try { map.setTerrain({ source:'dem', exaggeration:1.0 }); } catch(e) { console.warn('Terreno 3D no disponible todavía:',e); }
+    }
+    const geo=getGeodesicInfo(camPos.lat,camPos.lon,targetPos.lat,targetPos.lon);
+    vrBearing=geo.az;
+    vrPitch=88.5;
+    // Entrada inmediata y fiable al encuadre de visor; no depender de que el DEM responda.
+    map.jumpTo({ center:[camPos.lon,camPos.lat], bearing:vrBearing, pitch:84.5, zoom:17.2 });
+    requestAnimationFrame(() => { if(mapMode==='vr') { applyVRFreeCamera(); drawVRSkyOverlay(); } });
     fetch3DBuildingsAround();
-    aimCameraAtTarget();
   }
 }
 
@@ -607,6 +623,7 @@ function setPlanningLayersVisibility(visible) {
   map.setLayoutProperty('planning-rays-line', 'visibility', value);
   map.setLayoutProperty('planning-target-line-layer', 'visibility', value);
   if (map.getLayer('planning-back-extension-layer')) map.setLayoutProperty('planning-back-extension-layer','visibility',value);
+  if (map.getLayer('planning-astro-extension-layer')) map.setLayoutProperty('planning-astro-extension-layer','visibility', visible && extendAstroDirections ? 'visible' : 'none');
 }
 
 function aimCameraAtTarget() {
@@ -635,8 +652,8 @@ function aimCameraAtTarget() {
         if(Number.isFinite(opts.pitch)) vrPitch=opts.pitch;
       }catch(err){applyVRFreeCamera();}
     }else{
+      map.jumpTo({center:[camPos.lon,camPos.lat],bearing:vrBearing,pitch:84.5,zoom:17.2});
       applyVRFreeCamera();
-      map.once('idle',()=>{if(mapMode==='vr')aimCameraAtTarget();});
     }
   }else{
     const zoomEq=Math.max(14,Math.min(18.8,16.6+Math.log2(54/getHorizontalFOVDeg(currentFocal))));
@@ -874,6 +891,18 @@ function toggleBackExtension() {
   if (state) state.textContent=extendBehindCamera?'ON':'OFF';
   refreshPlanningLines(true);
 }
+function toggleAstroExtensions() {
+  extendAstroDirections = !extendAstroDirections;
+  const btn = document.getElementById('btn-astro-extension');
+  const state = document.getElementById('astro-extension-state');
+  if (btn) btn.classList.toggle('on', extendAstroDirections);
+  if (state) state.textContent = extendAstroDirections ? 'ON' : 'OFF';
+  if (map && map.getLayer('planning-astro-extension-layer')) {
+    map.setLayoutProperty('planning-astro-extension-layer', 'visibility', extendAstroDirections && mapMode !== 'vr' ? 'visible' : 'none');
+  }
+  refreshPlanningLines(true);
+}
+
 function refreshPlanningLines(force = false) {
   if (!map || !map.getSource('planning-rays') || !map.getSource('planning-target-line')) return;
   if (mapMode === 'vr') return;
@@ -889,6 +918,7 @@ function refreshPlanningLines(force = false) {
     return { type:'Feature', properties:{color,width,opacity}, geometry:{type:'LineString',coordinates:[[camPos.lon,camPos.lat],[end[1],end[0]]]} };
   };
   const features=[];
+  const astroExtensionFeatures=[];
   const sunNow=SunCalc.getPosition(dt,camPos.lat,camPos.lon);
   const moonNow=SunCalc.getMoonPosition(dt,camPos.lat,camPos.lon);
   const sunAz=(sunNow.azimuth*180/Math.PI+180+360)%360;
@@ -902,9 +932,26 @@ function refreshPlanningLines(force = false) {
   if(moonRS.rise){const p=SunCalc.getMoonPosition(moonRS.rise,camPos.lat,camPos.lon);add(makeRay((p.azimuth*180/Math.PI+540)%360,'#bae6fd',3));}
   if(moonRS.set){const p=SunCalc.getMoonPosition(moonRS.set,camPos.lat,camPos.lon);add(makeRay((p.azimuth*180/Math.PI+540)%360,'#4338a8',3));}
   // Posición instantánea solo mientras el astro está sobre el horizonte.
-  if(sunNow.altitude>0) add(makeRay(sunAz,'#fbbf24',4));
-  if(moonNow.altitude>0) add(makeRay(moonAz,'#38bdf8',3.8));
+  if(sunNow.altitude>0) {
+    add(makeRay(sunAz,'#fbbf24',4));
+    if (extendAstroDirections) {
+      const end=destPoint(camPos.lat,camPos.lon,sunAz,300);
+      astroExtensionFeatures.push({type:'Feature',properties:{color:'#fde047'},geometry:{type:'LineString',coordinates:[[camPos.lon,camPos.lat],[end[1],end[0]] ]}});
+    }
+  }
+  if(moonNow.altitude>0) {
+    add(makeRay(moonAz,'#38bdf8',3.8));
+    if (extendAstroDirections) {
+      const end=destPoint(camPos.lat,camPos.lon,moonAz,300);
+      astroExtensionFeatures.push({type:'Feature',properties:{color:'#7dd3fc'},geometry:{type:'LineString',coordinates:[[camPos.lon,camPos.lat],[end[1],end[0]] ]}});
+    }
+  }
   map.getSource('planning-rays').setData({type:'FeatureCollection',features});
+  const astroExtSource=map.getSource('planning-astro-extension');
+  if (astroExtSource) astroExtSource.setData({type:'FeatureCollection',features:astroExtensionFeatures});
+  if (map.getLayer('planning-astro-extension-layer')) {
+    map.setLayoutProperty('planning-astro-extension-layer','visibility',extendAstroDirections && mapMode !== 'vr' ? 'visible' : 'none');
+  }
   map.getSource('planning-target-line').setData({type:'FeatureCollection',features:[{
     type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[[camPos.lon,camPos.lat],[targetPos.lon,targetPos.lat]]}
   }]});
