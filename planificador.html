@@ -115,7 +115,11 @@
 <div class="hud-bottom">
   <div class="bar-card">
     <div class="row-flex" style="margin-bottom:4px;">
-      <span>🔭 <strong id="focal-lbl" style="color:var(--accent);">35 mm</strong> <span id="fov-lbl" style="color:var(--muted);">(FOV 54°)</span></span>
+      <span>🔭 <strong id="focal-lbl" style="color:var(--accent);">35 mm</strong> <span id="fov-lbl" style="color:var(--muted);">(FOV 54°)</span>
+        <select id="sensorPreset" aria-label="Sensor" onchange="onSensorChange()" style="max-width:76px;background:rgba(4,7,14,.8);color:#fff;border:1px solid var(--border);border-radius:6px;font-size:.62rem;padding:2px;">
+          <option value="ff">FF</option><option value="apsc">APS-C</option><option value="m43">M4/3</option>
+        </select>
+      </span>
       <span id="sun-times-mini" style="color:var(--gold); font-size:0.64rem;">🌅 --:-- · 🌇 --:-- · 🌌 --:--</span>
     </div>
     <div class="row-flex">
@@ -144,8 +148,10 @@ let lateralOffsetMeters = 0;
 let currentTimeMs = Date.now();
 let mapMode = '2d';
 let vrDragState = null, vrDragHandlersInstalled = false;
-let vrBearing = 0, vrPitch = 88.5, vrPitchMin = 87, vrPitchMax = 89.5, vrGroundRetryQueued = false;
-let realConeMode = false, currentFocal = 35;
+let vrBearing = 0, vrPitch = 88.5, vrPitchMin = 78, vrPitchMax = 89.5, vrGroundRetryQueued = false;
+let realConeMode = false, currentFocal = 35, sensorFormat = 'ff';
+let extendBehindCamera = false;
+let vrPointerLast = null;
 
 let map = null, camMarker = null, targetMarker = null, blueDotMarker = null;
 let buildingsCacheKey = '';
@@ -248,18 +254,23 @@ function initUnifiedScene() {
   createSceneMarkers(startLat, startLon);
   setupMapGestures();
   updatePlannerAll();
+  updateFocalReadout();
 
   map.on('load', () => {
     // Las líneas de planificación se dibujan como capas geográficas de MapLibre,
     // no en un canvas superpuesto: así siguen exactamente la proyección del mapa.
     map.addSource('planning-rays', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('planning-target-line', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addSource('planning-back-extension', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'planning-rays-line', type: 'line', source: 'planning-rays',
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': ['coalesce', ['get', 'color'], '#fbbf24'], 'line-width': ['coalesce', ['get', 'width'], 3.5], 'line-opacity': 1.0 } });
     map.addLayer({ id: 'planning-target-line-layer', type: 'line', source: 'planning-target-line',
       layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': '#10b981', 'line-width': 3.5, 'line-dasharray': [2, 1.5], 'line-opacity': 1 } });
+      paint: { 'line-color': '#10b981', 'line-width': 3.5, 'line-opacity': 1 } });
+    map.addLayer({ id: 'planning-back-extension-layer', type: 'line', source: 'planning-back-extension',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#10b981', 'line-width': 2.8, 'line-dasharray': [2, 2], 'line-opacity': 0.9 } });
     fetch3DBuildingsAround();
     updatePlannerAll();
     refreshPlanningLines(true);
@@ -481,24 +492,34 @@ function applyVRFreeCamera(retry = 0) {
   if (!map || mapMode !== 'vr') return;
   const ground = map.queryTerrainElevation
     ? map.queryTerrainElevation([camPos.lon, camPos.lat], { exaggerated: false }) : null;
-  if (!Number.isFinite(ground) && retry < 4) {
+  if (!Number.isFinite(ground) && retry < 5) {
     if (!vrGroundRetryQueued) {
       vrGroundRetryQueued = true;
       map.once('idle', () => { vrGroundRetryQueued = false; applyVRFreeCamera(retry + 1); });
     }
     return;
   }
-  const cameraAltitude = (Number.isFinite(ground) ? ground : 0) + 1.7;
-  // MapLibre 4.x no expone una cámara libre editable. Esta API calcula el
-  // centro y zoom para que el punto de vista permanezca en camPos + 1,70 m.
-  if (typeof map.calculateCameraOptionsFromTo === 'function') {
-    const look = destPoint(camPos.lat, camPos.lon, vrBearing, 1.0);
-    const drop = 1000 * Math.tan((90 - Math.min(89.9, vrPitch)) * Math.PI / 180);
-    const lookAltitude = cameraAltitude - drop;
+  const eyeAltitude = (Number.isFinite(ground) ? ground : 0) + 1.7;
+  if (typeof map.calculateCameraOptionsFromTo !== 'function') {
+    // Fallback: el API de MapLibre 4.7.1 sí soporta calculateCameraOptionsFromTo.
+    map.jumpTo({center:[camPos.lon,camPos.lat],bearing:vrBearing,pitch:85,zoom:17});
+    return;
+  }
+  // Mira un punto lejano sobre el azimut elegido. La diferencia de altura define
+  // una inclinación pequeña respecto al horizonte, sin acercar la cámara al suelo.
+  const lookDistance = 1200;
+  const look = destPoint(camPos.lat, camPos.lon, vrBearing, lookDistance/1000);
+  const downAngle = (90 - vrPitch) * Math.PI / 180;
+  const lookAltitude = eyeAltitude - Math.tan(downAngle) * lookDistance;
+  try {
     const opts = map.calculateCameraOptionsFromTo(
-      new maplibregl.LngLat(camPos.lon,camPos.lat), cameraAltitude, new maplibregl.LngLat(look[1],look[0]), lookAltitude
+      new maplibregl.LngLat(camPos.lon,camPos.lat), eyeAltitude,
+      new maplibregl.LngLat(look[1],look[0]), lookAltitude
     );
     map.jumpTo(opts);
+    if (Number.isFinite(opts.pitch)) vrPitch = opts.pitch;
+  } catch (err) {
+    console.warn('No se pudo situar la cámara VR:',err);
   }
 }
 function setVRInteraction(enabled) {
@@ -525,9 +546,9 @@ function setVRInteraction(enabled) {
         if (!vrDragState || vrDragState.id !== e.pointerId || mapMode !== 'vr') return;
         const dx=e.clientX-vrDragState.x, dy=e.clientY-vrDragState.y;
         vrDragState.x=e.clientX; vrDragState.y=e.clientY;
-        // Control angular absoluto, lento, sin inercia ni zoom/rotación nativos.
-        vrBearing = (vrBearing - dx * 0.015 + 360) % 360;
-        vrPitch = Math.max(vrPitchMin, Math.min(vrPitchMax, vrPitch - dy * 0.004));
+        // Control angular lento, proporcional al desplazamiento, sin inercia.
+        vrBearing = (vrBearing - dx * 0.035 + 360) % 360;
+        vrPitch = Math.max(vrPitchMin, Math.min(vrPitchMax, vrPitch - dy * 0.018));
         applyVRFreeCamera();
         e.preventDefault(); e.stopImmediatePropagation();
       };
@@ -559,6 +580,7 @@ function toggleGroundVR() {
     document.getElementById('btn-2d3d').classList.remove('active-btn');
     document.getElementById('left-trim-wrap').classList.remove('visible');
     setVRInteraction(false);
+    const vrCanvas = document.getElementById('overlayCanvas'); if (vrCanvas) vrCanvas.style.display='none';
     if (map.setMaxPitch) map.setMaxPitch(85);
     setPlanningLayersVisibility(true);
     if (map.setTerrain) map.setTerrain(null);
@@ -570,6 +592,7 @@ function toggleGroundVR() {
     document.getElementById('btn-2d3d').classList.remove('active-btn');
     document.getElementById('left-trim-wrap').classList.add('visible');
     setVRInteraction(true);
+    const vrCanvas = document.getElementById('overlayCanvas'); if (vrCanvas) vrCanvas.style.display='block';
     if (map.setMaxPitch) map.setMaxPitch(89.9);
     setPlanningLayersVisibility(false);
     if (map.setTerrain) map.setTerrain({ source: 'dem', exaggeration: 1.12 });
@@ -583,36 +606,40 @@ function setPlanningLayersVisibility(visible) {
   const value = visible ? 'visible' : 'none';
   map.setLayoutProperty('planning-rays-line', 'visibility', value);
   map.setLayoutProperty('planning-target-line-layer', 'visibility', value);
+  if (map.getLayer('planning-back-extension-layer')) map.setLayoutProperty('planning-back-extension-layer','visibility',value);
 }
 
 function aimCameraAtTarget() {
   if (!map) return;
-  const geo = getGeodesicInfo(camPos.lat, camPos.lon, targetPos.lat, targetPos.lon);
-  if (mapMode === 'vr') {
+  const geo=getGeodesicInfo(camPos.lat,camPos.lon,targetPos.lat,targetPos.lon);
+  if(mapMode==='vr'){
     setVRInteraction(true);
-    if (map.setMaxPitch) map.setMaxPitch(89.9);
-    vrBearing = geo.az;
-    const distToTarget = Math.max(2, geo.distM);
-    vrPitch = Math.max(80, Math.min(89.9, 90 - Math.atan2(1.7, distToTarget) * 180 / Math.PI));
-    vrPitchMin = Math.max(78, vrPitch - 1.5); vrPitchMax = Math.min(89.9, vrPitch + 0.8);
+    if(map.setMaxPitch) map.setMaxPitch(89.9);
+    vrBearing=geo.az;
+    vrPitch=88.5;
+    vrPitchMin=78.0; vrPitchMax=89.2;
     setPlanningLayersVisibility(false);
-    if (map.setTerrain) map.setTerrain({source:'dem', exaggeration:1.0});
-    buildingsCacheKey = ''; fetch3DBuildingsAround();
-    const ground = map.queryTerrainElevation ? map.queryTerrainElevation([camPos.lon,camPos.lat],{exaggerated:false}) : null;
-    const targetGround = map.queryTerrainElevation ? map.queryTerrainElevation([targetPos.lon,targetPos.lat],{exaggerated:false}) : null;
-    const camAlt = (Number.isFinite(ground) ? ground : 0) + 1.7;
-    if (typeof map.calculateCameraOptionsFromTo === 'function' && Number.isFinite(targetGround)) {
-      const opts = map.calculateCameraOptionsFromTo(new maplibregl.LngLat(camPos.lon,camPos.lat),camAlt,new maplibregl.LngLat(targetPos.lon,targetPos.lat),targetGround);
-      vrBearing = Number.isFinite(opts.bearing) ? opts.bearing : geo.az;
-      vrPitch = Number.isFinite(opts.pitch) ? Math.min(89.9,opts.pitch) : vrPitch;
-      vrPitchMin = Math.max(78, vrPitch - 1.5); vrPitchMax = Math.min(89.9, vrPitch + 0.8);
-      map.jumpTo(opts);
-    } else {
+    if(map.setTerrain) map.setTerrain({source:'dem',exaggeration:1.0});
+    buildingsCacheKey=''; fetch3DBuildingsAround();
+    const ground=map.queryTerrainElevation?map.queryTerrainElevation([camPos.lon,camPos.lat],{exaggerated:false}):null;
+    const targetGround=map.queryTerrainElevation?map.queryTerrainElevation([targetPos.lon,targetPos.lat],{exaggerated:false}):null;
+    if(typeof map.calculateCameraOptionsFromTo==='function' && Number.isFinite(ground)){
+      try{
+        const opts=map.calculateCameraOptionsFromTo(
+          new maplibregl.LngLat(camPos.lon,camPos.lat),ground+1.7,
+          new maplibregl.LngLat(targetPos.lon,targetPos.lat),
+          Number.isFinite(targetGround)?targetGround+1.2:ground
+        );
+        map.jumpTo(opts);
+        if(Number.isFinite(opts.bearing)) vrBearing=((opts.bearing%360)+360)%360;
+        if(Number.isFinite(opts.pitch)) vrPitch=opts.pitch;
+      }catch(err){applyVRFreeCamera();}
+    }else{
       applyVRFreeCamera();
-      map.once('idle', () => { if (mapMode === 'vr') applyVRFreeCamera(); });
+      map.once('idle',()=>{if(mapMode==='vr')aimCameraAtTarget();});
     }
-  } else {
-    const zoomEq = Math.max(14, Math.min(18.8, 16.6 + Math.log2(54 / getHorizontalFOVDeg(currentFocal))));
+  }else{
+    const zoomEq=Math.max(14,Math.min(18.8,16.6+Math.log2(54/getHorizontalFOVDeg(currentFocal))));
     map.easeTo({center:[camPos.lon,camPos.lat],bearing:geo.az,pitch:0,zoom:zoomEq,duration:350});
   }
   fetch3DBuildingsAround();
@@ -635,15 +662,37 @@ function onLateralShift(val) {
   updatePlannerAll();
 }
 
-function onFocalSlider(v) {
-  currentFocal = 8 * Math.pow(600 / 8, parseFloat(v) / 1000);
+function getSensorDimensions() {
+  if (sensorFormat === 'apsc') return { width:23.5, height:15.6 };
+  if (sensorFormat === 'm43') return { width:17.3, height:13.0 };
+  return { width:36, height:24 };
+}
+function onSensorChange() {
+  const el=document.getElementById('sensorPreset');
+  sensorFormat=el ? el.value : 'ff';
+  updateFocalReadout();
+  if (mapMode === 'vr') drawVRSkyOverlay();
+  else if (map) map.jumpTo({zoom:Math.max(11,Math.min(19,15+Math.log2(currentFocal/35)))});
+}
+function updateFocalReadout() {
   const fov = getHorizontalFOVDeg(currentFocal);
   document.getElementById('focal-lbl').innerText = `${currentFocal < 20 ? currentFocal.toFixed(1) : Math.round(currentFocal)} mm`;
-  document.getElementById('fov-lbl').innerText = `(FOV ${Math.round(fov)}°)`;
-  if (mapMode !== 'vr' && map) map.jumpTo({ zoom: Math.max(11, Math.min(19, 15 + Math.log2(currentFocal / 35))) });
+  document.getElementById('fov-lbl').innerText = `(FOV ${fov.toFixed(1)}°)`;
 }
-
-function getHorizontalFOVDeg(ff) { return 2 * Math.atan(36 / (2 * ff)) * 180 / Math.PI; }
+function onFocalSlider(v) {
+  currentFocal = 8 * Math.pow(600 / 8, parseFloat(v) / 1000);
+  updateFocalReadout();
+  if (mapMode !== 'vr' && map) map.jumpTo({ zoom: Math.max(11, Math.min(19, 15 + Math.log2(currentFocal / 35))) });
+  if (mapMode === 'vr') applyVRFreeCamera();
+}
+function getHorizontalFOVDeg(ff) {
+  const sensor=getSensorDimensions();
+  return 2 * Math.atan(sensor.width / (2 * ff)) * 180 / Math.PI;
+}
+function getVerticalFOVDeg(ff) {
+  const sensor=getSensorDimensions();
+  return 2 * Math.atan(sensor.height / (2 * ff)) * 180 / Math.PI;
+}
 
 function swapPins() {
   const tmp = { ...camPos }; baseCamPos = { ...targetPos }; camPos = { ...targetPos }; targetPos = tmp;
@@ -817,54 +866,179 @@ const GALACTIC_BAND = new Array(
 );
 
 let lastPlanningLineKey = '';
+function toggleBackExtension() {
+  extendBehindCamera = !extendBehindCamera;
+  const btn=document.getElementById('btn-back-extension');
+  const state=document.getElementById('back-extension-state');
+  if (btn) btn.classList.toggle('on',extendBehindCamera);
+  if (state) state.textContent=extendBehindCamera?'ON':'OFF';
+  refreshPlanningLines(true);
+}
 function refreshPlanningLines(force = false) {
   if (!map || !map.getSource('planning-rays') || !map.getSource('planning-target-line')) return;
-  if (mapMode === 'vr') { setPlanningLayersVisibility(false); return; }
+  if (mapMode === 'vr') return;
   setPlanningLayersVisibility(true);
   const dt = getActiveDateTime();
-  const key = `${Math.floor(dt.getTime()/60000)}|${camPos.lat.toFixed(6)}|${camPos.lon.toFixed(6)}|${targetPos.lat.toFixed(6)}|${targetPos.lon.toFixed(6)}`;
+  const key = `${Math.floor(dt.getTime()/60000)}|${camPos.lat.toFixed(6)}|${camPos.lon.toFixed(6)}|${targetPos.lat.toFixed(6)}|${targetPos.lon.toFixed(6)}|${extendBehindCamera}`;
   if (!force && key === lastPlanningLineKey) return;
   lastPlanningLineKey = key;
-  const makeRay = (az, color, width) => {
+  const makeRay = (az, color, width, opacity=1) => {
     if (!Number.isFinite(az)) return null;
-    const end = destPoint(camPos.lat, camPos.lon, az, 8);
-    return { type: 'Feature', properties: { color, width }, geometry: { type: 'LineString', coordinates: [[camPos.lon, camPos.lat], [end[1], end[0]]] } };
+    // Rayos largos (150 km) para que no parezcan segmentos cortos.
+    const end = destPoint(camPos.lat, camPos.lon, az, 150);
+    return { type:'Feature', properties:{color,width,opacity}, geometry:{type:'LineString',coordinates:[[camPos.lon,camPos.lat],[end[1],end[0]]]} };
   };
-  const features = [];
-  const sunNow = SunCalc.getPosition(dt, camPos.lat, camPos.lon);
-  const moonNow = SunCalc.getMoonPosition(dt, camPos.lat, camPos.lon);
-  const sunAz = (sunNow.azimuth * 180 / Math.PI + 180 + 360) % 360;
-  const moonAz = (moonNow.azimuth * 180 / Math.PI + 180 + 360) % 360;
-  const gc = raDecToHorizontal(dt, 17.761, -29.008, camPos.lat, camPos.lon);
-  const times = SunCalc.getTimes(dt, camPos.lat, camPos.lon);
-  const moonRS = getCachedMoonRiseSet(dt, camPos.lat, camPos.lon);
-  const add = f => { if (f) features.push(f); };
-  if (times.sunrise && Number.isFinite(times.sunrise.getTime())) {
-    const p = SunCalc.getPosition(times.sunrise, camPos.lat, camPos.lon); add(makeRay((p.azimuth*180/Math.PI+540)%360, '#fde047', 2.4));
+  const features=[];
+  const sunNow=SunCalc.getPosition(dt,camPos.lat,camPos.lon);
+  const moonNow=SunCalc.getMoonPosition(dt,camPos.lat,camPos.lon);
+  const sunAz=(sunNow.azimuth*180/Math.PI+180+360)%360;
+  const moonAz=(moonNow.azimuth*180/Math.PI+180+360)%360;
+  const times=SunCalc.getTimes(dt,camPos.lat,camPos.lon);
+  const moonRS=getCachedMoonRiseSet(dt,camPos.lat,camPos.lon);
+  const add=f=>{if(f)features.push(f);};
+  // Salidas luminosas; puestas deliberadamente más oscuras.
+  if(times.sunrise){const p=SunCalc.getPosition(times.sunrise,camPos.lat,camPos.lon);add(makeRay((p.azimuth*180/Math.PI+540)%360,'#fff176',3.2));}
+  if(times.sunset){const p=SunCalc.getPosition(times.sunset,camPos.lat,camPos.lon);add(makeRay((p.azimuth*180/Math.PI+540)%360,'#b45309',3.2));}
+  if(moonRS.rise){const p=SunCalc.getMoonPosition(moonRS.rise,camPos.lat,camPos.lon);add(makeRay((p.azimuth*180/Math.PI+540)%360,'#bae6fd',3));}
+  if(moonRS.set){const p=SunCalc.getMoonPosition(moonRS.set,camPos.lat,camPos.lon);add(makeRay((p.azimuth*180/Math.PI+540)%360,'#4338a8',3));}
+  // Posición instantánea solo mientras el astro está sobre el horizonte.
+  if(sunNow.altitude>0) add(makeRay(sunAz,'#fbbf24',4));
+  if(moonNow.altitude>0) add(makeRay(moonAz,'#38bdf8',3.8));
+  map.getSource('planning-rays').setData({type:'FeatureCollection',features});
+  map.getSource('planning-target-line').setData({type:'FeatureCollection',features:[{
+    type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[[camPos.lon,camPos.lat],[targetPos.lon,targetPos.lat]]}
+  }]});
+  const backSource=map.getSource('planning-back-extension');
+  if(backSource){
+    let backFeatures=[];
+    if(extendBehindCamera){
+      const axis=getGeodesicInfo(camPos.lat,camPos.lon,targetPos.lat,targetPos.lon);
+      const back=destPoint(camPos.lat,camPos.lon,(axis.az+180)%360,150);
+      backFeatures=[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[[back[1],back[0]],[camPos.lon,camPos.lat]]}}];
+    }
+    backSource.setData({type:'FeatureCollection',features:backFeatures});
   }
-  if (times.sunset && Number.isFinite(times.sunset.getTime())) {
-    const p = SunCalc.getPosition(times.sunset, camPos.lat, camPos.lon); add(makeRay((p.azimuth*180/Math.PI+540)%360, '#fb923c', 2.4));
-  }
-  if (moonRS.rise) { const p = SunCalc.getMoonPosition(moonRS.rise, camPos.lat, camPos.lon); add(makeRay((p.azimuth*180/Math.PI+540)%360, '#7dd3fc', 2.2)); }
-  if (moonRS.set) { const p = SunCalc.getMoonPosition(moonRS.set, camPos.lat, camPos.lon); add(makeRay((p.azimuth*180/Math.PI+540)%360, '#818cf8', 2.2)); }
-  add(makeRay(gc.az, '#c084fc', 2.2));
-  add(makeRay(moonAz, '#38bdf8', 3.2));
-  add(makeRay(sunAz, '#fbbf24', 3.4));
-  map.getSource('planning-rays').setData({ type: 'FeatureCollection', features });
-  map.getSource('planning-target-line').setData({ type: 'FeatureCollection', features: [{
-    type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[camPos.lon, camPos.lat], [targetPos.lon, targetPos.lat]] }
-  }] });
 }
 
+function angularProject(azDeg, altDeg, width, height) {
+  const yaw=((azDeg-vrBearing+540)%360)-180;
+  const viewEl=vrPitch-90;
+  const pitch=altDeg-viewEl;
+  const hfov=getHorizontalFOVDeg(currentFocal)*Math.PI/180;
+  const vfov=getVerticalFOVDeg(currentFocal)*Math.PI/180;
+  const fx=(width/2)/Math.tan(hfov/2), fy=(height/2)/Math.tan(vfov/2);
+  const yr=yaw*Math.PI/180, pr=pitch*Math.PI/180;
+  const cosYaw=Math.cos(yr);
+  if(cosYaw<=0) return null;
+  const x=width/2+fx*Math.tan(yr);
+  const y=height/2-fy*Math.tan(pr)/cosYaw;
+  if(!Number.isFinite(x)||!Number.isFinite(y)) return null;
+  return {x,y,inside:x>=-width&&x<=2*width&&y>=-height&&y<=2*height};
+}
+let vrSkyPathCacheKey='';
+let vrSkyPathCache={sun:[],moon:[]};
+function drawCelestialPath(ctx, date, isMoon, width, height) {
+  const d0=new Date(date);d0.setHours(0,0,0,0);
+  const key=[d0.getTime(),camPos.lat.toFixed(5),camPos.lon.toFixed(5),
+    vrBearing.toFixed(2),vrPitch.toFixed(2),currentFocal.toFixed(2),sensorFormat,
+    Math.round(width),Math.round(height)].join('|');
+  if(key!==vrSkyPathCacheKey){
+    const build=isMoon=>{
+      const pts=[];
+      for(let m=0;m<=1440;m+=5){
+        const t=new Date(d0.getTime()+m*60000);
+        const p=isMoon?SunCalc.getMoonPosition(t,camPos.lat,camPos.lon):SunCalc.getPosition(t,camPos.lat,camPos.lon);
+        const az=(p.azimuth*180/Math.PI+180+360)%360,alt=p.altitude*180/Math.PI;
+        const q=alt>=-0.2?angularProject(az,alt,width,height):null;
+        pts.push(q&&q.inside?[q.x,q.y]:null);
+      }
+      return pts;
+    };
+    vrSkyPathCache={sun:build(false),moon:build(true)};
+    vrSkyPathCacheKey=key;
+  }
+  const pts=isMoon?vrSkyPathCache.moon:vrSkyPathCache.sun;
+  const color=isMoon?'#7dd3fc':'#fbbf24';
+  ctx.save();ctx.strokeStyle=color;ctx.lineWidth=2.2;ctx.globalAlpha=0.82;
+  ctx.shadowColor=color;ctx.shadowBlur=8;ctx.beginPath();
+  let pen=false;
+  for(const pt of pts){
+    if(pt){if(!pen){ctx.moveTo(pt[0],pt[1]);pen=true;}else ctx.lineTo(pt[0],pt[1]);}
+    else pen=false;
+  }
+  ctx.stroke();ctx.restore();
+}
+function drawAstroBody(ctx, az, alt, isMoon, angularDiameterDeg, width, height) {
+  if(alt<=0) return;
+  const q=angularProject(az,alt,width,height);
+  if(!q||!q.inside) return;
+  const hfov=getHorizontalFOVDeg(currentFocal)*Math.PI/180;
+  const focalPx=(width/2)/Math.tan(hfov/2);
+  const angularDiameter=(angularDiameterDeg*Math.PI/180);
+  const radius=Math.max(0.35,focalPx*Math.tan(angularDiameter/2));
+  ctx.save(); ctx.shadowBlur=Math.max(5,radius*1.3);
+  ctx.shadowColor=isMoon?'#93c5fd':'#fbbf24';
+  if(isMoon){
+    ctx.fillStyle='#dbeafe'; ctx.beginPath(); ctx.arc(q.x,q.y,radius,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#64748b'; ctx.beginPath(); ctx.arc(q.x+radius*.28,q.y-radius*.12,radius*.82,0,Math.PI*2); ctx.fill();
+    ctx.globalCompositeOperation='destination-out'; ctx.beginPath(); ctx.arc(q.x+radius*.48,q.y-radius*.12,radius*.78,0,Math.PI*2); ctx.fill();
+    ctx.globalCompositeOperation='source-over';
+  } else {
+    const g=ctx.createRadialGradient(q.x,q.y,Math.max(1,radius*.25),q.x,q.y,Math.max(3,radius));
+    g.addColorStop(0,'#fffde7');g.addColorStop(1,'#f59e0b');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(q.x,q.y,Math.max(2,radius),0,Math.PI*2);ctx.fill();
+  }
+  ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.font=`700 ${Math.max(4,Math.min(72,radius*2))}px system-ui`;ctx.textAlign='center';
+  ctx.fillText(isMoon?'🌙':'☀️',q.x,q.y+radius+Math.max(4,radius*.7));
+  ctx.restore();
+}
+function drawVRSkyOverlay() {
+  const cv=document.getElementById('overlayCanvas');
+  if(!cv||mapMode!=='vr') return;
+  const rect=cv.getBoundingClientRect(), dpr=Math.min(2,window.devicePixelRatio||1);
+  const w=Math.max(1,Math.round(rect.width*dpr)), h=Math.max(1,Math.round(rect.height*dpr));
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+  const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);
+  const width=rect.width,height=rect.height;
+  ctx.clearRect(0,0,width,height);
+  const dt=getActiveDateTime();
+  drawCelestialPath(ctx,dt,false,width,height);
+  drawCelestialPath(ctx,dt,true,width,height);
+  const sun=SunCalc.getPosition(dt,camPos.lat,camPos.lon);
+  const moon=SunCalc.getMoonPosition(dt,camPos.lat,camPos.lon);
+  const days=(dt.getTime()/86400000)+2440587.5-2451545.0;
+  const meanAnomaly=(357.5291+0.98560028*days)*Math.PI/180;
+  const sunDistanceKm=149597870.7*(1-0.0167*Math.cos(meanAnomaly));
+  const sunDiameter=2*Math.asin(696340/sunDistanceKm)*180/Math.PI;
+  const moonDiameter=2*Math.asin(1737.4/Math.max(1,moon.distance))*180/Math.PI;
+  drawAstroBody(ctx,(sun.azimuth*180/Math.PI+180+360)%360,sun.altitude*180/Math.PI,false,sunDiameter,width,height);
+  drawAstroBody(ctx,(moon.azimuth*180/Math.PI+180+360)%360,moon.altitude*180/Math.PI,true,moonDiameter,width,height);
+  // Marcas de salida y puesta sobre las trayectorias.
+  const times=SunCalc.getTimes(dt,camPos.lat,camPos.lon);
+  const mark=(time,isMoon,rising)=>{
+    if(!time)return;
+    const p=isMoon?SunCalc.getMoonPosition(time,camPos.lat,camPos.lon):SunCalc.getPosition(time,camPos.lat,camPos.lon);
+    const q=angularProject((p.azimuth*180/Math.PI+180+360)%360,Math.max(0,p.altitude*180/Math.PI),width,height);
+    if(!q||!q.inside)return;
+    ctx.save();ctx.fillStyle=isMoon?(rising?'#bae6fd':'#4338a8'):(rising?'#fff176':'#b45309');
+    ctx.beginPath();ctx.arc(q.x,q.y,4,0,Math.PI*2);ctx.fill();ctx.restore();
+  };
+  mark(times.sunrise,false,true);mark(times.sunset,false,false);
+  const mr=getCachedMoonRiseSet(dt,camPos.lat,camPos.lon);
+  mark(mr.rise,true,true);mark(mr.set,true,false);
+}
 function renderUnifiedOverlayLoop() {
   requestAnimationFrame(renderUnifiedOverlayLoop);
-  const cv = document.getElementById('overlayCanvas');
-  if (cv) { cv.style.display = 'none'; }
-  if (!map || typeof map.project !== 'function') return;
-  if (mapMode !== 'vr') refreshPlanningLines(false);
+  const cv=document.getElementById('overlayCanvas');
+  if(cv){
+    cv.style.display=mapMode==='vr'?'block':'none';
+    if(mapMode==='vr') drawVRSkyOverlay();
+  }
+  if(!map||typeof map.project!=='function') return;
+  if(mapMode!=='vr') refreshPlanningLines(false);
   updateTerrainSightline();
-  const statusEl = document.getElementById('sightline-status');
-  if (statusEl) statusEl.textContent = sightlineStatus;
+  const statusEl=document.getElementById('sightline-status');
+  if(statusEl) statusEl.textContent=sightlineStatus;
 }
 
 </script>
