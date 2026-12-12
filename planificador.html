@@ -6,39 +6,37 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#050811">
-<title>Planificador Satélite 3D · AstroPhoto Suite</title>
+<title>Planificador Satélite 3D v6 · AstroPhoto Suite</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <script>
 !function(){"use strict";var w=Math.PI,i=Math.sin,c=Math.cos,o=Math.tan,a=Math.asin,d=Math.atan2,s=Math.acos,p=w/180,e=864e5,n=2440588,r=2451545;function m(t){return new Date((t+.5-n)*e)}function D(t){return t.valueOf()/e-.5+n-r}var u=23.4397*p;function f(t,n){return d(i(t)*c(u)-o(n)*i(u),c(t))}function P(t,n){return a(i(n)*c(u)+c(n)*i(u)*i(t))}function l(t,n,e){return d(i(t),c(t)*i(n)-o(e)*c(n))}function h(t,n,e){return a(i(n)*i(e)+c(n)*c(e)*c(t))}function M(t,n){return p*(280.16+360.9856235*t)-n}function y(t){return p*(357.5291+.98560028*t)}function b(t){return t+p*(1.9148*i(t)+.02*i(2*t)+3e-4*i(3*t))+102.9372*p+w}function g(t){t=b(y(t));return{dec:P(t,0),ra:f(t,0)}}function L(t,n,e){return 2451545+.0009+(t+e)/360+n+.0053*i(y(n))-.0069*i(2*b(y(n)))}var H={getPosition:function(t,n,e){var a=p*-e,e=p*n,n=D(t),t=g(n),a=M(n,a)-t.ra;return{azimuth:l(a,e,t.dec),altitude:h(a,e,t.dec)}},getTimes:function(t,n,e){var a=-e*p,r=n*p,u=Math.round(D(t)-.0009-a/(2*w)),o=L(0,u,a),s=g(o-2451545),c=function(t,n,e){return d(Math.sqrt(1-Math.pow((i(t)-i(n)*i(e))/(c(n)*c(e)),2)),(i(n)-i(t)*i(e))/(c(t)*c(e)))},f=function(t){var n=c(t*p,r,s.dec);return isNaN(n)?null:L(n,u,a)};return{solarNoon:m(o),nadir:m(o-.5),sunrise:m(f(-.833)),sunset:m(2*o-f(-.833)),goldenHourEnd:m(f(6)),goldenHour:m(2*o-f(6)),dawn:m(f(-6)),dusk:m(2*o-f(-6)),nauticalDawn:m(f(-12)),nauticalDusk:m(2*o-f(-12)),nightEnd:m(f(-18)),night:m(2*o-f(-18))}}};function v(t){var n=p*(134.963+13.064993*t),e=p*(93.272+13.22935*t),t=p*(218.316+13.176396*t)+6.289*p*i(n),e=5.128*p*i(e),n=385001-20905*c(n);return{ra:f(t,e),dec:P(t,e),dist:n}}H.getMoonPosition=function(t,n,e){var a=p*-e,r=p*n,u=D(t),e=v(u),n=M(u,a)-e.ra,t=h(n,r,e.dec),u=d(i(n),o(r)*c(e.dec)-i(e.dec)*c(n));return t+=((a=t)<0&&(a=0),2967e-7/Math.tan(a+.00312536/(a+.08901179))),{azimuth:l(n,r,e.dec),altitude:t,distance:e.dist,parallacticAngle:u}},H.getMoonIllumination=function(t){var n=D(t||new Date),e=g(n),a=v(n),r=149598e3,u=s(i(e.dec)*i(a.dec)+c(e.dec)*c(a.dec)*c(e.ra-a.ra)),o=d(r*i(u),a.dist-r*c(u)),t=d(c(e.dec)*i(e.ra-a.ra),i(e.dec)*c(a.dec)-c(e.dec)*i(a.dec)*c(e.ra-a.ra));return{fraction:(1+c(o))/2,phase:.5+.5*o*(t<0?-1:1)/w,angle:t}},window.SunCalc=H}();
 </script>
+
 <style>
   :root {
-    --bg: #050811; --glass: rgba(8, 13, 26, 0.52); --glass-strong: rgba(8, 13, 26, 0.80);
-    --border: rgba(255, 255, 255, 0.22); --accent: #38bdf8;
+    --bg: #050811; --glass: rgba(8, 13, 26, 0.50); --glass-strong: rgba(8, 13, 26, 0.80);
+    --border: rgba(255, 255, 255, 0.24); --accent: #38bdf8;
     --gold: #fbbf24; --green: #10b981; --danger: #f43f5e; --text: #f8fafc; --muted: #cbd5e1;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; -webkit-user-select: none; user-select: none; }
   html, body { width: 100%; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
-  #satMap { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; }
-  #mapLinesCanvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 10; pointer-events: none; }
-  #earth3dWrap { display: none; position: fixed; inset: 0; width: 100%; height: 100%; z-index: 14; background: #030712; }
-  #earth3dWrap.active { display: block; }
-  #sky3dCanvas { display: none; position: fixed; inset: 0; width: 100%; height: 100%; z-index: 16; pointer-events: none; }
-  #sky3dCanvas.active { display: block; }
+  #mainMap { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; }
+  #overlayCanvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 12; pointer-events: none; }
 
   .user-gps-dot { width: 16px; height: 16px; background: #2563eb; border: 2.5px solid #ffffff; border-radius: 50%; box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.45), 0 0 12px #3b82f6; animation: gpsPulse 2s infinite; }
   @keyframes gpsPulse { 0% { box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.65); } 70% { box-shadow: 0 0 0 14px rgba(37, 99, 235, 0); } 100% { box-shadow: 0 0 0 2px rgba(37, 99, 235, 0); } }
 
-  .hud-top { position: fixed; top: 8px; left: 8px; right: 8px; z-index: 35; display: flex; align-items: center; gap: 5px; }
-  .pill { background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: var(--text); padding: 7px 9px; border-radius: 11px; font-size: 0.73rem; font-weight: 700; text-decoration: none; cursor: pointer; white-space: nowrap; }
-  #placeSearch { flex: 1; min-width: 60px; background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(8px); color: #fff; padding: 7px 10px; border-radius: 11px; font-size: 0.76rem; outline: none; -webkit-user-select: text; user-select: text; }
+  .hud-top { position: fixed; top: 8px; left: 8px; right: 8px; z-index: 35; display: flex; align-items: center; gap: 4px; }
+  .pill { background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: var(--text); padding: 7px 8px; border-radius: 11px; font-size: 0.72rem; font-weight: 700; text-decoration: none; cursor: pointer; white-space: nowrap; }
+  .pill.active-btn { background: rgba(251, 191, 36, 0.85); color: #000; border-color: #fff; }
+  #placeSearch { flex: 1; min-width: 55px; background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(8px); color: #fff; padding: 7px 9px; border-radius: 11px; font-size: 0.75rem; outline: none; -webkit-user-select: text; user-select: text; }
 
   #tools-drawer { display: none; position: fixed; top: 48px; right: 8px; z-index: 40; width: 255px; background: var(--glass-strong); border: 1px solid var(--border); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-radius: 15px; padding: 10px; flex-direction: column; gap: 6px; box-shadow: 0 10px 28px rgba(0,0,0,0.6); }
   #tools-drawer.open { display: flex; }
   .drawer-btn { width: 100%; background: rgba(255,255,255,0.08); border: 1px solid var(--border); color: var(--text); padding: 8px 10px; border-radius: 10px; font-size: 0.74rem; font-weight: 700; text-align: left; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
   .drawer-btn.on { border-color: var(--gold); background: rgba(251, 191, 36, 0.22); color: var(--gold); }
 
-  .geo-strip { position: fixed; top: 46px; left: 8px; right: 8px; z-index: 25; background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(6px); border-radius: 11px; padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 0.7rem; }
+  .geo-strip { position: fixed; top: 46px; left: 8px; right: 8px; z-index: 25; background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(6px); border-radius: 11px; padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 0.69rem; }
 
   .side-box { display: none; position: fixed; top: 50%; transform: translateY(-50%); z-index: 30; background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(6px); border-radius: 14px; width: 36px; height: 185px; flex-direction: column; justify-content: space-between; align-items: center; padding: 6px 0; }
   .side-box.visible { display: flex; }
@@ -55,33 +53,30 @@
 
   .time-tape-wrap { position: relative; width: 100%; height: 42px; background: rgba(4, 8, 18, 0.55); border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; overflow: hidden; cursor: ew-resize; touch-action: pan-y; }
   #timeTapeCanvas { width: 100%; height: 100%; display: block; }
-  .leaflet-control-attribution, .maplibregl-ctrl-attrib { display: none !important; }
+  .maplibregl-ctrl-attrib { display: none !important; }
 </style>
 </head>
+
 <body>
 
-<div id="satMap"></div>
-<canvas id="mapLinesCanvas"></canvas>
-
-<div id="earth3dWrap">
-  <div id="earth3dMap" style="width:100%; height:100%;"></div>
-  <button onclick="aimEarthAtTarget()" style="position:fixed; top:84px; right:10px; z-index:32; background:rgba(8,13,26,0.68); border:1px solid rgba(255,255,255,0.28); color:#38bdf8; padding:6px 10px; border-radius:10px; font-size:0.71rem; font-weight:800; cursor:pointer;">🎯 Mirar Escena</button>
-</div>
-<canvas id="sky3dCanvas"></canvas>
+<div id="mainMap"></div>
+<canvas id="overlayCanvas"></canvas>
 
 <div class="hud-top">
   <a href="index.html" class="pill">← Suite</a>
   <input type="text" id="placeSearch" placeholder="🔍 Lugar..." onkeydown="if(event.key==='Enter') searchLocationPlan()">
   <button class="pill" style="color:#60a5fa;" onclick="centerOnBlueDot()" title="Ir a mi punto azul">🔵</button>
-  <button id="btn-drawer" class="pill" onclick="toggleToolsDrawer()">☰ Herramientas</button>
+  <button id="btn-2d3d" class="pill" onclick="toggleTilt2D3D()">🧊 3D</button>
+  <button id="btn-vr" class="pill" onclick="toggleGroundVR()">👁️ VR</button>
+  <button id="btn-drawer" class="pill" onclick="toggleToolsDrawer()">☰</button>
 </div>
 
 <div id="tools-drawer">
-  <div style="font-size:0.65rem; color:var(--muted); text-align:center; padding-bottom:2px;">Mantén pulsado: 📸 Cámara · Doble toque: 🎯 Escena</div>
+  <div style="font-size:0.65rem; color:var(--gold); text-align:center; padding-bottom:2px;">Planificador 3D v6.0 · Mantén pulsado: 📸 · Doble toque: 🎯</div>
   <button class="drawer-btn" onclick="bringCamToBlueDot()"><span>📸 Traer Cámara a mi GPS</span><span>🔵</span></button>
   <button class="drawer-btn" onclick="swapPins()"><span>⇄ Invertir Cámara y Escena</span><span>🔄</span></button>
   <button id="btn-raymode" class="drawer-btn" onclick="toggleConeMode()"><span>📐 Cono Óptico Real (0.53°)</span><span id="cone-state">OFF</span></button>
-  <button id="btn-tripod" class="drawer-btn" onclick="toggleHorizonView()"><span>👁️ Vista VR 3D (Suelo + Edificios)</span><span id="vr-state">OFF</span></button>
+  <button class="drawer-btn" onclick="aimCameraAtTarget()"><span>🎯 Apuntar Cámara a Escena</span><span>🧭</span></button>
 </div>
 
 <div class="geo-strip">
@@ -101,7 +96,7 @@
   <div class="bar-card">
     <div class="row-flex" style="margin-bottom:4px;">
       <span>🔭 <strong id="focal-lbl" style="color:var(--accent);">35 mm</strong> <span id="fov-lbl" style="color:var(--muted);">(FOV 54°)</span></span>
-      <span id="sun-times-mini" style="color:var(--gold); font-size:0.65rem;">🌅 --:-- · 🌇 --:-- · 🌌 --:--</span>
+      <span id="sun-times-mini" style="color:var(--gold); font-size:0.64rem;">🌅 --:-- · 🌇 --:-- · 🌌 --:--</span>
     </div>
     <div class="row-flex">
       <span style="font-size:0.62rem; color:var(--muted);">8mm</span>
@@ -112,8 +107,7 @@
 
   <div class="bar-card">
     <div class="row-flex" style="margin-bottom:5px;">
-      <input type="date" id="planDate" style="background:rgba(4,7,14,0.7); border:1px solid var(--border); color:#fff; padding:2px 6px; border-radius:7px; font-size:0.71rem;" onchange="onDateInputChange()">
-      <strong id="time-lbl" style="color:var(--gold); font-size:0.75rem;">--:--</strong>
+      <input type="datetime-local" id="planDateTime" style="background:rgba(4,7,14,0.75); border:1px solid var(--border); color:#fff; padding:2px 6px; border-radius:7px; font-size:0.71rem;" onchange="onDateTimePickerChange()">
       <button class="pin-btn" style="color:var(--green);" onclick="resetToNow()">AHORA</button>
     </div>
     <div id="timeTapeWrap" class="time-tape-wrap">
@@ -121,6 +115,7 @@
     </div>
   </div>
 </div>
+
 <script>
 let myBlueGps = null;
 let baseCamPos = { lat: 37.3620, lon: -4.8490 };
@@ -128,31 +123,15 @@ let camPos = { lat: 37.3620, lon: -4.8490 };
 let targetPos = { lat: 37.3665, lon: -4.8435 };
 let lateralOffsetMeters = 0;
 let currentTimeMs = Date.now();
-let horizonViewActive = false, realConeMode = false, currentFocal = 35;
+let mapMode = '2d'; // '2d' | '3d' | 'vr'
+let realConeMode = false, currentFocal = 35;
 
 let map = null, camMarker = null, targetMarker = null, blueDotMarker = null;
-let map3dEarth = null, earthReady = false;
 
-(function bootPlannerSuite() {
+(function bootUnifiedMap3D() {
   initTimeTapeTouch();
   startBlueDotGPS();
-  requestAnimationFrame(renderMapLinesLoop);
-
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = ["https:/", "/unpkg.", "com/leaflet@1.9.4/", "dist/leaflet.css"].join("");
-  document.head.appendChild(link);
-
-  const script = document.createElement('script');
-  script.src = ["https:/", "/unpkg.", "com/leaflet@1.9.4/", "dist/leaflet.js"].join("");
-  script.onload = () => initSatelliteMap();
-  script.onerror = () => {
-    const backup = document.createElement('script');
-    backup.src = ["https:/", "/cdnjs.cloudflare.", "com/ajax/libs/leaflet/1.9.4/", "leaflet.min.js"].join("");
-    backup.onload = () => initSatelliteMap();
-    document.head.appendChild(backup);
-  };
-  document.head.appendChild(script);
+  requestAnimationFrame(renderUnifiedOverlayLoop);
 
   const mlCss = document.createElement('link');
   mlCss.rel = 'stylesheet';
@@ -161,7 +140,7 @@ let map3dEarth = null, earthReady = false;
 
   const mlJs = document.createElement('script');
   mlJs.src = ["https:/", "/unpkg.", "com/maplibre-gl@4.7.1/", "dist/maplibre-gl.js"].join("");
-  mlJs.onload = () => { earthReady = true; };
+  mlJs.onload = () => initUnifiedScene();
   document.head.appendChild(mlJs);
 })();
 
@@ -186,48 +165,86 @@ function initTimeTapeTouch() {
 
 function getActiveDateTime() { return new Date(currentTimeMs); }
 
-function onDateInputChange() {
-  const val = document.getElementById('planDate').value;
+function onDateTimePickerChange() {
+  const val = document.getElementById('planDateTime').value;
   if (!val) return;
-  const cur = new Date(currentTimeMs);
-  const parts = val.split('-').map(Number);
-  const next = new Date(parts.at(0), parts.at(1) - 1, parts.at(2), cur.getHours(), cur.getMinutes(), 0);
-  currentTimeMs = next.getTime();
-  updatePlannerAll();
+  const parsed = new Date(val);
+  if (!isNaN(parsed.getTime())) { currentTimeMs = parsed.getTime(); updatePlannerAll(); }
 }
-function initSatelliteMap() {
-  if (map) return;
-  const satUrl = ["https:/", "/server.arcgisonline.", "com/ArcGIS/rest/services/", "World_Imagery/MapServer/tile/{z}/{y}/{x}"].join("");
-  const lblUrl = ["https:/", "/services.arcgisonline.", "com/ArcGIS/rest/services/", "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"].join("");
+
+function initUnifiedScene() {
+  if (map || typeof maplibregl === 'undefined') return;
+  const hSat = ["server.arcgisonline", "com"].join(".");
+  const hLbl = ["services.arcgisonline", "com"].join(".");
+  const hDem = ["s3.amazonaws", "com"].join(".");
+  const hOfm = ["tiles.openfree", "map.org"].join(".");
+
   const startLat = myBlueGps ? myBlueGps.lat : camPos.lat;
   const startLon = myBlueGps ? myBlueGps.lon : camPos.lon;
 
-  map = L.map('satMap', { zoomControl: false, doubleClickZoom: false }).setView(new Array(startLat, startLon), 15);
-  L.tileLayer(satUrl, { maxZoom: 19 }).addTo(map);
-  L.tileLayer(lblUrl, { maxZoom: 19, opacity: 0.85 }).addTo(map);
+  map = new maplibregl.Map({
+    container: 'mainMap',
+    style: {
+      version: 8,
+      sources: {
+        'sat': { type: 'raster', tiles: new Array("https://" + hSat + "/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"), tileSize: 256, maxzoom: 19 },
+        'lbl': { type: 'raster', tiles: new Array("https://" + hLbl + "/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"), tileSize: 256, maxzoom: 19 },
+        'dem': { type: 'raster-dem', tiles: new Array("https://" + hDem + "/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"), encoding: 'terrarium', tileSize: 256, maxzoom: 15 },
+        'buildings-src': { type: 'vector', url: "https://" + hOfm + "/planet" }
+      },
+      layers: new Array(
+        { id: 'sat-layer', type: 'raster', source: 'sat' },
+        { id: 'lbl-layer', type: 'raster', source: 'lbl', paint: { 'raster-opacity': 0.85 } },
+        {
+          id: '3d-buildings',
+          source: 'buildings-src',
+          'source-layer': 'building',
+          type: 'fill-extrusion',
+          minzoom: 13,
+          paint: {
+            'fill-extrusion-color': '#cbd5e1',
+            'fill-extrusion-height': new Array('coalesce', new Array('get', 'render_height'), 9),
+            'fill-extrusion-base': new Array('coalesce', new Array('get', 'render_min_height'), 0),
+            'fill-extrusion-opacity': 0.85
+          }
+        }
+      )
+    },
+    center: new Array(startLon, startLat),
+    zoom: 15.5, pitch: 0, bearing: 0, maxPitch: 85, antialias: true, doubleClickZoom: false
+  });
 
-  const blueIcon = L.divIcon({ html: '<div class="user-gps-dot"></div>', className: '', iconSize: new Array(16, 16), iconAnchor: new Array(8, 8) });
-  blueDotMarker = L.marker(new Array(startLat, startLon), { icon: blueIcon, zIndexOffset: 900 }).addTo(map);
-
-  const camIcon = L.divIcon({ html: '<div style="background:rgba(16,185,129,0.88);color:#000;border:2px solid #fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 0 10px #10b981;">📸</div>', className: '', iconSize: new Array(28, 28), iconAnchor: new Array(14, 14) });
-  camMarker = L.marker(new Array(camPos.lat, camPos.lon), { icon: camIcon, draggable: true, zIndexOffset: 1000 }).addTo(map);
-
-  const tgtIcon = L.divIcon({ html: '<div style="background:rgba(244,63,94,0.88);color:#fff;border:2px solid #fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 0 10px #f43f5e;">🎯</div>', className: '', iconSize: new Array(28, 28), iconAnchor: new Array(14, 14) });
-  targetMarker = L.marker(new Array(targetPos.lat, targetPos.lon), { icon: tgtIcon, draggable: true, zIndexOffset: 1000 }).addTo(map);
-
-  camMarker.on('drag', e => { const ll = e.target.getLatLng(); setCameraPinLatLng(ll.lat, ll.lng); });
-  targetMarker.on('drag', e => { const ll = e.target.getLatLng(); setTargetPinLatLng(ll.lat, ll.lng); });
-  map.on('dblclick', e => { if (navigator.vibrate) navigator.vibrate(25); setTargetPinLatLng(e.latlng.lat, e.latlng.lng); });
-  setupMapLongPressCamera();
-  map.on('click', () => document.getElementById('tools-drawer').classList.remove('open'));
-
-  setTimeout(() => { if (map) map.invalidateSize(); }, 120);
-  setTimeout(() => { if (map) map.invalidateSize(); }, 650);
-  updatePlannerAll();
+  map.on('load', () => {
+    if (map.setSky) map.setSky({ 'sky-color': '#030712', 'sky-horizon-blend': 0.25, 'horizon-color': '#1e293b', 'horizon-fog-blend': 0.4, 'fog-color': '#050811', 'fog-ground-blend': 0.08 });
+    createSceneMarkers(startLat, startLon);
+    setupMapGestures();
+    updatePlannerAll();
+  });
 }
 
-function setupMapLongPressCamera() {
-  const el = document.getElementById('satMap');
+function createSceneMarkers(startLat, startLon) {
+  const blueEl = document.createElement('div');
+  blueEl.innerHTML = '<div class="user-gps-dot"></div>';
+  blueDotMarker = new maplibregl.Marker({ element: blueEl, anchor: 'center' }).setLngLat(new Array(startLon, startLat)).addTo(map);
+
+  const camEl = document.createElement('div');
+  camEl.innerHTML = '<div style="background:rgba(16,185,129,0.9);color:#000;border:2px solid #fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 0 10px #10b981;">📸</div>';
+  camMarker = new maplibregl.Marker({ element: camEl, anchor: 'center', draggable: true }).setLngLat(new Array(camPos.lon, camPos.lat)).addTo(map);
+
+  const tgtEl = document.createElement('div');
+  tgtEl.innerHTML = '<div style="background:rgba(244,63,94,0.9);color:#fff;border:2px solid #fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 0 10px #f43f5e;">🎯</div>';
+  targetMarker = new maplibregl.Marker({ element: tgtEl, anchor: 'center', draggable: true }).setLngLat(new Array(targetPos.lon, targetPos.lat)).addTo(map);
+
+  camMarker.on('drag', () => { const ll = camMarker.getLngLat(); setCameraPinLatLng(ll.lat, ll.lng); });
+  targetMarker.on('drag', () => { const ll = targetMarker.getLngLat(); setTargetPinLatLng(ll.lat, ll.lng); });
+}
+
+function setupMapGestures() {
+  map.on('dblclick', e => { if (navigator.vibrate) navigator.vibrate(25); setTargetPinLatLng(e.lngLat.lat, e.lngLat.lng); });
+  map.on('click', () => document.getElementById('tools-drawer').classList.remove('open'));
+  map.on('contextmenu', e => setCameraPinLatLng(e.lngLat.lat, e.lngLat.lng));
+
+  const el = document.getElementById('mainMap');
   let holdTimer = null, startPt = null;
   const cancelHold = () => { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } };
   el.addEventListener('touchstart', e => {
@@ -235,7 +252,7 @@ function setupMapLongPressCamera() {
     const t = e.touches[0]; startPt = { x: t.clientX, y: t.clientY };
     holdTimer = setTimeout(() => {
       if (!map) return;
-      const ll = map.containerPointToLatLng(L.point(startPt.x, startPt.y));
+      const ll = map.unproject(new Array(startPt.x, startPt.y));
       if (navigator.vibrate) navigator.vibrate(45);
       setCameraPinLatLng(ll.lat, ll.lng);
     }, 550);
@@ -246,20 +263,22 @@ function setupMapLongPressCamera() {
     if (Math.hypot(t.clientX - startPt.x, t.clientY - startPt.y) > 10) cancelHold();
   }, { passive: true });
   el.addEventListener('touchend', cancelHold);
-  map.on('contextmenu', e => setCameraPinLatLng(e.latlng.lat, e.latlng.lng));
 }
 
 function setCameraPinLatLng(lat, lon) {
   baseCamPos = { lat, lon }; camPos = { lat, lon }; lateralOffsetMeters = 0;
   document.getElementById('latShiftSlider').value = 0; document.getElementById('lat-shift-val').innerText = '0m';
-  if (camMarker) camMarker.setLatLng(new Array(lat, lon));
+  if (camMarker) camMarker.setLngLat(new Array(lon, lat));
+  if (mapMode === 'vr') aimCameraAtTarget();
   updatePlannerAll();
 }
 
 function setTargetPinLatLng(lat, lon) {
   targetPos = { lat, lon };
-  if (targetMarker) targetMarker.setLatLng(new Array(lat, lon));
-  applyLateralOffset(); updatePlannerAll();
+  if (targetMarker) targetMarker.setLngLat(new Array(lon, lat));
+  applyLateralOffset();
+  if (mapMode === 'vr') aimCameraAtTarget();
+  updatePlannerAll();
 }
 
 function startBlueDotGPS() {
@@ -267,20 +286,21 @@ function startBlueDotGPS() {
   let centeredOnce = false;
   const applyFix = p => {
     myBlueGps = { lat: p.coords.latitude, lon: p.coords.longitude };
-    if (blueDotMarker) blueDotMarker.setLatLng(new Array(myBlueGps.lat, myBlueGps.lon));
-    if (!centeredOnce && map) { centeredOnce = true; map.invalidateSize(); map.setView(new Array(myBlueGps.lat, myBlueGps.lon), 15); }
+    if (blueDotMarker) blueDotMarker.setLngLat(new Array(myBlueGps.lon, myBlueGps.lat));
+    if (!centeredOnce && map) { centeredOnce = true; map.flyTo({ center: new Array(myBlueGps.lon, myBlueGps.lat), zoom: 16 }); }
   };
   navigator.geolocation.getCurrentPosition(applyFix, () => {}, { enableHighAccuracy: true, timeout: 6000 });
   navigator.geolocation.watchPosition(applyFix, () => {}, { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 });
 }
 
-function centerOnBlueDot() { if (myBlueGps && map) { map.invalidateSize(); map.setView(new Array(myBlueGps.lat, myBlueGps.lon), 16); } else startBlueDotGPS(); }
+function centerOnBlueDot() { if (myBlueGps && map) map.flyTo({ center: new Array(myBlueGps.lon, myBlueGps.lat), zoom: 16.5 }); else startBlueDotGPS(); }
+
 function toggleToolsDrawer() { document.getElementById('tools-drawer').classList.toggle('open'); }
 
 function bringCamToBlueDot() {
   if (!myBlueGps) return;
   setCameraPinLatLng(myBlueGps.lat, myBlueGps.lon);
-  if (map) map.setView(new Array(myBlueGps.lat, myBlueGps.lon), 15);
+  if (map) map.flyTo({ center: new Array(myBlueGps.lon, myBlueGps.lat), zoom: 16 });
   document.getElementById('tools-drawer').classList.remove('open');
 }
 
@@ -290,15 +310,49 @@ function toggleConeMode() {
   document.getElementById('cone-state').innerText = realConeMode ? 'ON' : 'OFF';
 }
 
-function toggleHorizonView() {
-  horizonViewActive = !horizonViewActive;
-  document.getElementById('btn-tripod').classList.toggle('on', horizonViewActive);
-  document.getElementById('vr-state').innerText = horizonViewActive ? 'ON' : 'OFF';
-  document.getElementById('earth3dWrap').classList.toggle('active', horizonViewActive);
-  document.getElementById('sky3dCanvas').classList.toggle('active', horizonViewActive);
-  document.getElementById('left-trim-wrap').classList.toggle('visible', horizonViewActive);
-  document.getElementById('tools-drawer').classList.remove('open');
-  initOrSyncEarth3D();
+function toggleTilt2D3D() {
+  if (!map) return;
+  if (mapMode === '3d') {
+    mapMode = '2d';
+    document.getElementById('btn-2d3d').classList.remove('active-btn');
+    document.getElementById('btn-vr').classList.remove('active-btn');
+    document.getElementById('left-trim-wrap').classList.remove('visible');
+    if (map.setTerrain) map.setTerrain(null);
+    map.easeTo({ pitch: 0, bearing: 0, duration: 500 });
+  } else {
+    mapMode = '3d';
+    document.getElementById('btn-2d3d').classList.add('active-btn');
+    document.getElementById('btn-vr').classList.remove('active-btn');
+    document.getElementById('left-trim-wrap').classList.remove('visible');
+    if (map.setTerrain) map.setTerrain({ source: 'dem', exaggeration: 1.4 });
+    map.easeTo({ pitch: 60, zoom: Math.max(map.getZoom(), 16), duration: 600 });
+  }
+}
+
+function toggleGroundVR() {
+  if (!map) return;
+  if (mapMode === 'vr') {
+    mapMode = '2d';
+    document.getElementById('btn-vr').classList.remove('active-btn');
+    document.getElementById('btn-2d3d').classList.remove('active-btn');
+    document.getElementById('left-trim-wrap').classList.remove('visible');
+    if (map.setTerrain) map.setTerrain(null);
+    map.easeTo({ pitch: 0, bearing: 0, zoom: 15.5, duration: 500 });
+  } else {
+    mapMode = 'vr';
+    document.getElementById('btn-vr').classList.add('active-btn');
+    document.getElementById('btn-2d3d').classList.remove('active-btn');
+    document.getElementById('left-trim-wrap').classList.add('visible');
+    if (map.setTerrain) map.setTerrain({ source: 'dem', exaggeration: 1.5 });
+    aimCameraAtTarget();
+  }
+}
+
+function aimCameraAtTarget() {
+  if (!map) return;
+  const geo = getGeodesicInfo(camPos.lat, camPos.lon, targetPos.lat, targetPos.lon);
+  const zoomEq = Math.max(13, Math.min(18.5, 16.2 + Math.log2(54 / getHorizontalFOVDeg(currentFocal))));
+  map.jumpTo({ center: new Array(camPos.lon, camPos.lat), bearing: geo.az, pitch: 84, zoom: zoomEq });
 }
 
 function resetToNow() { currentTimeMs = Date.now(); updatePlannerAll(); }
@@ -307,13 +361,15 @@ function applyLateralOffset() {
   const geo = getGeodesicInfo(baseCamPos.lat, baseCamPos.lon, targetPos.lat, targetPos.lon);
   const shifted = destPoint(baseCamPos.lat, baseCamPos.lon, (geo.az + 90) % 360, lateralOffsetMeters / 1000);
   camPos = { lat: shifted.at(0), lon: shifted.at(1) };
-  if (camMarker) camMarker.setLatLng(new Array(camPos.lat, camPos.lon));
+  if (camMarker) camMarker.setLngLat(new Array(camPos.lon, camPos.lat));
 }
 
 function onLateralShift(val) {
   lateralOffsetMeters = parseFloat(val) || 0;
   document.getElementById('lat-shift-val').innerText = `${lateralOffsetMeters > 0 ? '+' : ''}${lateralOffsetMeters.toFixed(1)}m`;
-  applyLateralOffset(); updatePlannerAll();
+  applyLateralOffset();
+  if (mapMode === 'vr') aimCameraAtTarget();
+  updatePlannerAll();
 }
 
 function onFocalSlider(v) {
@@ -321,8 +377,8 @@ function onFocalSlider(v) {
   const fov = getHorizontalFOVDeg(currentFocal);
   document.getElementById('focal-lbl').innerText = `${currentFocal < 20 ? currentFocal.toFixed(1) : Math.round(currentFocal)} mm`;
   document.getElementById('fov-lbl').innerText = `(FOV ${Math.round(fov)}°)`;
-  if (horizonViewActive) aimEarthAtTarget();
-  else if (map) map.setZoom(Math.max(11, Math.min(19, Math.round(14 + Math.log2(currentFocal / 35)))));
+  if (mapMode === 'vr') aimCameraAtTarget();
+  else if (map) map.jumpTo({ zoom: Math.max(11, Math.min(19, 15 + Math.log2(currentFocal / 35))) });
 }
 
 function getHorizontalFOVDeg(ff) { return 2 * Math.atan(36 / (2 * ff)) * 180 / Math.PI; }
@@ -330,8 +386,8 @@ function getHorizontalFOVDeg(ff) { return 2 * Math.atan(36 / (2 * ff)) * 180 / M
 function swapPins() {
   const tmp = { ...camPos }; baseCamPos = { ...targetPos }; camPos = { ...targetPos }; targetPos = tmp;
   lateralOffsetMeters = 0; document.getElementById('latShiftSlider').value = 0; document.getElementById('lat-shift-val').innerText = '0m';
-  if (camMarker) camMarker.setLatLng(new Array(camPos.lat, camPos.lon));
-  if (targetMarker) targetMarker.setLatLng(new Array(targetPos.lat, targetPos.lon));
+  if (camMarker) camMarker.setLngLat(new Array(camPos.lon, camPos.lat));
+  if (targetMarker) targetMarker.setLngLat(new Array(targetPos.lon, targetPos.lat));
   document.getElementById('tools-drawer').classList.remove('open'); updatePlannerAll();
 }
 
@@ -341,7 +397,7 @@ async function searchLocationPlan() {
   try {
     const url = ["https:/", "/nominatim.openstreet", "map.org/search?format=json&limit=1&q=", encodeURIComponent(q)].join("");
     const res = await fetch(url); const list = await res.json();
-    if (list && list.length > 0) { const item = list.at(0); if (map) map.setView(new Array(parseFloat(item.lat), parseFloat(item.lon)), 15); }
+    if (list && list.length > 0) { const item = list.at(0); if (map) map.flyTo({ center: new Array(parseFloat(item.lon), parseFloat(item.lat)), zoom: 16 }); }
   } catch (e) {}
 }
 
@@ -414,11 +470,12 @@ function drawTimeTape() {
   ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2.2;
   ctx.beginPath(); ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h); ctx.stroke();
 }
+
 function updatePlannerAll() {
   const dt = getActiveDateTime();
   const yyyy = dt.getFullYear(), mm = String(dt.getMonth() + 1).padStart(2, '0'), dd = String(dt.getDate()).padStart(2, '0');
-  document.getElementById('planDate').value = `${yyyy}-${mm}-${dd}`;
-  document.getElementById('time-lbl').innerText = fmtTime(dt);
+  const hh = String(dt.getHours()).padStart(2, '0'), mi = String(dt.getMinutes()).padStart(2, '0');
+  document.getElementById('planDateTime').value = `${yyyy}-${mm}-${dd}T${hh}:${mi}`;
   drawTimeTape();
 
   const geo = getGeodesicInfo(camPos.lat, camPos.lon, targetPos.lat, targetPos.lon);
@@ -433,113 +490,6 @@ function updatePlannerAll() {
 
   document.getElementById('astro-quick').innerText = `☀️ ${sunAz.toFixed(0)}°/${sunEl.toFixed(0)}° · 🌙 ${Math.round(illum.fraction * 100)}%`;
   document.getElementById('sun-times-mini').innerText = `🌅 ${fmtTime(times.sunrise)} · 🌇 ${fmtTime(times.sunset)} · 🌌 ${fmtTime(times.night)}`;
-
-  if (horizonViewActive) drawHorizonSimulation();
-}
-
-function renderMapLinesLoop() {
-  requestAnimationFrame(renderMapLinesLoop);
-  const cv = document.getElementById('mapLinesCanvas');
-  if (!cv) return;
-  if (cv.width !== window.innerWidth || cv.height !== window.innerHeight) { cv.width = window.innerWidth; cv.height = window.innerHeight; }
-  const ctx = cv.getContext('2d'), w = cv.width, h = cv.height;
-  ctx.clearRect(0, 0, w, h);
-  if (!map || horizonViewActive) return;
-
-  const pCam = map.latLngToContainerPoint(L.latLng(camPos.lat, camPos.lon));
-  const pTgt = map.latLngToContainerPoint(L.latLng(targetPos.lat, targetPos.lon));
-  const rayLen = Math.max(w, h) * 0.85;
-
-  const dt = getActiveDateTime();
-  const sun = SunCalc.getPosition(dt, camPos.lat, camPos.lon), sunAz = ((sun.azimuth * 180 / Math.PI) + 180 + 360) % 360;
-  const moon = SunCalc.getMoonPosition(dt, camPos.lat, camPos.lon), moonAz = ((moon.azimuth * 180 / Math.PI) + 180 + 360) % 360;
-  const gc = raDecToHorizontal(dt, 17.761, -29.008, camPos.lat, camPos.lon);
-  const times = SunCalc.getTimes(dt, camPos.lat, camPos.lon);
-  const moonRS = getMoonRiseSet(dt, camPos.lat, camPos.lon);
-
-  const drawRay = (azDeg, color, fillRgba, width, dash, label, isCone) => {
-    if (isNaN(azDeg)) return;
-    const rad = azDeg * Math.PI / 180, dx = Math.sin(rad), dy = -Math.cos(rad);
-    ctx.save();
-    if (isCone && realConeMode) {
-      const half = (0.53 / 2) * Math.PI / 180;
-      const x1 = pCam.x + Math.sin(rad - half) * rayLen, y1 = pCam.y - Math.cos(rad - half) * rayLen;
-      const x2 = pCam.x + Math.sin(rad + half) * rayLen, y2 = pCam.y - Math.cos(rad + half) * rayLen;
-      ctx.fillStyle = fillRgba; ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = color; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(x1, y1); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(x2, y2); ctx.stroke();
-    } else {
-      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash);
-      ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(pCam.x + dx * rayLen, pCam.y + dy * rayLen); ctx.stroke();
-    }
-    if (label) { ctx.fillStyle = color; ctx.font = '800 11px system-ui'; ctx.fillText(label, pCam.x + dx * 120 + 5, pCam.y + dy * 120 - 4); }
-    ctx.restore();
-  };
-
-  ctx.save(); ctx.strokeStyle = '#10b981'; ctx.lineWidth = 3; ctx.setLineDash(new Array(6, 5));
-  ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(pTgt.x, pTgt.y); ctx.stroke(); ctx.restore();
-
-  if (times.sunrise && !isNaN(times.sunrise.getTime())) drawRay(((SunCalc.getPosition(times.sunrise, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#fde047', '', 1.8, new Array(4, 4), `🌅 ${fmtTime(times.sunrise)}`, false);
-  if (times.sunset && !isNaN(times.sunset.getTime())) drawRay(((SunCalc.getPosition(times.sunset, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#fb923c', '', 1.8, new Array(4, 4), `🌇 ${fmtTime(times.sunset)}`, false);
-  if (moonRS.rise) drawRay(((SunCalc.getMoonPosition(moonRS.rise, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#7dd3fc', '', 1.8, new Array(3, 5), `🌒 ${fmtTime(moonRS.rise)}`, false);
-  if (moonRS.set) drawRay(((SunCalc.getMoonPosition(moonRS.set, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#818cf8', '', 1.8, new Array(3, 5), `🌘 ${fmtTime(moonRS.set)}`, false);
-
-  drawRay(gc.az, '#c084fc', '', 2.2, new Array(2, 6), '🌌', false);
-  drawRay(moonAz, '#38bdf8', 'rgba(56, 189, 248, 0.28)', 3, new Array(), `🌙 ${moonAz.toFixed(0)}°`, true);
-  drawRay(sunAz, '#fbbf24', 'rgba(251, 191, 36, 0.28)', 3.4, new Array(), `☀️ ${sunAz.toFixed(0)}°`, true);
-}
-function aimEarthAtTarget() {
-  if (!map3dEarth) return;
-  const geo = getGeodesicInfo(camPos.lat, camPos.lon, targetPos.lat, targetPos.lon);
-  const zoomEq = Math.max(13, Math.min(18.5, 15.5 + Math.log2(54 / getHorizontalFOVDeg(currentFocal))));
-  map3dEarth.jumpTo({ center: new Array(camPos.lon, camPos.lat), bearing: geo.az, pitch: 84, zoom: zoomEq });
-  drawHorizonSimulation();
-}
-
-function initOrSyncEarth3D() {
-  if (!horizonViewActive) return;
-  if (!map3dEarth && earthReady && typeof maplibregl !== 'undefined') {
-    const hSat = ["server.arcgisonline", "com"].join(".");
-    const hDem = ["s3.amazonaws", "com"].join(".");
-    const hOfm = ["tiles.openfree", "map.org"].join(".");
-    map3dEarth = new maplibregl.Map({
-      container: 'earth3dMap',
-      style: {
-        version: 8,
-        sources: {
-          'sat': { type: 'raster', tiles: new Array("https://" + hSat + "/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"), tileSize: 256, maxzoom: 19 },
-          'dem': { type: 'raster-dem', tiles: new Array("https://" + hDem + "/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"), encoding: 'terrarium', tileSize: 256, maxzoom: 15 },
-          'openmaptiles': { type: 'vector', url: "https://" + hOfm + "/planet" }
-        },
-        terrain: { source: 'dem', exaggeration: 1.5 },
-        layers: new Array(
-          { id: 'sat-l', type: 'raster', source: 'sat' },
-          {
-            id: '3d-buildings',
-            source: 'openmaptiles',
-            'source-layer': 'building',
-            type: 'fill-extrusion',
-            minzoom: 13,
-            paint: {
-              'fill-extrusion-color': '#cbd5e1',
-              'fill-extrusion-height': new Array('coalesce', new Array('get', 'render_height'), 8),
-              'fill-extrusion-base': new Array('coalesce', new Array('get', 'render_min_height'), 0),
-              'fill-extrusion-opacity': 0.82
-            }
-          }
-        )
-      },
-      center: new Array(camPos.lon, camPos.lat), zoom: 16, pitch: 84, maxPitch: 85, antialias: true
-    });
-    map3dEarth.on('load', () => {
-      if (map3dEarth.setSky) map3dEarth.setSky({ 'sky-color': '#030712', 'sky-horizon-blend': 0.25, 'horizon-color': '#1e293b', 'horizon-fog-blend': 0.4, 'fog-color': '#050811', 'fog-ground-blend': 0.08 });
-      aimEarthAtTarget();
-    });
-    map3dEarth.on('move rotate pitch zoom', () => { if (horizonViewActive) drawHorizonSimulation(); });
-  } else if (map3dEarth) {
-    setTimeout(() => { map3dEarth.resize(); aimEarthAtTarget(); }, 60);
-  }
 }
 
 const GALACTIC_BAND = new Array(
@@ -550,48 +500,97 @@ const GALACTIC_BAND = new Array(
   { ra: 21.1, dec: 44.0 }, { ra: 22.3, dec: 54.0 }, { ra: 23.6, dec: 59.5 }
 );
 
-function drawHorizonSimulation() {
-  const cv = document.getElementById('sky3dCanvas');
-  cv.width = window.innerWidth; cv.height = window.innerHeight;
+function renderUnifiedOverlayLoop() {
+  requestAnimationFrame(renderUnifiedOverlayLoop);
+  const cv = document.getElementById('overlayCanvas');
+  if (!cv) return;
+  if (cv.width !== window.innerWidth || cv.height !== window.innerHeight) { cv.width = window.innerWidth; cv.height = window.innerHeight; }
   const ctx = cv.getContext('2d'), w = cv.width, h = cv.height;
   ctx.clearRect(0, 0, w, h);
+  if (!map) return;
 
-  const dt = getActiveDateTime(), geo = getGeodesicInfo(camPos.lat, camPos.lon, targetPos.lat, targetPos.lon);
-  const viewBearing = map3dEarth ? ((map3dEarth.getBearing() + 360) % 360) : geo.az;
-  const viewPitch = map3dEarth ? map3dEarth.getPitch() : 84;
-  const hFov = getHorizontalFOVDeg(currentFocal), pxPerDeg = w / hFov;
-  const horizonY = h * (0.42 + ((90 - viewPitch) / 90) * 0.48);
+  const dt = getActiveDateTime();
+  const geo = getGeodesicInfo(camPos.lat, camPos.lon, targetPos.lat, targetPos.lon);
+  const sun = SunCalc.getPosition(dt, camPos.lat, camPos.lon), sunAz = ((sun.azimuth * 180 / Math.PI) + 180 + 360) % 360, sunEl = sun.altitude * 180 / Math.PI;
+  const moon = SunCalc.getMoonPosition(dt, camPos.lat, camPos.lon), moonAz = ((moon.azimuth * 180 / Math.PI) + 180 + 360) % 360, moonEl = moon.altitude * 180 / Math.PI;
+  const gc = raDecToHorizontal(dt, 17.761, -29.008, camPos.lat, camPos.lon);
+  const times = SunCalc.getTimes(dt, camPos.lat, camPos.lon);
+  const moonRS = getMoonRiseSet(dt, camPos.lat, camPos.lon);
 
-  const times = SunCalc.getTimes(dt, camPos.lat, camPos.lon), moonRS = getMoonRiseSet(dt, camPos.lat, camPos.lon);
-  const drawGroundAxis = (azDeg, color, label) => {
-    if (isNaN(azDeg)) return;
-    let dAz = azDeg - viewBearing; if (dAz > 180) dAz -= 360; if (dAz < -180) dAz += 360;
-    if (Math.abs(dAz) > hFov * 0.7) return;
-    const x = (w / 2) + dAz * pxPerDeg;
-    ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.setLineDash(new Array(5, 5));
-    ctx.beginPath(); ctx.moveTo(x, horizonY); ctx.lineTo(x, h); ctx.stroke();
-    ctx.fillStyle = color; ctx.font = '800 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText(label, x, horizonY + 16); ctx.restore();
-  };
+  if (mapMode !== 'vr') {
+    const pCam = map.project(new Array(camPos.lon, camPos.lat));
+    const pTgt = map.project(new Array(targetPos.lon, targetPos.lat));
+    const bearing = map.getBearing() || 0;
+    const pitchFactor = Math.max(0.3, Math.cos((map.getPitch() || 0) * Math.PI / 180));
+    const rayLen = Math.max(w, h) * 0.85;
 
-  drawGroundAxis(geo.az, '#10b981', `🎯 Escena ${geo.az.toFixed(1)}°`);
-  if (times.sunrise && !isNaN(times.sunrise.getTime())) drawGroundAxis(((SunCalc.getPosition(times.sunrise, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#fde047', `🌅 ${fmtTime(times.sunrise)}`);
-  if (times.sunset && !isNaN(times.sunset.getTime())) drawGroundAxis(((SunCalc.getPosition(times.sunset, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#fb923c', `🌇 ${fmtTime(times.sunset)}`);
-  if (moonRS.rise) drawGroundAxis(((SunCalc.getMoonPosition(moonRS.rise, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#7dd3fc', `🌒 ${fmtTime(moonRS.rise)}`);
-  if (moonRS.set) drawGroundAxis(((SunCalc.getMoonPosition(moonRS.set, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#818cf8', `🌘 ${fmtTime(moonRS.set)}`);
+    const drawMapRay = (azDeg, color, fillRgba, width, dash, label, isCone) => {
+      if (isNaN(azDeg)) return;
+      const rad = (azDeg - bearing) * Math.PI / 180, dx = Math.sin(rad), dy = -Math.cos(rad) * pitchFactor;
+      ctx.save();
+      if (isCone && realConeMode) {
+        const half = (0.53 / 2) * Math.PI / 180;
+        const x1 = pCam.x + Math.sin(rad - half) * rayLen, y1 = pCam.y - Math.cos(rad - half) * pitchFactor * rayLen;
+        const x2 = pCam.x + Math.sin(rad + half) * rayLen, y2 = pCam.y - Math.cos(rad + half) * pitchFactor * rayLen;
+        ctx.fillStyle = fillRgba; ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = color; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(x1, y1); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(x2, y2); ctx.stroke();
+      } else {
+        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash);
+        ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(pCam.x + dx * rayLen, pCam.y + dy * rayLen); ctx.stroke();
+      }
+      if (label) { ctx.fillStyle = color; ctx.font = '800 11px system-ui'; ctx.fillText(label, pCam.x + dx * 120 + 5, pCam.y + dy * 120 - 4); }
+      ctx.restore();
+    };
 
-  const projectHor = (az, el) => { let dAz = az - viewBearing; if (dAz > 180) dAz -= 360; if (dAz < -180) dAz += 360; return { x: (w / 2) + dAz * pxPerDeg, y: horizonY - el * pxPerDeg, vis: Math.abs(dAz) < hFov * 0.75 }; };
+    ctx.save(); ctx.strokeStyle = '#10b981'; ctx.lineWidth = 3; ctx.setLineDash(new Array(6, 5));
+    ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(pTgt.x, pTgt.y); ctx.stroke(); ctx.restore();
 
-  ctx.strokeStyle = 'rgba(192, 132, 252, 0.8)'; ctx.lineWidth = Math.max(4, 2.5 * pxPerDeg); ctx.setLineDash(new Array(3, 8)); ctx.beginPath();
-  let st = false;
-  GALACTIC_BAND.forEach(n => { const hz = raDecToHorizontal(dt, n.ra, n.dec, camPos.lat, camPos.lon), pt = projectHor(hz.az, hz.el); if (pt.vis && hz.el > -5) { if (!st) { ctx.moveTo(pt.x, pt.y); st = true; } else ctx.lineTo(pt.x, pt.y); } else st = false; });
-  ctx.stroke(); ctx.setLineDash(new Array());
+    if (times.sunrise && !isNaN(times.sunrise.getTime())) drawMapRay(((SunCalc.getPosition(times.sunrise, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#fde047', '', 1.8, new Array(4, 4), `🌅 ${fmtTime(times.sunrise)}`, false);
+    if (times.sunset && !isNaN(times.sunset.getTime())) drawMapRay(((SunCalc.getPosition(times.sunset, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#fb923c', '', 1.8, new Array(4, 4), `🌇 ${fmtTime(times.sunset)}`, false);
+    if (moonRS.rise) drawMapRay(((SunCalc.getMoonPosition(moonRS.rise, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#7dd3fc', '', 1.8, new Array(3, 5), `🌒 ${fmtTime(moonRS.rise)}`, false);
+    if (moonRS.set) drawMapRay(((SunCalc.getMoonPosition(moonRS.set, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#818cf8', '', 1.8, new Array(3, 5), `🌘 ${fmtTime(moonRS.set)}`, false);
 
-  const sun = SunCalc.getPosition(dt, camPos.lat, camPos.lon), sAz = ((sun.azimuth * 180 / Math.PI) + 180 + 360) % 360, sEl = sun.altitude * 180 / Math.PI, sp = projectHor(sAz, sEl);
-  if (sp.vis && sEl > -6) { const r = Math.max(8, 0.266 * pxPerDeg); ctx.fillStyle = 'rgba(251,191,36,0.95)'; ctx.beginPath(); ctx.arc(sp.x, sp.y, r, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(`☀️ ${sEl.toFixed(1)}°`, sp.x, sp.y - r - 6); }
+    drawMapRay(gc.az, '#c084fc', '', 2.2, new Array(2, 6), '🌌', false);
+    drawMapRay(moonAz, '#38bdf8', 'rgba(56, 189, 248, 0.28)', 3, new Array(), `🌙 ${moonAz.toFixed(0)}°`, true);
+    drawMapRay(sunAz, '#fbbf24', 'rgba(251, 191, 36, 0.28)', 3.4, new Array(), `☀️ ${sunAz.toFixed(0)}°`, true);
+  } else {
+    const viewBearing = (map.getBearing() + 360) % 360, viewPitch = map.getPitch();
+    const hFov = getHorizontalFOVDeg(currentFocal), pxPerDeg = w / hFov;
+    const horizonY = h * (0.42 + ((90 - viewPitch) / 90) * 0.48);
 
-  const moon = SunCalc.getMoonPosition(dt, camPos.lat, camPos.lon), mAz = ((moon.azimuth * 180 / Math.PI) + 180 + 360) % 360, mEl = moon.altitude * 180 / Math.PI, mp = projectHor(mAz, mEl);
-  if (mp.vis && mEl > -6) { const r = Math.max(8, 0.26 * pxPerDeg); ctx.fillStyle = 'rgba(241,245,249,0.95)'; ctx.beginPath(); ctx.arc(mp.x, mp.y, r, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#e0f2fe'; ctx.textAlign = 'center'; ctx.fillText(`🌙 ${mEl.toFixed(1)}°`, mp.x, mp.y - r - 6); }
+    const drawGroundAxis = (azDeg, color, label) => {
+      if (isNaN(azDeg)) return;
+      let dAz = azDeg - viewBearing; if (dAz > 180) dAz -= 360; if (dAz < -180) dAz += 360;
+      if (Math.abs(dAz) > hFov * 0.7) return;
+      const x = (w / 2) + dAz * pxPerDeg;
+      ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.setLineDash(new Array(5, 5));
+      ctx.beginPath(); ctx.moveTo(x, horizonY); ctx.lineTo(x, h); ctx.stroke();
+      ctx.fillStyle = color; ctx.font = '800 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText(label, x, horizonY + 16); ctx.restore();
+    };
+
+    drawGroundAxis(geo.az, '#10b981', `🎯 Escena ${geo.az.toFixed(1)}°`);
+    if (times.sunrise && !isNaN(times.sunrise.getTime())) drawGroundAxis(((SunCalc.getPosition(times.sunrise, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#fde047', `🌅 ${fmtTime(times.sunrise)}`);
+    if (times.sunset && !isNaN(times.sunset.getTime())) drawGroundAxis(((SunCalc.getPosition(times.sunset, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#fb923c', `🌇 ${fmtTime(times.sunset)}`);
+    if (moonRS.rise) drawGroundAxis(((SunCalc.getMoonPosition(moonRS.rise, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#7dd3fc', `🌒 ${fmtTime(moonRS.rise)}`);
+    if (moonRS.set) drawGroundAxis(((SunCalc.getMoonPosition(moonRS.set, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#818cf8', `🌘 ${fmtTime(moonRS.set)}`);
+
+    const projectHor = (az, el) => { let dAz = az - viewBearing; if (dAz > 180) dAz -= 360; if (dAz < -180) dAz += 360; return { x: (w / 2) + dAz * pxPerDeg, y: horizonY - el * pxPerDeg, vis: Math.abs(dAz) < hFov * 0.75 }; };
+
+    ctx.strokeStyle = 'rgba(192, 132, 252, 0.8)'; ctx.lineWidth = Math.max(4, 2.5 * pxPerDeg); ctx.setLineDash(new Array(3, 8)); ctx.beginPath();
+    let st = false;
+    GALACTIC_BAND.forEach(n => { const hz = raDecToHorizontal(dt, n.ra, n.dec, camPos.lat, camPos.lon), pt = projectHor(hz.az, hz.el); if (pt.vis && hz.el > -5) { if (!st) { ctx.moveTo(pt.x, pt.y); st = true; } else ctx.lineTo(pt.x, pt.y); } else st = false; });
+    ctx.stroke(); ctx.setLineDash(new Array());
+
+    const sp = projectHor(sunAz, sunEl);
+    if (sp.vis && sunEl > -6) { const r = Math.max(8, 0.266 * pxPerDeg); ctx.fillStyle = 'rgba(251,191,36,0.95)'; ctx.beginPath(); ctx.arc(sp.x, sp.y, r, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(`☀️ ${sunEl.toFixed(1)}°`, sp.x, sp.y - r - 6); }
+
+    const mp = projectHor(moonAz, moonEl);
+    if (mp.vis && moonEl > -6) { const r = Math.max(8, 0.26 * pxPerDeg); ctx.fillStyle = 'rgba(241,245,249,0.95)'; ctx.beginPath(); ctx.arc(mp.x, mp.y, r, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#e0f2fe'; ctx.textAlign = 'center'; ctx.fillText(`🌙 ${mEl.toFixed(1)}°`, mp.x, mp.y - r - 6); }
+  }
 }
 </script>
 </body>
 </html>
+
