@@ -13,11 +13,11 @@
 </script>
 <style>
   :root {
-    --bg: #050811; --glass: rgba(8, 13, 26, 0.54); --glass-strong: rgba(8, 13, 26, 0.80);
+    --bg: #050811; --glass: rgba(8, 13, 26, 0.52); --glass-strong: rgba(8, 13, 26, 0.78);
     --border: rgba(255, 255, 255, 0.22); --accent: #38bdf8;
     --gold: #fbbf24; --green: #10b981; --danger: #f43f5e; --text: #f8fafc; --muted: #cbd5e1;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; -webkit-user-select: none; user-select: none; }
   html, body { width: 100%; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
   #satMap { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; }
   #earth3dWrap { display: none; position: fixed; inset: 0; width: 100%; height: 100%; z-index: 14; background: #030712; }
@@ -31,9 +31,9 @@
 
   .hud-top { position: fixed; top: 8px; left: 8px; right: 8px; z-index: 35; display: flex; align-items: center; gap: 5px; }
   .pill { background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: var(--text); padding: 7px 9px; border-radius: 11px; font-size: 0.73rem; font-weight: 700; text-decoration: none; cursor: pointer; white-space: nowrap; }
-  #placeSearch { flex: 1; min-width: 60px; background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(8px); color: #fff; padding: 7px 10px; border-radius: 11px; font-size: 0.76rem; outline: none; }
+  #placeSearch { flex: 1; min-width: 60px; background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(8px); color: #fff; padding: 7px 10px; border-radius: 11px; font-size: 0.76rem; outline: none; -webkit-user-select: text; user-select: text; }
 
-  #tools-drawer { display: none; position: fixed; top: 48px; right: 8px; z-index: 40; width: 245px; background: var(--glass-strong); border: 1px solid var(--border); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-radius: 15px; padding: 10px; flex-direction: column; gap: 6px; box-shadow: 0 10px 28px rgba(0,0,0,0.6); }
+  #tools-drawer { display: none; position: fixed; top: 48px; right: 8px; z-index: 40; width: 250px; background: var(--glass-strong); border: 1px solid var(--border); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-radius: 15px; padding: 10px; flex-direction: column; gap: 6px; box-shadow: 0 10px 28px rgba(0,0,0,0.6); }
   #tools-drawer.open { display: flex; }
   .drawer-btn { width: 100%; background: rgba(255,255,255,0.08); border: 1px solid var(--border); color: var(--text); padding: 8px 10px; border-radius: 10px; font-size: 0.74rem; font-weight: 700; text-align: left; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
   .drawer-btn.on { border-color: var(--gold); background: rgba(251, 191, 36, 0.22); color: var(--gold); }
@@ -53,7 +53,7 @@
   input[type=range].h-slider { flex: 1; height: 5px; accent-color: var(--accent); cursor: pointer; }
   .pin-btn { background: rgba(255,255,255,0.12); border: 1px solid var(--border); color: #fff; padding: 3px 7px; border-radius: 8px; font-size: 0.68rem; font-weight: 700; cursor: pointer; }
 
-  .time-tape-wrap { position: relative; width: 100%; height: 38px; background: rgba(4, 8, 18, 0.55); border: 1px solid rgba(255,255,255,0.18); border-radius: 10px; overflow: hidden; cursor: ew-resize; touch-action: pan-y; }
+  .time-tape-wrap { position: relative; width: 100%; height: 42px; background: rgba(4, 8, 18, 0.55); border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; overflow: hidden; cursor: ew-resize; touch-action: pan-y; }
   #timeTapeCanvas { width: 100%; height: 100%; display: block; }
   .leaflet-control-attribution, .maplibregl-ctrl-attrib { display: none !important; }
 </style>
@@ -69,16 +69,15 @@
 
 <div class="hud-top">
   <a href="index.html" class="pill">← Suite</a>
-  <input type="text" id="placeSearch" placeholder="🔍 Buscar lugar..." onkeydown="if(event.key==='Enter') searchLocationPlan()">
-  <button class="pill" style="color:#60a5fa;" onclick="centerOnBlueDot()" title="Centrar en mi punto azul">🔵</button>
+  <input type="text" id="placeSearch" placeholder="🔍 Lugar..." onkeydown="if(event.key==='Enter') searchLocationPlan()">
+  <button class="pill" style="color:#60a5fa;" onclick="centerOnBlueDot()" title="Ir a mi punto azul">🔵</button>
   <button id="btn-drawer" class="pill" onclick="toggleToolsDrawer()">☰ Herramientas</button>
 </div>
 
 <div id="tools-drawer">
+  <div style="font-size:0.65rem; color:var(--muted); text-align:center; padding-bottom:2px;">Mantén pulsado: 📸 Cámara · Doble toque: 🎯 Escena</div>
   <button class="drawer-btn" onclick="bringCamToBlueDot()"><span>📸 Traer Cámara a mi GPS</span><span>🔵</span></button>
-  <button class="drawer-btn" onclick="movePinHere('cam')"><span>📸 Cámara al centro mapa</span><span>➕</span></button>
-  <button class="drawer-btn" onclick="movePinHere('target')"><span>🎯 Sujeto al centro mapa</span><span>➕</span></button>
-  <button class="drawer-btn" onclick="swapPins()"><span>⇄ Invertir Cámara y Sujeto</span><span>🔄</span></button>
+  <button class="drawer-btn" onclick="swapPins()"><span>⇄ Invertir Cámara y Escena</span><span>🔄</span></button>
   <button id="btn-raymode" class="drawer-btn" onclick="toggleConeMode()"><span>📐 Cono Óptico Real (0.53°)</span><span id="cone-state">OFF</span></button>
   <button id="btn-tripod" class="drawer-btn" onclick="toggleHorizonView()"><span>👁️ Vista VR 3D (Ras de suelo)</span><span id="vr-state">OFF</span></button>
 </div>
@@ -193,7 +192,7 @@ function initSatelliteMap() {
   const startLat = myBlueGps ? myBlueGps.lat : camPos.lat;
   const startLon = myBlueGps ? myBlueGps.lon : camPos.lon;
 
-  map = L.map('satMap', { zoomControl: false }).setView(new Array(startLat, startLon), 15);
+  map = L.map('satMap', { zoomControl: false, doubleClickZoom: false, preferCanvas: true }).setView(new Array(startLat, startLon), 15);
   L.tileLayer(satUrl, { maxZoom: 19 }).addTo(map);
   L.tileLayer(lblUrl, { maxZoom: 19, opacity: 0.85 }).addTo(map);
 
@@ -210,21 +209,69 @@ function initSatelliteMap() {
 
   camMarker.on('drag', e => {
     const ll = e.target.getLatLng();
-    baseCamPos = { lat: ll.lat, lon: ll.lng }; camPos = { lat: ll.lat, lon: ll.lng };
-    lateralOffsetMeters = 0; document.getElementById('latShiftSlider').value = 0; document.getElementById('lat-shift-val').innerText = '0m';
-    updatePlannerAll();
+    setCameraPinLatLng(ll.lat, ll.lng);
   });
 
   targetMarker.on('drag', e => {
     const ll = e.target.getLatLng();
-    targetPos = { lat: ll.lat, lon: ll.lng };
-    applyLateralOffset(); updatePlannerAll();
+    setTargetPinLatLng(ll.lat, ll.lng);
   });
 
-  map.on('click', () => document.getElementById('tools-drawer').classList.remove('open'));
+  // Doble toque / doble clic -> Mueve Pin de Escena 🎯
+  map.on('dblclick', e => {
+    if (navigator.vibrate) navigator.vibrate(25);
+    setTargetPinLatLng(e.latlng.lat, e.latlng.lng);
+  });
 
-  setTimeout(() => { if (map) { map.invalidateSize(); map.setView(new Array(startLat, startLon), 15); } }, 150);
-  setTimeout(() => { if (map) map.invalidateSize(); }, 700);
+  // Pulsación larga (550ms) -> Mueve Pin de Cámara 📸
+  setupMapLongPressCamera();
+
+  map.on('click', () => document.getElementById('tools-drawer').classList.remove('open'));
+  setTimeout(() => { if (map) { map.invalidateSize(); updatePlannerAll(); } }, 120);
+  setTimeout(() => { if (map) { map.invalidateSize(); updatePlannerAll(); } }, 650);
+  updatePlannerAll();
+}
+
+function setupMapLongPressCamera() {
+  const el = document.getElementById('satMap');
+  let holdTimer = null, startPt = null;
+  const cancelHold = () => { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } };
+
+  el.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { cancelHold(); return; }
+    const t = e.touches[0];
+    startPt = { x: t.clientX, y: t.clientY };
+    holdTimer = setTimeout(() => {
+      if (!map) return;
+      const ll = map.containerPointToLatLng(L.point(startPt.x, startPt.y));
+      if (navigator.vibrate) navigator.vibrate(45);
+      setCameraPinLatLng(ll.lat, ll.lng);
+    }, 550);
+  }, { passive: true });
+
+  el.addEventListener('touchmove', e => {
+    if (!holdTimer || !startPt || !e.touches.length) return;
+    const t = e.touches[0];
+    if (Math.hypot(t.clientX - startPt.x, t.clientY - startPt.y) > 10) cancelHold();
+  }, { passive: true });
+
+  el.addEventListener('touchend', cancelHold);
+  map.on('contextmenu', e => { setCameraPinLatLng(e.latlng.lat, e.latlng.lng); });
+}
+
+function setCameraPinLatLng(lat, lon) {
+  baseCamPos = { lat, lon }; camPos = { lat, lon };
+  lateralOffsetMeters = 0;
+  document.getElementById('latShiftSlider').value = 0;
+  document.getElementById('lat-shift-val').innerText = '0m';
+  if (camMarker) camMarker.setLatLng(new Array(lat, lon));
+  updatePlannerAll();
+}
+
+function setTargetPinLatLng(lat, lon) {
+  targetPos = { lat, lon };
+  if (targetMarker) targetMarker.setLatLng(new Array(lat, lon));
+  applyLateralOffset();
   updatePlannerAll();
 }
 
@@ -234,7 +281,7 @@ function startBlueDotGPS() {
   const applyFix = p => {
     myBlueGps = { lat: p.coords.latitude, lon: p.coords.longitude };
     if (blueDotMarker) blueDotMarker.setLatLng(new Array(myBlueGps.lat, myBlueGps.lon));
-    if (!centeredOnce && map) { centeredOnce = true; map.invalidateSize(); map.setView(new Array(myBlueGps.lat, myBlueGps.lon), 15); }
+    if (!centeredOnce && map) { centeredOnce = true; map.invalidateSize(); map.setView(new Array(myBlueGps.lat, myBlueGps.lon), 15); updatePlannerAll(); }
   };
   navigator.geolocation.getCurrentPosition(applyFix, () => {}, { enableHighAccuracy: true, timeout: 6000 });
   navigator.geolocation.watchPosition(applyFix, () => {}, { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 });
@@ -248,12 +295,9 @@ function toggleToolsDrawer() { document.getElementById('tools-drawer').classList
 
 function bringCamToBlueDot() {
   if (!myBlueGps) return;
-  baseCamPos = { ...myBlueGps }; camPos = { ...myBlueGps };
-  lateralOffsetMeters = 0; document.getElementById('latShiftSlider').value = 0; document.getElementById('lat-shift-val').innerText = '0m';
-  if (camMarker) camMarker.setLatLng(new Array(camPos.lat, camPos.lon));
-  if (map) map.setView(new Array(camPos.lat, camPos.lon), 15);
+  setCameraPinLatLng(myBlueGps.lat, myBlueGps.lon);
+  if (map) map.setView(new Array(myBlueGps.lat, myBlueGps.lon), 15);
   document.getElementById('tools-drawer').classList.remove('open');
-  updatePlannerAll();
 }
 
 function toggleConeMode() {
@@ -301,16 +345,9 @@ function onFocalSlider(v) {
 
 function getHorizontalFOVDeg(ff) { return 2 * Math.atan(36 / (2 * ff)) * 180 / Math.PI; }
 
-function movePinHere(which) {
-  if (!map) return;
-  const c = map.getCenter();
-  if (which === 'cam') { baseCamPos = { lat: c.lat, lon: c.lng }; camPos = { lat: c.lat, lon: c.lng }; lateralOffsetMeters = 0; document.getElementById('latShiftSlider').value = 0; document.getElementById('lat-shift-val').innerText = '0m'; if (camMarker) camMarker.setLatLng(new Array(c.lat, c.lng)); }
-  else { targetPos = { lat: c.lat, lon: c.lng }; if (targetMarker) targetMarker.setLatLng(new Array(c.lat, c.lng)); }
-  document.getElementById('tools-drawer').classList.remove('open'); updatePlannerAll();
-}
-
 function swapPins() {
-  const tmp = { ...camPos }; baseCamPos = { ...targetPos }; camPos = { ...targetPos }; targetPos = tmp;
+  const tmp = { ...camPos };
+  baseCamPos = { ...targetPos }; camPos = { ...targetPos }; targetPos = tmp;
   lateralOffsetMeters = 0; document.getElementById('latShiftSlider').value = 0; document.getElementById('lat-shift-val').innerText = '0m';
   if (camMarker) camMarker.setLatLng(new Array(camPos.lat, camPos.lon));
   if (targetMarker) targetMarker.setLatLng(new Array(targetPos.lat, targetPos.lon));
@@ -367,28 +404,34 @@ function getMoonRiseSet(date, lat, lon) {
 
 function drawTimeTape() {
   const cv = document.getElementById('timeTapeCanvas'); if (!cv) return;
-  cv.width = cv.offsetWidth || 320; cv.height = cv.offsetHeight || 38;
+  cv.width = cv.offsetWidth || 320; cv.height = cv.offsetHeight || 42;
   const ctx = cv.getContext('2d'), w = cv.width, h = cv.height;
   ctx.clearRect(0, 0, w, h);
 
   const pxPerMin = 0.5, halfMins = (w / 2) / pxPerMin;
+  // Franja de color de luz real (Día, Dorada, Azul, Noche)
+  for (let x = 0; x < w; x += 6) {
+    const tMs = currentTimeMs + ((x - w / 2) / pxPerMin) * 60000;
+    const alt = SunCalc.getPosition(new Date(tMs), camPos.lat, camPos.lon).altitude * 180 / Math.PI;
+    ctx.fillStyle = alt > 6 ? 'rgba(56,189,248,0.28)' : alt > -0.8 ? 'rgba(251,191,36,0.34)' : alt > -6 ? 'rgba(59,130,246,0.28)' : 'rgba(15,23,42,0.5)';
+    ctx.fillRect(x, 0, 6, h);
+  }
+
   const startMs = currentTimeMs - halfMins * 60000;
   const firstTickMs = Math.ceil(startMs / (15 * 60000)) * (15 * 60000);
-
   for (let t = firstTickMs; t <= currentTimeMs + halfMins * 60000; t += 15 * 60000) {
     const x = (w / 2) + ((t - currentTimeMs) / 60000) * pxPerMin;
-    const d = new Date(t), mins = d.getMinutes(), hrs = d.getHours();
-    const isHour = mins === 0;
-    ctx.strokeStyle = isHour ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.25)';
+    const d = new Date(t), mins = d.getMinutes(), hrs = d.getHours(), isHour = mins === 0;
+    ctx.strokeStyle = isHour ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.28)';
     ctx.lineWidth = isHour ? 1.5 : 1;
     ctx.beginPath(); ctx.moveTo(x, h); ctx.lineTo(x, isHour ? h - 14 : h - 7); ctx.stroke();
     if (isHour && hrs % 2 === 0) {
-      ctx.fillStyle = hrs === 0 ? '#fbbf24' : '#cbd5e1';
+      ctx.fillStyle = hrs === 0 ? '#fbbf24' : '#f8fafc';
       ctx.font = '700 10px system-ui'; ctx.textAlign = 'center';
       ctx.fillText(hrs === 0 ? `${d.getDate()}/${d.getMonth() + 1}` : `${String(hrs).padStart(2, '0')}h`, x, 13);
     }
   }
-  ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2;
+  ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2.2;
   ctx.beginPath(); ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h); ctx.stroke();
 }
 function addNativeRay(azDeg, distKm, color, weight, dash, label, isCone) {
@@ -458,7 +501,7 @@ function aimEarthAtTarget() {
   if (!map3dEarth) return;
   const geo = getGeodesicInfo(camPos.lat, camPos.lon, targetPos.lat, targetPos.lon);
   const zoomEq = Math.max(12, Math.min(18.5, 14.8 + Math.log2(54 / getHorizontalFOVDeg(currentFocal))));
-  map3dEarth.jumpTo({ center: new Array(camPos.lon, camPos.lat), bearing: geo.az, pitch: 80, zoom: zoomEq });
+  map3dEarth.jumpTo({ center: new Array(camPos.lon, camPos.lat), bearing: geo.az, pitch: 82, zoom: zoomEq });
   drawHorizonSimulation();
 }
 
@@ -474,10 +517,10 @@ function initOrSyncEarth3D() {
           'sat': { type: 'raster', tiles: new Array("https://" + hSat + "/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"), tileSize: 256, maxzoom: 19 },
           'dem': { type: 'raster-dem', tiles: new Array("https://" + hDem + "/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"), encoding: 'terrarium', tileSize: 256, maxzoom: 15 }
         },
-        terrain: { source: 'dem', exaggeration: 1.5 },
+        terrain: { source: 'dem', exaggeration: 1.6 },
         layers: new Array({ id: 'sat-l', type: 'raster', source: 'sat' })
       },
-      center: new Array(camPos.lon, camPos.lat), zoom: 15, pitch: 80, maxPitch: 83, antialias: true
+      center: new Array(camPos.lon, camPos.lat), zoom: 15, pitch: 82, maxPitch: 85, antialias: true
     });
     map3dEarth.on('load', () => {
       if (map3dEarth.setSky) map3dEarth.setSky({ 'sky-color': '#030712', 'sky-horizon-blend': 0.3, 'horizon-color': '#1e293b', 'horizon-fog-blend': 0.45, 'fog-color': '#050811', 'fog-ground-blend': 0.1 });
@@ -505,7 +548,7 @@ function drawHorizonSimulation() {
 
   const dt = getActiveDateTime(), geo = getGeodesicInfo(camPos.lat, camPos.lon, targetPos.lat, targetPos.lon);
   const viewBearing = map3dEarth ? ((map3dEarth.getBearing() + 360) % 360) : geo.az;
-  const viewPitch = map3dEarth ? map3dEarth.getPitch() : 80;
+  const viewPitch = map3dEarth ? map3dEarth.getPitch() : 82;
   const hFov = getHorizontalFOVDeg(currentFocal), pxPerDeg = w / hFov;
   const horizonY = h * (0.45 + ((90 - viewPitch) / 90) * 0.45);
 
@@ -520,7 +563,7 @@ function drawHorizonSimulation() {
     ctx.fillStyle = color; ctx.font = '800 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText(label, x, horizonY + 16); ctx.restore();
   };
 
-  drawGroundAxis(geo.az, '#10b981', `🎯 Sujeto ${geo.az.toFixed(1)}°`);
+  drawGroundAxis(geo.az, '#10b981', `🎯 Escena ${geo.az.toFixed(1)}°`);
   if (times.sunrise && !isNaN(times.sunrise.getTime())) drawGroundAxis(((SunCalc.getPosition(times.sunrise, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#fde047', `🌅 ${fmtTime(times.sunrise)}`);
   if (times.sunset && !isNaN(times.sunset.getTime())) drawGroundAxis(((SunCalc.getPosition(times.sunset, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#fb923c', `🌇 ${fmtTime(times.sunset)}`);
   if (moonRS.rise) drawGroundAxis(((SunCalc.getMoonPosition(moonRS.rise, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#7dd3fc', `🌒 ${fmtTime(moonRS.rise)}`);
