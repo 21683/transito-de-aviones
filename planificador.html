@@ -413,7 +413,7 @@ function setVRInteraction(enabled) {
       const move = e => {
         if (!vrDragState || vrDragState.id !== e.pointerId || mapMode !== 'vr') return;
         const dx = e.clientX - vrDragState.x, dy = e.clientY - vrDragState.y;
-        map.jumpTo({ bearing: vrDragState.bearing - dx * 0.35, pitch: Math.max(72, Math.min(89.2, vrDragState.pitch - dy * 0.16)) });
+        map.jumpTo({ bearing: vrDragState.bearing - dx * 0.20, pitch: Math.max(77, Math.min(82.5, vrDragState.pitch - dy * 0.075)) });
         e.preventDefault();
       };
       const end = e => { if (vrDragState && vrDragState.id === e.pointerId) vrDragState = null; };
@@ -440,6 +440,7 @@ function toggleGroundVR() {
     document.getElementById('left-trim-wrap').classList.remove('visible');
     setVRInteraction(false);
     if (map.setTerrain) map.setTerrain(null);
+    map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
     map.easeTo({ pitch: 0, bearing: 0, zoom: 15.5, duration: 500 });
   } else {
     mapMode = 'vr';
@@ -447,7 +448,8 @@ function toggleGroundVR() {
     document.getElementById('btn-2d3d').classList.remove('active-btn');
     document.getElementById('left-trim-wrap').classList.add('visible');
     setVRInteraction(true);
-    if (map.setTerrain) map.setTerrain({ source: 'dem', exaggeration: 1.5 });
+    map.setPadding({ top: Math.round(window.innerHeight * 0.30), right: 0, bottom: 0, left: 0 });
+    if (map.setTerrain) map.setTerrain({ source: 'dem', exaggeration: 1.25 });
     fetch3DBuildingsAround();
     aimCameraAtTarget();
   }
@@ -459,8 +461,9 @@ function aimCameraAtTarget() {
   if (mapMode === 'vr') setVRInteraction(true);
   const zoomEq = Math.max(14, Math.min(18.8, 16.6 + Math.log2(54 / getHorizontalFOVDeg(currentFocal))));
   // El centro queda en el pin de cámara; el rumbo apunta exactamente al pin objetivo.
-  map.easeTo({ center: [camPos.lon, camPos.lat], bearing: geo.az, pitch: 84.5, zoom: zoomEq, duration: 450 });
-  if (map.setTerrain) map.setTerrain({ source: 'dem', exaggeration: 1.5 });
+  if (mapMode === 'vr') map.setPadding({ top: Math.round(window.innerHeight * 0.30), right: 0, bottom: 0, left: 0 });
+  map.easeTo({ center: [camPos.lon, camPos.lat], bearing: geo.az, pitch: 80.5, zoom: zoomEq, duration: 650, padding: mapMode === 'vr' ? { top: Math.round(window.innerHeight * 0.30), right: 0, bottom: 0, left: 0 } : { top: 0, right: 0, bottom: 0, left: 0 } });
+  if (map.setTerrain) map.setTerrain({ source: 'dem', exaggeration: 1.25 });
   fetch3DBuildingsAround();
   lastSightlineCheck = 0;
 }
@@ -667,6 +670,7 @@ function renderUnifiedOverlayLoop() {
   if (cv.width !== window.innerWidth || cv.height !== window.innerHeight) { cv.width = window.innerWidth; cv.height = window.innerHeight; }
   const ctx = cv.getContext('2d'), w = cv.width, h = cv.height;
   ctx.clearRect(0, 0, w, h);
+  cv.style.display = mapMode === 'vr' ? 'none' : 'block';
   if (!map || typeof map.project !== 'function') return;
 
   const dt = getActiveDateTime();
@@ -682,14 +686,13 @@ function renderUnifiedOverlayLoop() {
   if (mapMode !== 'vr') {
     const pCam = map.project(new Array(camPos.lon, camPos.lat));
     const pTgt = map.project(new Array(targetPos.lon, targetPos.lat));
-    const bearing = map.getBearing() || 0;
-    const pitchFactor = Math.max(0.3, Math.cos((map.getPitch() || 0) * Math.PI / 180));
-    const rayLen = Math.max(w, h) * 0.85;
+    // Las coordenadas de map.project están en píxeles CSS, igual que este canvas.
 
     const drawMapRay = (azDeg, color, fillRgba, width, dash, label, isCone) => {
       if (!Number.isFinite(azDeg)) return;
       const projectAzimuth = az => {
-        const ll = destPoint(camPos.lat, camPos.lon, az, 100);
+        // Un tramo moderado evita proyecciones extremas fuera del viewport.
+        const ll = destPoint(camPos.lat, camPos.lon, az, 18);
         return map.project([ll[1], ll[0]]);
       };
       const end = projectAzimuth(azDeg);
