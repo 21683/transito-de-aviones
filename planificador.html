@@ -228,8 +228,19 @@ function initUnifiedScene() {
   updatePlannerAll();
 
   map.on('load', () => {
+    // Las líneas de planificación se dibujan como capas geográficas de MapLibre,
+    // no en un canvas superpuesto: así siguen exactamente la proyección del mapa.
+    map.addSource('planning-rays', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addSource('planning-target-line', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({ id: 'planning-rays-line', type: 'line', source: 'planning-rays',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-opacity': 0.98 } });
+    map.addLayer({ id: 'planning-target-line-layer', type: 'line', source: 'planning-target-line',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#10b981', 'line-width': 3.5, 'line-dasharray': [2, 1.5], 'line-opacity': 1 } });
     fetch3DBuildingsAround();
     updatePlannerAll();
+    refreshPlanningLines(true);
     if (map.setSky) map.setSky({ 'sky-color': '#030712', 'sky-horizon-blend': 0.25, 'horizon-color': '#1e293b', 'horizon-fog-blend': 0.4, 'fog-color': '#050811', 'fog-ground-blend': 0.08 });
   });
 }
@@ -283,6 +294,7 @@ function setCameraPinLatLng(lat, lon) {
   if (mapMode === 'vr') aimCameraAtTarget();
   if (mapMode !== '2d') fetch3DBuildingsAround();
   updatePlannerAll();
+  refreshPlanningLines(true);
 }
 
 function setTargetPinLatLng(lat, lon) {
@@ -292,6 +304,7 @@ function setTargetPinLatLng(lat, lon) {
   if (mapMode === 'vr') aimCameraAtTarget();
   if (mapMode !== '2d') fetch3DBuildingsAround();
   updatePlannerAll();
+  refreshPlanningLines(true);
 }
 
 function startBlueDotGPS() {
@@ -383,6 +396,7 @@ function toggleTilt2D3D() {
     document.getElementById('btn-vr').classList.remove('active-btn');
     document.getElementById('left-trim-wrap').classList.remove('visible');
     if (map.setTerrain) map.setTerrain(null);
+    setPlanningLayersVisibility(true);
     map.easeTo({ pitch: 0, bearing: 0, duration: 500 });
   } else {
     mapMode = '3d';
@@ -390,6 +404,7 @@ function toggleTilt2D3D() {
     document.getElementById('btn-vr').classList.remove('active-btn');
     document.getElementById('left-trim-wrap').classList.remove('visible');
     if (map.setTerrain) map.setTerrain({ source: 'dem', exaggeration: 1.4 });
+    setPlanningLayersVisibility(true);
     fetch3DBuildingsAround();
     lastSightlineCheck = 0;
     map.easeTo({ pitch: 62, zoom: Math.max(map.getZoom(), 16.5), duration: 600 });
@@ -401,20 +416,29 @@ function setVRInteraction(enabled) {
   const container = document.getElementById('mainMap');
   const canvas = map.getCanvas();
   if (enabled) {
-    map.dragPan.disable(); // En VR, el gesto horizontal gira la vista, no desplaza el mapa.
+    // Desactivar los gestos nativos de MapLibre evita que compitan con el giro VR.
+    map.dragPan.disable(); map.dragRotate.disable(); map.scrollZoom.disable();
+    map.doubleClickZoom.disable(); map.boxZoom.disable(); map.keyboard.disable();
+    if (map.touchZoomRotate) map.touchZoomRotate.disable();
+    if (map.touchPitch) map.touchPitch.disable();
     container.classList.add('vr-touch');
+    canvas.style.touchAction = 'none';
     if (!vrDragHandlersInstalled) {
       const start = e => {
-        if (mapMode !== 'vr' || e.button > 0) return;
-        vrDragState = { id: e.pointerId, x: e.clientX, y: e.clientY, bearing: map.getBearing(), pitch: map.getPitch() };
+        if (mapMode !== 'vr' || vrDragState || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        vrDragState = { id: e.pointerId, x: e.clientX, y: e.clientY };
         try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
-        e.preventDefault();
+        e.preventDefault(); e.stopPropagation();
       };
       const move = e => {
         if (!vrDragState || vrDragState.id !== e.pointerId || mapMode !== 'vr') return;
         const dx = e.clientX - vrDragState.x, dy = e.clientY - vrDragState.y;
-        map.jumpTo({ bearing: vrDragState.bearing - dx * 0.20, pitch: Math.max(77, Math.min(82.5, vrDragState.pitch - dy * 0.075)) });
-        e.preventDefault();
+        vrDragState.x = e.clientX; vrDragState.y = e.clientY;
+        // Giro acumulativo, deliberadamente lento y sin inercia.
+        const bearing = map.getBearing() - dx * 0.035;
+        const pitch = Math.max(82.5, Math.min(84.5, map.getPitch() - dy * 0.008));
+        map.jumpTo({ bearing, pitch });
+        e.preventDefault(); e.stopPropagation();
       };
       const end = e => { if (vrDragState && vrDragState.id === e.pointerId) vrDragState = null; };
       canvas.addEventListener('pointerdown', start, { passive: false });
@@ -427,7 +451,11 @@ function setVRInteraction(enabled) {
   } else {
     vrDragState = null;
     container.classList.remove('vr-touch');
-    map.dragPan.enable();
+    canvas.style.touchAction = '';
+    map.dragPan.enable(); map.dragRotate.enable(); map.scrollZoom.enable();
+    map.doubleClickZoom.enable(); map.boxZoom.enable(); map.keyboard.enable();
+    if (map.touchZoomRotate) map.touchZoomRotate.enable();
+    if (map.touchPitch) map.touchPitch.enable();
   }
 }
 
@@ -439,34 +467,52 @@ function toggleGroundVR() {
     document.getElementById('btn-2d3d').classList.remove('active-btn');
     document.getElementById('left-trim-wrap').classList.remove('visible');
     setVRInteraction(false);
+    if (camMarker) camMarker.setOffset([0, 0]);
+    setPlanningLayersVisibility(true);
     if (map.setTerrain) map.setTerrain(null);
     map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
-    map.easeTo({ pitch: 0, bearing: 0, zoom: 15.5, duration: 500 });
+    map.easeTo({ pitch: 0, bearing: 0, zoom: 15.5, duration: 450 });
   } else {
     mapMode = 'vr';
     document.getElementById('btn-vr').classList.add('active-btn');
     document.getElementById('btn-2d3d').classList.remove('active-btn');
     document.getElementById('left-trim-wrap').classList.add('visible');
     setVRInteraction(true);
-    map.setPadding({ top: Math.round(window.innerHeight * 0.30), right: 0, bottom: 0, left: 0 });
-    if (map.setTerrain) map.setTerrain({ source: 'dem', exaggeration: 1.25 });
+    setPlanningLayersVisibility(false);
+    if (map.setTerrain) map.setTerrain({ source: 'dem', exaggeration: 1.12 });
     fetch3DBuildingsAround();
     aimCameraAtTarget();
   }
 }
 
+function setPlanningLayersVisibility(visible) {
+  if (!map || !map.getLayer('planning-rays-line')) return;
+  const value = visible ? 'visible' : 'none';
+  map.setLayoutProperty('planning-rays-line', 'visibility', value);
+  map.setLayoutProperty('planning-target-line-layer', 'visibility', value);
+}
+
 function aimCameraAtTarget() {
   if (!map) return;
   const geo = getGeodesicInfo(camPos.lat, camPos.lon, targetPos.lat, targetPos.lon);
-  if (mapMode === 'vr') setVRInteraction(true);
-  const zoomEq = Math.max(14, Math.min(18.8, 16.6 + Math.log2(54 / getHorizontalFOVDeg(currentFocal))));
-  // El centro queda en el pin de cámara; el rumbo apunta exactamente al pin objetivo.
-  if (mapMode === 'vr') map.setPadding({ top: Math.round(window.innerHeight * 0.30), right: 0, bottom: 0, left: 0 });
-  map.easeTo({ center: [camPos.lon, camPos.lat], bearing: geo.az, pitch: 80.5, zoom: zoomEq, duration: 650, padding: mapMode === 'vr' ? { top: Math.round(window.innerHeight * 0.30), right: 0, bottom: 0, left: 0 } : { top: 0, right: 0, bottom: 0, left: 0 } });
-  if (map.setTerrain) map.setTerrain({ source: 'dem', exaggeration: 1.25 });
+  if (mapMode === 'vr') {
+    setVRInteraction(true);
+    // Sin padding asimétrico: el punto geográfico de cámara queda en el centro real.
+    // El icono se desplaza visualmente hacia el tercio inferior para reservar cielo.
+    map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
+    if (camMarker) camMarker.setOffset([0, Math.round(window.innerHeight * 0.17)]);
+    setPlanningLayersVisibility(false);
+    const zoomEq = Math.max(15.2, Math.min(17.2, 16.0 + Math.log2(54 / getHorizontalFOVDeg(currentFocal)) * 0.35));
+    map.easeTo({ center: [camPos.lon, camPos.lat], bearing: geo.az, pitch: 83.5, zoom: zoomEq, duration: 450 });
+  } else {
+    const zoomEq = Math.max(14, Math.min(18.8, 16.6 + Math.log2(54 / getHorizontalFOVDeg(currentFocal))));
+    map.easeTo({ center: [camPos.lon, camPos.lat], bearing: geo.az, pitch: 0, zoom: zoomEq, duration: 450 });
+  }
+  if (map.setTerrain) map.setTerrain({ source: 'dem', exaggeration: 1.12 });
   fetch3DBuildingsAround();
   lastSightlineCheck = 0;
 }
+
 function resetToNow() { currentTimeMs = Date.now(); updatePlannerAll(); }
 
 function applyLateralOffset() {
@@ -663,74 +709,57 @@ const GALACTIC_BAND = new Array(
   { ra: 21.1, dec: 44.0 }, { ra: 22.3, dec: 54.0 }, { ra: 23.6, dec: 59.5 }
 );
 
-function renderUnifiedOverlayLoop() {
-  requestAnimationFrame(renderUnifiedOverlayLoop);
-  const cv = document.getElementById('overlayCanvas');
-  if (!cv) return;
-  if (cv.width !== window.innerWidth || cv.height !== window.innerHeight) { cv.width = window.innerWidth; cv.height = window.innerHeight; }
-  const ctx = cv.getContext('2d'), w = cv.width, h = cv.height;
-  ctx.clearRect(0, 0, w, h);
-  cv.style.display = mapMode === 'vr' ? 'none' : 'block';
-  if (!map || typeof map.project !== 'function') return;
-
+let lastPlanningLineKey = '';
+function refreshPlanningLines(force = false) {
+  if (!map || !map.getSource('planning-rays') || !map.getSource('planning-target-line')) return;
+  if (mapMode === 'vr') { setPlanningLayersVisibility(false); return; }
+  setPlanningLayersVisibility(true);
   const dt = getActiveDateTime();
-  const geo = getGeodesicInfo(camPos.lat, camPos.lon, targetPos.lat, targetPos.lon);
-  const sun = SunCalc.getPosition(dt, camPos.lat, camPos.lon), sunAz = ((sun.azimuth * 180 / Math.PI) + 180 + 360) % 360, sunEl = sun.altitude * 180 / Math.PI;
-  const moon = SunCalc.getMoonPosition(dt, camPos.lat, camPos.lon), moonAz = ((moon.azimuth * 180 / Math.PI) + 180 + 360) % 360, moonEl = moon.altitude * 180 / Math.PI;
+  const key = `${Math.floor(dt.getTime()/60000)}|${camPos.lat.toFixed(6)}|${camPos.lon.toFixed(6)}|${targetPos.lat.toFixed(6)}|${targetPos.lon.toFixed(6)}`;
+  if (!force && key === lastPlanningLineKey) return;
+  lastPlanningLineKey = key;
+  const makeRay = (az, color, width) => {
+    if (!Number.isFinite(az)) return null;
+    const end = destPoint(camPos.lat, camPos.lon, az, 35);
+    return { type: 'Feature', properties: { color, width }, geometry: { type: 'LineString', coordinates: [[camPos.lon, camPos.lat], [end[1], end[0]]] } };
+  };
+  const features = [];
+  const sunNow = SunCalc.getPosition(dt, camPos.lat, camPos.lon);
+  const moonNow = SunCalc.getMoonPosition(dt, camPos.lat, camPos.lon);
+  const sunAz = (sunNow.azimuth * 180 / Math.PI + 180 + 360) % 360;
+  const moonAz = (moonNow.azimuth * 180 / Math.PI + 180 + 360) % 360;
   const gc = raDecToHorizontal(dt, 17.761, -29.008, camPos.lat, camPos.lon);
   const times = SunCalc.getTimes(dt, camPos.lat, camPos.lon);
   const moonRS = getCachedMoonRiseSet(dt, camPos.lat, camPos.lon);
-  updateTerrainSightline();
-  const statusEl = document.getElementById('sightline-status'); if (statusEl) statusEl.textContent = sightlineStatus;
-
-  if (mapMode !== 'vr') {
-    const pCam = map.project(new Array(camPos.lon, camPos.lat));
-    const pTgt = map.project(new Array(targetPos.lon, targetPos.lat));
-    // Las coordenadas de map.project están en píxeles CSS, igual que este canvas.
-
-    const drawMapRay = (azDeg, color, fillRgba, width, dash, label, isCone) => {
-      if (!Number.isFinite(azDeg)) return;
-      const projectAzimuth = az => {
-        // Un tramo moderado evita proyecciones extremas fuera del viewport.
-        const ll = destPoint(camPos.lat, camPos.lon, az, 18);
-        return map.project([ll[1], ll[0]]);
-      };
-      const end = projectAzimuth(azDeg);
-      ctx.save();
-      if (isCone && realConeMode) {
-        const half = 0.53 / 2;
-        const a = projectAzimuth((azDeg - half + 360) % 360), b = projectAzimuth((azDeg + half) % 360);
-        ctx.fillStyle = fillRgba; ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = color; ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(a.x, a.y); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-      } else {
-        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []);
-        ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(end.x, end.y); ctx.stroke();
-      }
-      if (label) {
-        const vx = end.x - pCam.x, vy = end.y - pCam.y, len = Math.hypot(vx, vy) || 1;
-        ctx.fillStyle = color; ctx.font = '800 11px system-ui'; ctx.textAlign = 'left';
-        ctx.fillText(label, pCam.x + vx / len * 115 + 5, pCam.y + vy / len * 115 - 4);
-      }
-      ctx.restore();
-    };
-
-    ctx.save(); ctx.strokeStyle = '#10b981'; ctx.lineWidth = 3; ctx.setLineDash(new Array(6, 5));
-    ctx.beginPath(); ctx.moveTo(pCam.x, pCam.y); ctx.lineTo(pTgt.x, pTgt.y); ctx.stroke(); ctx.restore();
-
-    if (times.sunrise && !isNaN(times.sunrise.getTime())) drawMapRay(((SunCalc.getPosition(times.sunrise, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#fde047', '', 1.8, new Array(4, 4), `🌅 ${fmtTime(times.sunrise)}`, false);
-    if (times.sunset && !isNaN(times.sunset.getTime())) drawMapRay(((SunCalc.getPosition(times.sunset, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#fb923c', '', 1.8, new Array(4, 4), `🌇 ${fmtTime(times.sunset)}`, false);
-    if (moonRS.rise) drawMapRay(((SunCalc.getMoonPosition(moonRS.rise, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#7dd3fc', '', 1.8, new Array(3, 5), `🌒 ${fmtTime(moonRS.rise)}`, false);
-    if (moonRS.set) drawMapRay(((SunCalc.getMoonPosition(moonRS.set, camPos.lat, camPos.lon).azimuth * 180 / Math.PI) + 180 + 360) % 360, '#818cf8', '', 1.8, new Array(3, 5), `🌘 ${fmtTime(moonRS.set)}`, false);
-
-    drawMapRay(gc.az, '#c084fc', '', 2.2, new Array(2, 6), '🌌', false);
-    drawMapRay(moonAz, '#38bdf8', 'rgba(56, 189, 248, 0.28)', 3, new Array(), `🌙 ${moonAz.toFixed(0)}°`, true);
-    drawMapRay(sunAz, '#fbbf24', 'rgba(251, 191, 36, 0.28)', 3.4, new Array(), `☀️ ${sunAz.toFixed(0)}°`, true);
-  } else {
-    // VR limpio: el canvas de planificación permanece vacío en esta vista.
+  const add = f => { if (f) features.push(f); };
+  if (times.sunrise && Number.isFinite(times.sunrise.getTime())) {
+    const p = SunCalc.getPosition(times.sunrise, camPos.lat, camPos.lon); add(makeRay((p.azimuth*180/Math.PI+540)%360, '#fde047', 2.4));
   }
+  if (times.sunset && Number.isFinite(times.sunset.getTime())) {
+    const p = SunCalc.getPosition(times.sunset, camPos.lat, camPos.lon); add(makeRay((p.azimuth*180/Math.PI+540)%360, '#fb923c', 2.4));
+  }
+  if (moonRS.rise) { const p = SunCalc.getMoonPosition(moonRS.rise, camPos.lat, camPos.lon); add(makeRay((p.azimuth*180/Math.PI+540)%360, '#7dd3fc', 2.2)); }
+  if (moonRS.set) { const p = SunCalc.getMoonPosition(moonRS.set, camPos.lat, camPos.lon); add(makeRay((p.azimuth*180/Math.PI+540)%360, '#818cf8', 2.2)); }
+  add(makeRay(gc.az, '#c084fc', 2.2));
+  add(makeRay(moonAz, '#38bdf8', 3.2));
+  add(makeRay(sunAz, '#fbbf24', 3.4));
+  map.getSource('planning-rays').setData({ type: 'FeatureCollection', features });
+  map.getSource('planning-target-line').setData({ type: 'FeatureCollection', features: [{
+    type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[camPos.lon, camPos.lat], [targetPos.lon, targetPos.lat]] }
+  }] });
 }
+
+function renderUnifiedOverlayLoop() {
+  requestAnimationFrame(renderUnifiedOverlayLoop);
+  const cv = document.getElementById('overlayCanvas');
+  if (cv) { cv.style.display = 'none'; }
+  if (!map || typeof map.project !== 'function') return;
+  if (mapMode !== 'vr') refreshPlanningLines(false);
+  updateTerrainSightline();
+  const statusEl = document.getElementById('sightline-status');
+  if (statusEl) statusEl.textContent = sightlineStatus;
+}
+
 </script>
 </body>
 </html>
