@@ -74,11 +74,14 @@
 
   .time-tape-wrap { position: relative; width: 100%; height: 46px; background: rgba(4, 8, 18, 0.58); border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; overflow: hidden; cursor: ew-resize; touch-action: pan-y; }
   #timeTapeCanvas { width: 100%; height: 100%; display: block; }
-  #polygon-editor { display:none; position:fixed; z-index:45; top:54px; left:8px; width:min(310px,calc(100vw - 16px)); max-height:calc(100vh - 120px); overflow:auto; padding:12px; border:1px solid var(--border); border-radius:14px; background:var(--glass-strong); backdrop-filter:blur(12px); box-shadow:0 10px 28px rgba(0,0,0,.55); gap:8px; flex-direction:column; }
-  #polygon-editor.open { display:flex; }
-  #polygon-editor input, #polygon-editor select { width:100%; min-width:0; background:rgba(255,255,255,.10); color:#fff; border:1px solid var(--border); border-radius:8px; padding:7px; font-size:.78rem; }
-  #polygon-editor select option { color:#111; }
-  .poly-grid { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+
+  #map-context-menu { display:none; position:fixed; z-index:60; min-width:190px; max-width:calc(100vw - 20px); padding:8px; border:1px solid var(--border); border-radius:12px; background:var(--glass-strong); backdrop-filter:blur(12px); box-shadow:0 10px 28px rgba(0,0,0,.55); gap:6px; flex-direction:column; }
+  #map-context-menu.open { display:flex; }
+  #polygon-mini-panel { display:none; position:fixed; z-index:61; right:10px; top:92px; width:min(290px,calc(100vw - 20px)); padding:10px; border:1px solid var(--border); border-radius:13px; background:var(--glass-strong); backdrop-filter:blur(12px); box-shadow:0 10px 28px rgba(0,0,0,.55); gap:7px; flex-direction:column; max-height:calc(100vh - 115px); overflow:auto; }
+  #polygon-mini-panel.open { display:flex; }
+  #polygon-mini-panel input,#polygon-mini-panel select { width:100%; min-width:0; background:rgba(255,255,255,.10); color:#fff; border:1px solid var(--border); border-radius:8px; padding:6px; font-size:.75rem; }
+  #polygon-mini-panel select option { color:#111; }
+  .poly-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
   .poly-actions { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
   .poly-help { font-size:.68rem; line-height:1.35; color:var(--muted); }
   .maplibregl-ctrl-attrib { display: none !important; }
@@ -99,8 +102,7 @@
 </div>
 
 <div id="tools-drawer">
-  <div style="font-size:0.65rem; color:var(--gold); text-align:center; padding-bottom:2px;">v7.0 · Mantén pulsado: 📸 · Doble toque: 🎯</div>
-  <button class="drawer-btn" onclick="openPolygonEditor()"><span>⬟ Crear / gestionar polígonos</span><span>＋</span></button>
+  <div style="font-size:0.65rem; color:var(--gold); text-align:center; padding-bottom:2px;">Mapa: toque simple menú · Doble toque: 🎯 · Mantén pulsado: 📸</div>
   <button class="drawer-btn" onclick="bringCamToBlueDot()"><span>📸 Traer Cámara a mi GPS</span><span>🔵</span></button>
   <button class="drawer-btn" onclick="swapPins()"><span>⇄ Invertir Cámara y Escena</span><span>🔄</span></button>
   <button id="btn-raymode" class="drawer-btn" onclick="toggleConeMode()"><span>📐 Cono Óptico Real (0.53°)</span><span id="cone-state">OFF</span></button>
@@ -108,32 +110,19 @@
   <button id="btn-astro-extension" class="drawer-btn" onclick="toggleAstroExtensions()"><span>☀️🌙 Extender rayos discontinuos (hora elegida)</span><span id="astro-extension-state">OFF</span></button>
 </div>
 
-<div id="polygon-editor">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-    <strong style="color:var(--gold);font-size:.86rem;">⬟ Editor de polígonos</strong>
-    <button class="pin-btn" onclick="closePolygonEditor()">✕</button>
-  </div>
-  <label style="font-size:.68rem;color:var(--muted);">Polígono guardado</label>
-  <select id="poly-existing" onchange="loadPolygonForEdit(this.value)"><option value="">— Nuevo polígono —</option></select>
-  <label style="font-size:.68rem;color:var(--muted);">Nombre</label>
-  <input id="poly-name" type="text" value="Obstáculo 1" maxlength="50">
-  <label style="font-size:.68rem;color:var(--muted);">Tipo de forma</label>
-  <select id="poly-shape"><option value="rectangle">Rectangular</option><option value="free">Forma libre</option></select>
-  <div class="poly-grid">
-    <div><label style="font-size:.68rem;color:var(--muted);">Ancho (m)</label><input id="poly-width" type="number" min="0.5" step="0.5" value="12"></div>
-    <div><label style="font-size:.68rem;color:var(--muted);">Fondo (m)</label><input id="poly-depth" type="number" min="0.5" step="0.5" value="8"></div>
-    <div><label style="font-size:.68rem;color:var(--muted);">Altura 3D (m)</label><input id="poly-height" type="number" min="0" step="0.5" value="6"></div>
-    <div><label style="font-size:.68rem;color:var(--muted);">Color</label><input id="poly-color" type="color" value="#f59e0b" style="height:34px;padding:2px;"></div>
-  </div>
-  <label style="display:flex;align-items:center;gap:7px;font-size:.72rem;"><input id="poly-show-name" type="checkbox" checked style="width:auto;"> Mostrar nombre en el mapa</label>
-  <div class="poly-actions">
-    <button class="pin-btn" onclick="startPolygonDrawing()">＋ Dibujar / colocar</button>
-    <button class="pin-btn" onclick="activatePolygonEdit()">✎ Editar seleccionado</button>
-    <button class="pin-btn" onclick="finishFreePolygon()">✓ Terminar forma</button>
-    <button class="pin-btn" onclick="saveCurrentPolygon()">💾 Guardar</button>
-    <button class="pin-btn" onclick="deleteCurrentPolygon()" style="color:#fda4af;">🗑 Borrar</button>
-  </div>
-  <div id="poly-status" class="poly-help">Elige rectangular para colocar con una pulsación, o forma libre para marcar vértices. Este modo no mueve los pines.</div>
+<div id="map-context-menu">
+  <button class="drawer-btn" onclick="openPolygonMiniPanel()"><span>⬟ Crear / gestionar polígono</span><span>＋</span></button>
+  <button class="drawer-btn" onclick="closeMapContextMenu()">Cerrar</button>
+</div>
+<div id="polygon-mini-panel">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><strong style="color:var(--gold);font-size:.84rem;">⬟ Obstáculos del terreno</strong><button class="pin-btn" onclick="closePolygonMiniPanel()">✕</button></div>
+  <label class="poly-help">Polígono guardado</label><select id="poly-existing" onchange="loadPolygonForEdit(this.value)"><option value="">— Nuevo polígono —</option></select>
+  <label class="poly-help">Nombre</label><input id="poly-name" type="text" value="Obstáculo 1" maxlength="50">
+  <label class="poly-help">Forma</label><select id="poly-shape"><option value="rectangle">Rectangular</option><option value="free">Forma libre</option></select>
+  <div class="poly-grid"><div><label class="poly-help">Ancho (m)</label><input id="poly-width" type="number" min="0.5" step="0.5" value="12"></div><div><label class="poly-help">Fondo (m)</label><input id="poly-depth" type="number" min="0.5" step="0.5" value="8"></div><div><label class="poly-help">Altura 3D (m)</label><input id="poly-height" type="number" min="0" step="0.5" value="6"></div><div><label class="poly-help">Color</label><input id="poly-color" type="color" value="#f59e0b" style="height:32px;padding:2px;"></div></div>
+  <label style="display:flex;align-items:center;gap:7px;font-size:.72rem;"><input id="poly-show-name" type="checkbox" checked style="width:auto;"> Mostrar nombre</label>
+  <div class="poly-actions"><button class="pin-btn" onclick="startPolygonDrawing()">＋ Dibujar</button><button class="pin-btn" onclick="activatePolygonEdit()">✎ Editar</button><button class="pin-btn" onclick="finishFreePolygon()">✓ Terminar</button><button class="pin-btn" onclick="saveCurrentPolygon()">💾 Guardar</button><button class="pin-btn" onclick="deleteCurrentPolygon()" style="color:#fda4af;">🗑 Borrar</button><button class="pin-btn" onclick="cancelPolygonDrawing()">Cancelar</button></div>
+  <div id="poly-status" class="poly-help">Rectángulo: una pulsación para colocarlo. Forma libre: marca vértices y termina.</div>
 </div>
 
 <div class="geo-strip">
@@ -260,8 +249,8 @@ function initUnifiedScene() {
         'dem': { type: 'raster-dem', tiles: new Array("https://" + hDem + "/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"), encoding: 'terrarium', tileSize: 256, maxzoom: 15 },
         'osm-bld': { type: 'geojson', data: { type: 'FeatureCollection', features: new Array() } },
         'osm-trees': { type: 'geojson', data: { type: 'FeatureCollection', features: new Array() } },
-        'user-obstacles': { type: 'geojson', data: { type: 'FeatureCollection', features: new Array() } },
-        'user-obstacle-labels': { type: 'geojson', data: { type: 'FeatureCollection', features: new Array() } }
+        'user-obstacles': { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+        'user-obstacle-labels': { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }
       },
       layers: new Array(
         { id: 'sat-layer', type: 'raster', source: 'sat' },
@@ -286,13 +275,9 @@ function initUnifiedScene() {
             'fill-extrusion-opacity': 0.9
           }
         },
-        { id:'user-obstacles-3d', type:'fill-extrusion', source:'user-obstacles',
-          paint:{ 'fill-extrusion-color':['get','color'], 'fill-extrusion-height':['get','h'], 'fill-extrusion-base':['get','b'], 'fill-extrusion-opacity':0.82 } },
-        { id:'user-obstacles-outline', type:'line', source:'user-obstacles',
-          paint:{ 'line-color':['get','color'], 'line-width':2, 'line-opacity':0.98 } },
-        { id:'user-obstacle-labels', type:'symbol', source:'user-obstacle-labels',
-          layout:{ 'text-field':['get','name'], 'text-size':12, 'text-font':['Open Sans Bold','Arial Unicode MS Bold'], 'text-offset':[0,1.1], 'text-anchor':'top', 'visibility':'visible' },
-          paint:{ 'text-color':'#ffffff', 'text-halo-color':'#111827', 'text-halo-width':1.5 } }
+        { id:'user-obstacles-3d', type:'fill-extrusion', source:'user-obstacles', paint:{ 'fill-extrusion-color':['get','color'], 'fill-extrusion-height':['get','h'], 'fill-extrusion-base':['get','b'], 'fill-extrusion-opacity':0.82 } },
+        { id:'user-obstacles-outline', type:'line', source:'user-obstacles', paint:{ 'line-color':['get','color'], 'line-width':2, 'line-opacity':0.98 } },
+        { id:'user-obstacle-labels', type:'symbol', source:'user-obstacle-labels', layout:{ 'text-field':['get','name'], 'text-size':12, 'text-font':['Open Sans Bold','Arial Unicode MS Bold'], 'text-offset':[0,1.1], 'text-anchor':'top' }, paint:{ 'text-color':'#ffffff', 'text-halo-color':'#111827', 'text-halo-width':1.5 } }
       )
     },
     center: new Array(startLon, startLat),
@@ -360,42 +345,53 @@ function createSceneMarkers(startLat, startLon) {
 }
 
 function setupMapGestures() {
+  let singleTapTimer = null;
+  let lastTapAt = 0;
+  let holdTimer = null, startPt = null, holdTriggered = false, suppressNextMapClick = false;
+  const closeMenu = () => closeMapContextMenu();
   map.on('dblclick', e => {
     if (polygonToolActive) { e.preventDefault(); if (document.getElementById('poly-shape').value === 'free') finishFreePolygon(); return; }
-    if (navigator.vibrate) navigator.vibrate(25); setTargetPinLatLng(e.lngLat.lat, e.lngLat.lng);
+    if (singleTapTimer) { clearTimeout(singleTapTimer); singleTapTimer = null; }
+    closeMenu();
+    if (navigator.vibrate) navigator.vibrate(25);
+    setTargetPinLatLng(e.lngLat.lat, e.lngLat.lng);
   });
   map.on('click', e => {
+    if (suppressNextMapClick) { suppressNextMapClick = false; return; }
     if (polygonToolActive) {
-      document.getElementById('tools-drawer').classList.remove('open');
       if (document.getElementById('poly-shape').value === 'rectangle') placeRectanglePolygon(e.lngLat.lat, e.lngLat.lng);
       else addFreePolygonVertex(e.lngLat.lat, e.lngLat.lng);
       return;
     }
-    document.getElementById('tools-drawer').classList.remove('open');
+    if (singleTapTimer) clearTimeout(singleTapTimer);
+    singleTapTimer = setTimeout(() => {
+      singleTapTimer = null;
+      openMapContextMenu(e.point.x, e.point.y);
+    }, 290);
   });
-  map.on('contextmenu', e => { if (polygonToolActive) return; setCameraPinLatLng(e.lngLat.lat, e.lngLat.lng); });
-
+  map.on('contextmenu', e => { if (!polygonToolActive) setCameraPinLatLng(e.lngLat.lat, e.lngLat.lng); });
   const el = document.getElementById('mainMap');
-  let holdTimer = null, startPt = null;
   const cancelHold = () => { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } };
   el.addEventListener('touchstart', e => {
-    if (polygonToolActive) { cancelHold(); return; }
-    if (e.touches.length !== 1) { cancelHold(); return; }
-    const t = e.touches[0]; startPt = { x: t.clientX, y: t.clientY };
-    holdTimer = setTimeout(() => {
-      if (!map) return;
-      const ll = map.unproject(new Array(startPt.x, startPt.y));
-      if (navigator.vibrate) navigator.vibrate(45);
-      setCameraPinLatLng(ll.lat, ll.lng);
-    }, 550);
-  }, { passive: true });
-  el.addEventListener('touchmove', e => {
-    if (!holdTimer || !startPt || !e.touches.length) return;
-    const t = e.touches[0];
-    if (Math.hypot(t.clientX - startPt.x, t.clientY - startPt.y) > 10) cancelHold();
-  }, { passive: true });
-  el.addEventListener('touchend', cancelHold);
+    if (polygonToolActive || e.touches.length !== 1) { cancelHold(); return; }
+    const t=e.touches[0]; startPt={x:t.clientX,y:t.clientY}; holdTriggered=false;
+    holdTimer=setTimeout(()=>{
+      if(!map || !startPt) return; holdTriggered=true; suppressNextMapClick=true;
+      if(singleTapTimer){clearTimeout(singleTapTimer);singleTapTimer=null;}
+      closeMenu();
+      const rect=el.getBoundingClientRect();
+      const ll=map.unproject([startPt.x-rect.left,startPt.y-rect.top]);
+      if(navigator.vibrate) navigator.vibrate(45); setCameraPinLatLng(ll.lat,ll.lng);
+    },550);
+  },{passive:true});
+  el.addEventListener('touchmove',e=>{
+    if(!holdTimer||!startPt||!e.touches.length)return; const t=e.touches[0];
+    if(Math.hypot(t.clientX-startPt.x,t.clientY-startPt.y)>10)cancelHold();
+  },{passive:true});
+  el.addEventListener('touchend',()=>{cancelHold(); if(holdTriggered) holdTriggered=false;});
+  el.addEventListener('touchcancel',cancelHold);
 }
+
 function setCameraPinLatLng(lat, lon) {
   baseCamPos = { lat, lon }; camPos = { lat, lon }; lateralOffsetMeters = 0;
   document.getElementById('latShiftSlider').value = 0; document.getElementById('lat-shift-val').innerText = '0m';
@@ -467,116 +463,33 @@ function startBlueDotGPS() {
 }
 
 function centerOnBlueDot() { if (myBlueGps && map) map.flyTo({ center: new Array(myBlueGps.lon, myBlueGps.lat), zoom: 16.5 }); else startBlueDotGPS(); }
-function openPolygonEditor() {
-  document.getElementById('polygon-editor').classList.add('open');
-  document.getElementById('tools-drawer').classList.remove('open');
-  refreshPolygonSelect();
+function openMapContextMenu(x,y){
+  const menu=document.getElementById('map-context-menu'); if(!menu)return;
+  menu.classList.add('open');
+  const w=menu.offsetWidth||200,h=menu.offsetHeight||80;
+  menu.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+'px';
+  menu.style.top=Math.max(58,Math.min(y,innerHeight-h-8))+'px';
 }
-function closePolygonEditor() {
-  polygonToolActive = false; polygonDraft = []; polygonDraftShape = null;
-  document.getElementById('polygon-editor').classList.remove('open');
-  setPolygonStatus('Modo normal restaurado: una pulsación/doble pulsación vuelven a controlar los pines.');
-  refreshUserPolygonLayers();
-}
-function setPolygonStatus(message) { const el=document.getElementById('poly-status'); if(el) el.textContent=message; }
-function refreshPolygonSelect() {
-  const sel=document.getElementById('poly-existing'); if(!sel) return;
-  const keep=sel.value; sel.innerHTML='<option value="">— Nuevo polígono —</option>';
-  userPolygons.forEach(p=>{ const o=document.createElement('option'); o.value=p.id; o.textContent=p.name||'Sin nombre'; sel.appendChild(o); });
-  if(userPolygons.some(p=>p.id===keep)) sel.value=keep;
-}
-function loadSavedPolygons() {
-  try { const raw=localStorage.getItem('astrophoto_user_polygons_v1'); userPolygons=raw?JSON.parse(raw):[]; if(!Array.isArray(userPolygons)) userPolygons=[]; }
-  catch(e) { userPolygons=[]; console.warn('No se pudieron leer los polígonos guardados',e); }
-  refreshUserPolygonLayers(); refreshPolygonSelect();
-}
-function persistPolygons() {
-  try { localStorage.setItem('astrophoto_user_polygons_v1',JSON.stringify(userPolygons)); setPolygonStatus('Polígono guardado en este navegador.'); }
-  catch(e) { setPolygonStatus('No se pudo guardar: almacenamiento del navegador no disponible.'); }
-}
-function refreshUserPolygonLayers() {
-  if(!map || !map.getSource('user-obstacles')) return;
-  const features=[], labels=[];
-  userPolygons.forEach(p=>{
-    const coords=p.coordinates;
-    if(!Array.isArray(coords)||coords.length<4) return;
-    const ring=coords.map(c=>[c[0],c[1]]); if(ring.length && (ring[0][0]!==ring[ring.length-1][0]||ring[0][1]!==ring[ring.length-1][1])) ring.push(ring[0]);
-    const base=Number.isFinite(map.queryTerrainElevation?.(ring[0],{exaggerated:false}))?map.queryTerrainElevation(ring[0],{exaggerated:false}):0;
-    features.push({type:'Feature',properties:{id:p.id,name:p.name||'',color:p.color||'#f59e0b',b:base,h:base+Math.max(0,Number(p.height)||0)},geometry:{type:'Polygon',coordinates:[ring]}});
-    if(p.showName && p.name) { const pts=ring.slice(0,-1); const center=pts.reduce((a,c)=>[a[0]+c[0]/pts.length,a[1]+c[1]/pts.length],[0,0]); labels.push({type:'Feature',properties:{name:p.name},geometry:{type:'Point',coordinates:center}}); }
-  });
-  map.getSource('user-obstacles').setData({type:'FeatureCollection',features});
-  if(map.getSource('user-obstacle-labels')) map.getSource('user-obstacle-labels').setData({type:'FeatureCollection',features:labels});
-}
-function makeRectangleCoordinates(lat,lon,width,depth) {
-  const dy=depth/2/110540, dx=width/2/(111320*Math.max(.15,Math.cos(lat*Math.PI/180)));
-  return [[lon-dx,lat-dy],[lon+dx,lat-dy],[lon+dx,lat+dy],[lon-dx,lat+dy],[lon-dx,lat-dy]];
-}
-function resizePolygonCoordinates(coords, shape, width, depth) {
-  const pts=coords.slice(0,-1); if(pts.length<3) return coords;
-  const center=pts.reduce((a,c)=>[a[0]+c[0]/pts.length,a[1]+c[1]/pts.length],[0,0]);
-  if(shape==='rectangle') return makeRectangleCoordinates(center[1],center[0],width,depth);
-  const cos=Math.max(.15,Math.cos(center[1]*Math.PI/180));
-  const xs=pts.map(c=>(c[0]-center[0])*111320*cos), ys=pts.map(c=>(c[1]-center[1])*110540);
-  const oldW=Math.max(.01,Math.max(...xs)-Math.min(...xs)), oldD=Math.max(.01,Math.max(...ys)-Math.min(...ys));
-  const scaled=pts.map(c=>[center[0]+((c[0]-center[0])*111320*cos)*(width/oldW)/(111320*cos),center[1]+((c[1]-center[1])*110540)*(depth/oldD)/110540]);
-  scaled.push([...scaled[0]]); return scaled;
-}
-function polygonFormData() {
-  return {name:document.getElementById('poly-name').value.trim()||'Obstáculo',width:Math.max(.5,Number(document.getElementById('poly-width').value)||12),depth:Math.max(.5,Number(document.getElementById('poly-depth').value)||8),height:Math.max(0,Number(document.getElementById('poly-height').value)||0),color:document.getElementById('poly-color').value||'#f59e0b',showName:document.getElementById('poly-show-name').checked};
-}
-function activatePolygonEdit() { const id=document.getElementById('poly-existing').value; if(!id){setPolygonStatus('Selecciona un polígono guardado para editarlo.');return;} loadPolygonForEdit(id); setPolygonStatus('Edición activada. Cambia nombre, medidas o altura y guarda. Para cambiar el contorno, vuelve a dibujarlo.'); }
-function startPolygonDrawing() {
-  polygonToolActive=true; polygonDraft=[]; polygonDraftShape=document.getElementById('poly-shape').value;
-  if(polygonDraftShape==='rectangle') setPolygonStatus('Pulsa una vez en el mapa para colocar el rectángulo. Los pines están bloqueados mientras dibujas.');
-  else setPolygonStatus('Marca los vértices con pulsaciones y pulsa «Terminar forma» o haz doble pulsación.');
-}
-function placeRectanglePolygon(lat,lon) {
-  const d=polygonFormData(), coords=makeRectangleCoordinates(lat,lon,d.width,d.depth);
-  polygonDraftShape='rectangle'; polygonDraft=coords;
-  saveCurrentPolygon();
-  polygonToolActive=false;
-  setPolygonStatus('Rectángulo colocado. Puedes editar sus medidas y volver a guardar.');
-}
-function addFreePolygonVertex(lat,lon) {
-  const prev=polygonDraft[polygonDraft.length-1];
-  if(prev && Math.hypot((prev[0]-lon)*111320*Math.cos(lat*Math.PI/180),(prev[1]-lat)*110540)<0.6) return;
-  polygonDraft.push([lon,lat]);
-  setPolygonStatus(`Forma libre: ${polygonDraft.length} vértices. Pulsa «Terminar forma» al acabar.`);
-}
-function finishFreePolygon() {
-  if(!polygonToolActive || document.getElementById('poly-shape').value!=='free') return;
-  if(polygonDraft.length<3) { setPolygonStatus('Necesitas al menos tres vértices para cerrar el polígono.'); return; }
-  if(polygonDraft[0][0]!==polygonDraft[polygonDraft.length-1][0]||polygonDraft[0][1]!==polygonDraft[polygonDraft.length-1][1]) polygonDraft.push([...polygonDraft[0]]);
-  polygonDraftShape='free'; polygonToolActive=false; saveCurrentPolygon();
-  setPolygonStatus('Forma libre creada. Puedes ajustar su altura, nombre y visibilidad.');
-}
-function saveCurrentPolygon() {
-  let coords=polygonDraft;
-  const d=polygonFormData();
-  if(polygonEditId) {
-    const existing=userPolygons.find(p=>p.id===polygonEditId);
-    if(existing && (!coords || coords.length<4)) coords=existing.coordinates;
-  }
-  if(!coords || coords.length<4) { setPolygonStatus('Primero coloca o dibuja un polígono.'); return; }
-  const existingForResize=userPolygons.find(p=>p.id===polygonEditId);
-  const shape=polygonDraftShape||document.getElementById('poly-shape').value;
-  if(existingForResize && !polygonToolActive && polygonDraftShape===existingForResize.shape && existingForResize.coordinates) coords=resizePolygonCoordinates(coords,shape,d.width,d.depth);
-  const item={id:polygonEditId||('poly_'+Date.now()+'_'+Math.random().toString(36).slice(2,7)),...d,shape,coordinates:coords};
-  const idx=userPolygons.findIndex(p=>p.id===item.id); if(idx>=0) userPolygons[idx]=item; else userPolygons.push(item);
-  polygonEditId=item.id; polygonDraft=coords.map(c=>[...c]);
-  persistPolygons(); refreshUserPolygonLayers(); refreshPolygonSelect(); document.getElementById('poly-existing').value=item.id;
-}
-function loadPolygonForEdit(id) {
-  const p=userPolygons.find(x=>x.id===id); polygonEditId=p?p.id:null;
-  if(!p) { polygonDraft=[]; setPolygonStatus('Nuevo polígono: elige tipo y pulsa Dibujar / colocar.'); return; }
-  document.getElementById('poly-name').value=p.name||''; document.getElementById('poly-width').value=p.width||12; document.getElementById('poly-depth').value=p.depth||8; document.getElementById('poly-height').value=p.height||0; document.getElementById('poly-color').value=p.color||'#f59e0b'; document.getElementById('poly-show-name').checked=!!p.showName; document.getElementById('poly-shape').value=p.shape||'free';
-  polygonDraft=p.coordinates.map(c=>[...c]); polygonDraftShape=p.shape||'free'; setPolygonStatus('Polígono cargado. Cambia sus datos y guarda; para cambiar su forma, vuelve a dibujarlo.');
-}
-function deleteCurrentPolygon() {
-  if(!polygonEditId) { setPolygonStatus('Selecciona primero un polígono guardado.'); return; }
-  userPolygons=userPolygons.filter(p=>p.id!==polygonEditId); polygonEditId=null; polygonDraft=[]; persistPolygons(); refreshUserPolygonLayers(); refreshPolygonSelect(); document.getElementById('poly-existing').value=''; setPolygonStatus('Polígono borrado.');
-}
+function closeMapContextMenu(){const m=document.getElementById('map-context-menu');if(m)m.classList.remove('open');}
+function openPolygonMiniPanel(){closeMapContextMenu();document.getElementById('polygon-mini-panel').classList.add('open');refreshPolygonSelect();}
+function closePolygonMiniPanel(){document.getElementById('polygon-mini-panel').classList.remove('open');cancelPolygonDrawing();}
+function setPolygonStatus(t){const e=document.getElementById('poly-status');if(e)e.textContent=t;}
+function refreshPolygonSelect(){const sel=document.getElementById('poly-existing');if(!sel)return;const keep=sel.value;sel.innerHTML='<option value="">— Nuevo polígono —</option>';userPolygons.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name||'Sin nombre';sel.appendChild(o);});if(userPolygons.some(p=>p.id===keep))sel.value=keep;}
+function loadSavedPolygons(){try{const raw=localStorage.getItem('astrophoto_user_polygons_v1');userPolygons=raw?JSON.parse(raw):[];if(!Array.isArray(userPolygons))userPolygons=[];}catch(e){userPolygons=[];console.warn('No se pudieron leer polígonos',e);}refreshPolygonSelect();refreshUserPolygonLayers();}
+function persistPolygons(){try{localStorage.setItem('astrophoto_user_polygons_v1',JSON.stringify(userPolygons));setPolygonStatus('Polígono guardado en este navegador.');}catch(e){setPolygonStatus('No se pudo guardar en el almacenamiento del navegador.');}}
+function refreshUserPolygonLayers(){if(!map||!map.getSource('user-obstacles'))return;const features=[],labels=[];userPolygons.forEach(p=>{const coords=p.coordinates;if(!Array.isArray(coords)||coords.length<4)return;const ring=coords.map(c=>[c[0],c[1]]);if(ring[0][0]!==ring[ring.length-1][0]||ring[0][1]!==ring[ring.length-1][1])ring.push([...ring[0]]);let base=0;try{const elev=map.queryTerrainElevation?.(ring[0],{exaggerated:false});if(Number.isFinite(elev))base=elev;}catch(_){}features.push({type:'Feature',properties:{id:p.id,name:p.name||'',color:p.color||'#f59e0b',b:base,h:base+Math.max(0,Number(p.height)||0)},geometry:{type:'Polygon',coordinates:[ring]}});if(p.showName&&p.name){const pts=ring.slice(0,-1);const center=pts.reduce((a,c)=>[a[0]+c[0]/pts.length,a[1]+c[1]/pts.length],[0,0]);labels.push({type:'Feature',properties:{name:p.name},geometry:{type:'Point',coordinates:center}});}});map.getSource('user-obstacles').setData({type:'FeatureCollection',features});map.getSource('user-obstacle-labels').setData({type:'FeatureCollection',features:labels});}
+function makeRectangleCoordinates(lat,lon,width,depth){const dy=depth/2/110540,dx=width/2/(111320*Math.max(.15,Math.cos(lat*Math.PI/180)));return [[lon-dx,lat-dy],[lon+dx,lat-dy],[lon+dx,lat+dy],[lon-dx,lat+dy],[lon-dx,lat-dy]];}
+function resizePolygonCoordinates(coords,shape,width,depth){const pts=coords.slice(0,-1);if(pts.length<3)return coords;const center=pts.reduce((a,c)=>[a[0]+c[0]/pts.length,a[1]+c[1]/pts.length],[0,0]);if(shape==='rectangle')return makeRectangleCoordinates(center[1],center[0],width,depth);const cos=Math.max(.15,Math.cos(center[1]*Math.PI/180));const xs=pts.map(c=>(c[0]-center[0])*111320*cos),ys=pts.map(c=>(c[1]-center[1])*110540);const oldW=Math.max(.01,Math.max(...xs)-Math.min(...xs)),oldD=Math.max(.01,Math.max(...ys)-Math.min(...ys));const scaled=pts.map(c=>[center[0]+(c[0]-center[0])*(width/oldW),center[1]+(c[1]-center[1])*(depth/oldD)]);scaled.push([...scaled[0]]);return scaled;}
+function polygonFormData(){return{name:document.getElementById('poly-name').value.trim()||'Obstáculo',width:Math.max(.5,Number(document.getElementById('poly-width').value)||12),depth:Math.max(.5,Number(document.getElementById('poly-depth').value)||8),height:Math.max(0,Number(document.getElementById('poly-height').value)||0),color:document.getElementById('poly-color').value||'#f59e0b',showName:document.getElementById('poly-show-name').checked};}
+function startPolygonDrawing(){polygonToolActive=true;polygonDraft=[];polygonDraftShape=document.getElementById('poly-shape').value;setPolygonStatus(polygonDraftShape==='rectangle'?'Pulsa una vez en el mapa para colocar el rectángulo. Los pines quedan protegidos.':'Marca los vértices en el mapa y pulsa Terminar o haz doble pulsación.');}
+function cancelPolygonDrawing(){polygonToolActive=false;polygonDraft=[];polygonDraftShape=null;setPolygonStatus('Modo normal restaurado: pulsación simple abre el menú y doble pulsación coloca la escena.');}
+function placeRectanglePolygon(lat,lon){const d=polygonFormData();polygonDraft=makeRectangleCoordinates(lat,lon,d.width,d.depth);polygonDraftShape='rectangle';saveCurrentPolygon();polygonToolActive=false;setPolygonStatus('Rectángulo colocado y guardado.');}
+function addFreePolygonVertex(lat,lon){const prev=polygonDraft[polygonDraft.length-1];if(prev&&Math.hypot((prev[0]-lon)*111320*Math.cos(lat*Math.PI/180),(prev[1]-lat)*110540)<.6)return;polygonDraft.push([lon,lat]);setPolygonStatus('Forma libre: '+polygonDraft.length+' vértices. Pulsa Terminar forma al acabar.');}
+function finishFreePolygon(){if(!polygonToolActive||document.getElementById('poly-shape').value!=='free')return;if(polygonDraft.length<3){setPolygonStatus('Necesitas al menos tres vértices.');return;}if(polygonDraft[0][0]!==polygonDraft[polygonDraft.length-1][0]||polygonDraft[0][1]!==polygonDraft[polygonDraft.length-1][1])polygonDraft.push([...polygonDraft[0]]);polygonDraftShape='free';polygonToolActive=false;saveCurrentPolygon();setPolygonStatus('Forma libre creada y guardada.');}
+function saveCurrentPolygon(){let coords=polygonDraft;const d=polygonFormData();const existing=userPolygons.find(p=>p.id===polygonEditId);if(existing&&(!coords||coords.length<4))coords=existing.coordinates;if(!coords||coords.length<4){setPolygonStatus('Primero dibuja o coloca un polígono.');return;}if(existing&&!polygonToolActive&&polygonDraftShape===existing.shape)coords=resizePolygonCoordinates(coords,polygonDraftShape,d.width,d.depth);const item={id:polygonEditId||('poly_'+Date.now()+'_'+Math.random().toString(36).slice(2,7)),...d,shape:polygonDraftShape||document.getElementById('poly-shape').value,coordinates:coords.map(c=>[...c])};const i=userPolygons.findIndex(p=>p.id===item.id);if(i>=0)userPolygons[i]=item;else userPolygons.push(item);polygonEditId=item.id;polygonDraft=item.coordinates.map(c=>[...c]);persistPolygons();refreshUserPolygonLayers();refreshPolygonSelect();document.getElementById('poly-existing').value=item.id;}
+function loadPolygonForEdit(id){const p=userPolygons.find(x=>x.id===id);polygonEditId=p?p.id:null;if(!p){polygonDraft=[];polygonDraftShape=null;setPolygonStatus('Nuevo polígono: elige forma y pulsa Dibujar.');return;}document.getElementById('poly-name').value=p.name||'';document.getElementById('poly-width').value=p.width||12;document.getElementById('poly-depth').value=p.depth||8;document.getElementById('poly-height').value=p.height||0;document.getElementById('poly-color').value=p.color||'#f59e0b';document.getElementById('poly-show-name').checked=!!p.showName;document.getElementById('poly-shape').value=p.shape||'free';polygonDraft=p.coordinates.map(c=>[...c]);polygonDraftShape=p.shape||'free';setPolygonStatus('Polígono cargado. Modifica sus datos y guarda.');}
+function activatePolygonEdit(){const id=document.getElementById('poly-existing').value;if(!id){setPolygonStatus('Selecciona un polígono guardado.');return;}loadPolygonForEdit(id);}
+function deleteCurrentPolygon(){if(!polygonEditId){setPolygonStatus('Selecciona primero un polígono.');return;}userPolygons=userPolygons.filter(p=>p.id!==polygonEditId);polygonEditId=null;polygonDraft=[];polygonDraftShape=null;persistPolygons();refreshUserPolygonLayers();refreshPolygonSelect();document.getElementById('poly-existing').value='';setPolygonStatus('Polígono borrado.');}
 
 function toggleToolsDrawer() { document.getElementById('tools-drawer').classList.toggle('open'); }
 
