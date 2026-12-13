@@ -903,13 +903,13 @@ function map3DZoom(delta) {
 
 function applyVRFreeCamera() {
   if (!map || mapMode !== 'vr') return;
-  // En VR el mapa deja de ser la imagen del visor: queda como soporte DEM oculto.
-  // Vista cenital amplia para cargar elevaciones alrededor de la cámara; el horizonte
-  // fotográfico se dibuja aparte, sin inclinar ni deformar el mapa.
+  // El mapa queda como soporte DEM oculto. Un zoom intermedio mantiene
+  // suficiente cobertura alrededor del punto de cámara y mejora el detalle.
   const c=map.getCenter();
   if(Math.abs(c.lat-camPos.lat)>0.00001 || Math.abs(c.lng-camPos.lon)>0.00001 ||
-     Math.abs(map.getZoom()-10.35)>0.03 || map.getPitch()>0.5 || Math.abs(map.getBearing())>0.5) {
-    map.jumpTo({ center:[camPos.lon,camPos.lat], bearing:0, pitch:0, zoom:10.35 });
+     Math.abs(map.getZoom()-12.2)>0.03 || map.getPitch()>0.5 || Math.abs(map.getBearing())>0.5) {
+    map.jumpTo({ center:[camPos.lon,camPos.lat], bearing:0, pitch:0, zoom:12.2 });
+    if(map.triggerRepaint) map.triggerRepaint();
   }
 }
 
@@ -935,19 +935,21 @@ function getVRHorizonAltitude(azimuthDeg) {
 function buildVRHorizonProfile(force=false) {
   if(!map || mapMode!=='vr' || typeof map.queryTerrainElevation!=='function') return false;
   const now=performance.now();
-  // El relieve depende de la posición de cámara, no de la focal ni del giro del visor.
-  // Se calcula el horizonte completo y después el encuadre óptico solo recorta la vista.
-  const key=[camPos.lat.toFixed(5),camPos.lon.toFixed(5)].join('|');
-  if(!force && key===vrHorizonCacheKey && vrHorizonProfile.length>=90) return true;
-  if(!force && now-vrHorizonLastCalc<900) return vrHorizonProfile.length>=90;
+  const key=[camPos.lat.toFixed(5),camPos.lon.toFixed(5),map.getZoom().toFixed(2)].join('|');
+  if(!force && key===vrHorizonCacheKey && vrHorizonProfile.length>=135) return true;
+  if(!force && now-vrHorizonLastCalc<1200) return vrHorizonProfile.length>=135;
   vrHorizonLastCalc=now;
   const ground=map.queryTerrainElevation([camPos.lon,camPos.lat],{exaggerated:false});
-  if(!Number.isFinite(ground)) return vrHorizonProfile.length>=90;
+  if(!Number.isFinite(ground)) {
+    if(map.triggerRepaint) map.triggerRepaint();
+    return vrHorizonProfile.length>=135;
+  }
   const eyeElevation=ground+1.7;
-  const distances=[60,90,130,190,270,380,530,730,1000,1350,1800,2400,3150,4100,5250,6600,8100,9500];
+  // El visor mantiene un encuadre de unos kilómetros; consultar radios mucho
+  // mayores que los mosaicos visibles producía demasiados huecos en el DEM.
+  const distances=[50,80,120,180,260,360,500,680,900,1150,1450,1800,2200,2700,3250,3800,4300];
   const effectiveEarthRadius=6371008.8*7/6;
-  const profile=[];
-  // 180 radios (cada 2°) cubren los 360° sin depender de bearing ni de FOV.
+  const samples=[];
   for(let i=0;i<180;i++) {
     const az=i*2;
     let maxAlt=-90, valid=0;
@@ -960,16 +962,40 @@ function buildVRHorizonProfile(force=false) {
       const apparent=Math.atan2(z-eyeElevation-curvatureDrop,d)*180/Math.PI;
       if(apparent>maxAlt) maxAlt=apparent;
     }
-    if(valid>=3) profile.push({az,alt:maxAlt});
+    if(valid>=2 && Number.isFinite(maxAlt)) samples.push({az,alt:maxAlt});
   }
-  // Nunca se borra el último perfil bueno por una respuesta DEM incompleta.
-  if(profile.length>=135) {
-    vrHorizonProfile=profile;
-    vrHorizonEyeElevation=eyeElevation;
-    vrHorizonCacheKey=key;
-    return true;
+  // No aceptamos un puñado de puntos como si fuera un horizonte de 360°.
+  // Se exige cobertura suficiente y se interpolan los huecos angulares pequeños.
+  if(samples.length>=90) {
+    const complete=[];
+    for(let i=0;i<180;i++) {
+      const az=i*2;
+      let lo=null,hi=null;
+      for(const q of samples) {
+        if(q.az<=az && (!lo || q.az>lo.az)) lo=q;
+        if(q.az>=az && (!hi || q.az<hi.az)) hi=q;
+      }
+      if(!lo) lo=samples[samples.length-1];
+      if(!hi) hi=samples[0];
+      let loAz=lo.az, hiAz=hi.az;
+      if(hiAz<=loAz) hiAz+=360;
+      let x=az; if(x<loAz) x+=360;
+      const gap=hiAz-loAz;
+      if(gap>24) { complete.length=0; break; }
+      const t=gap>0?(x-loAz)/gap:0;
+      complete.push({az,alt:lo.alt+(hi.alt-lo.alt)*Math.max(0,Math.min(1,t))});
+    }
+    if(complete.length===180) {
+      vrHorizonProfile=complete;
+      vrHorizonEyeElevation=eyeElevation;
+      vrHorizonCacheKey=key;
+      if(map.triggerRepaint) map.triggerRepaint();
+      return true;
+    }
   }
-  return vrHorizonProfile.length>=90;
+  // Conserva el último perfil completo mientras el DEM termina de cargar.
+  if(map.triggerRepaint) map.triggerRepaint();
+  return vrHorizonProfile.length>=135;
 }
 
 function drawVRGroundHorizon(ctx,width,height) {
