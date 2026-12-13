@@ -1283,7 +1283,7 @@ function refreshPlanningLines(force = false) {
   lastPlanningLineKey = key;
   const makeRay = (az, color, width, opacity=1) => {
     if (!Number.isFinite(az)) return null;
-    const end = destPoint(camPos.lat, camPos.lon, az, 0.15);
+    const end = destPoint(camPos.lat, camPos.lon, az, 500);
     return { type:'Feature', properties:{color,width,opacity}, geometry:{type:'LineString',coordinates:[[camPos.lon,camPos.lat],[end[1],end[0]]]} };
   };
   const features=[];
@@ -1314,15 +1314,17 @@ function refreshPlanningLines(force = false) {
   // Prolongaciones discontinuas únicamente para astros realmente sobre el horizonte.
   // Se recalculan con la hora activa y cada una aparece/desaparece según su altitud.
   if(extendAstroDirections){
+    // La prolongación se dibuja hacia atrás respecto al azimut celeste:
+    // desde el pin de cámara en rumbo inverso, con longitud cartográfica extensa.
     if(sunAlt > 0){
-      const sunEnd=destPoint(camPos.lat,camPos.lon,sunAz,0.25);
-      const sunStart=destPoint(camPos.lat,camPos.lon,sunAz,0.15);
-      astroExtensionFeatures.push({type:'Feature',properties:{color:'#fde047',opacity:0.98},geometry:{type:'LineString',coordinates:[[sunStart[1],sunStart[0]],[sunEnd[1],sunEnd[0]]]}});
+      const sunBack=(sunAz+180)%360;
+      const sunEnd=destPoint(camPos.lat,camPos.lon,sunBack,500);
+      astroExtensionFeatures.push({type:'Feature',properties:{color:'#fde047',opacity:0.98},geometry:{type:'LineString',coordinates:[[camPos.lon,camPos.lat],[sunEnd[1],sunEnd[0]]]}});
     }
     if(moonAlt > 0){
-      const moonEnd=destPoint(camPos.lat,camPos.lon,moonAz,0.25);
-      const moonStart=destPoint(camPos.lat,camPos.lon,moonAz,0.15);
-      astroExtensionFeatures.push({type:'Feature',properties:{color:'#7dd3fc',opacity:0.98},geometry:{type:'LineString',coordinates:[[moonStart[1],moonStart[0]],[moonEnd[1],moonEnd[0]]]}});
+      const moonBack=(moonAz+180)%360;
+      const moonEnd=destPoint(camPos.lat,camPos.lon,moonBack,500);
+      astroExtensionFeatures.push({type:'Feature',properties:{color:'#7dd3fc',opacity:0.98},geometry:{type:'LineString',coordinates:[[camPos.lon,camPos.lat],[moonEnd[1],moonEnd[0]]]}});
     }
   }
   map.getSource('planning-rays').setData({type:'FeatureCollection',features});
@@ -1373,14 +1375,14 @@ function drawCelestialPath(ctx, date, isMoon, width, height) {
     const build=isMoon=>{
       const pts=[];
       const sampleMinutes=new Set();
-      for(let m=0;m<=1440;m+=5) sampleMinutes.add(m);
+      for(let m=0;m<=1440;m+=1) sampleMinutes.add(m);
       sampleMinutes.add(Math.max(0,Math.min(1440,(date.getTime()-d0.getTime())/60000)));
       for(const m of [...sampleMinutes].sort((a,b)=>a-b)){
         const t=new Date(d0.getTime()+m*60000);
         const p=isMoon?SunCalc.getMoonPosition(t,camPos.lat,camPos.lon):SunCalc.getPosition(t,camPos.lat,camPos.lon);
         const az=(p.azimuth*180/Math.PI+180+360)%360,alt=p.altitude*180/Math.PI;
         const q=alt>=-0.2?angularProject(az,alt,width,height):null;
-        pts.push(q&&q.inside?[q.x,q.y]:null);
+        pts.push(q?[q.x,q.y]:null);
       }
       return pts;
     };
@@ -1391,10 +1393,13 @@ function drawCelestialPath(ctx, date, isMoon, width, height) {
   const color=isMoon?'#7dd3fc':'#fbbf24';
   ctx.save();ctx.strokeStyle=color;ctx.lineWidth=2.2;ctx.globalAlpha=0.82;
   ctx.shadowColor=color;ctx.shadowBlur=8;ctx.beginPath();
-  let pen=false;
+  let pen=false, lastX=null;
   for(const pt of pts){
-    if(pt){if(!pen){ctx.moveTo(pt[0],pt[1]);pen=true;}else ctx.lineTo(pt[0],pt[1]);}
-    else pen=false;
+    if(!pt){pen=false;lastX=null;continue;}
+    // Evita unir los extremos opuestos del campo cuando el azimut cruza ±180°.
+    if(!pen || (lastX!==null && Math.abs(pt[0]-lastX)>width)) ctx.moveTo(pt[0],pt[1]);
+    else ctx.lineTo(pt[0],pt[1]);
+    pen=true;lastX=pt[0];
   }
   ctx.stroke();ctx.restore();
 }
