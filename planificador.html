@@ -916,31 +916,40 @@ function applyVRFreeCamera() {
 function getVRHorizonAltitude(azimuthDeg) {
   if (!vrHorizonProfile.length) return 0;
   const a=((azimuthDeg%360)+360)%360;
-  let best=vrHorizonProfile[0], bestDiff=Infinity;
+  // Interpolación circular: evita escalones entre muestras y en el norte (0/360°).
+  let lower=null, upper=null;
   for(const p of vrHorizonProfile) {
-    const diff=Math.abs(((p.az-a+540)%360)-180);
-    if(diff<bestDiff){best=p;bestDiff=diff;}
+    if(p.az<=a && (!lower || p.az>lower.az)) lower=p;
+    if(p.az>=a && (!upper || p.az<upper.az)) upper=p;
   }
-  return best.alt;
+  if(!lower) lower=vrHorizonProfile.reduce((best,p)=>p.az>best.az?p:best,vrHorizonProfile[0]);
+  if(!upper) upper=vrHorizonProfile.reduce((best,p)=>p.az<best.az?p:best,vrHorizonProfile[0]);
+  if(lower===upper) return lower.alt;
+  const lo=lower.az, hi=upper.az+(upper.az<=lower.az?360:0);
+  const x=a+(a<lo?360:0), span=hi-lo;
+  if(span<=0) return lower.alt;
+  const t=Math.max(0,Math.min(1,(x-lo)/span));
+  return lower.alt+(upper.alt-lower.alt)*t;
 }
 
 function buildVRHorizonProfile(force=false) {
   if(!map || mapMode!=='vr' || typeof map.queryTerrainElevation!=='function') return false;
   const now=performance.now();
-  const hfov=getHorizontalFOVDeg(currentFocal);
-  const key=[camPos.lat.toFixed(5),camPos.lon.toFixed(5),vrBearing.toFixed(2),hfov.toFixed(2)].join('|');
-  if(!force && key===vrHorizonCacheKey && now-vrHorizonLastCalc<1800) return vrHorizonProfile.length>0;
-  if(!force && now-vrHorizonLastCalc<900) return vrHorizonProfile.length>0;
+  // El relieve depende de la posición de cámara, no de la focal ni del giro del visor.
+  // Se calcula el horizonte completo y después el encuadre óptico solo recorta la vista.
+  const key=[camPos.lat.toFixed(5),camPos.lon.toFixed(5)].join('|');
+  if(!force && key===vrHorizonCacheKey && vrHorizonProfile.length>=90) return true;
+  if(!force && now-vrHorizonLastCalc<900) return vrHorizonProfile.length>=90;
   vrHorizonLastCalc=now;
   const ground=map.queryTerrainElevation([camPos.lon,camPos.lat],{exaggerated:false});
-  if(!Number.isFinite(ground)) return false;
-  vrHorizonEyeElevation=ground+1.7;
-  const half=hfov/2, steps=Math.max(24,Math.ceil(hfov/1.15));
+  if(!Number.isFinite(ground)) return vrHorizonProfile.length>=90;
+  const eyeElevation=ground+1.7;
   const distances=[60,90,130,190,270,380,530,730,1000,1350,1800,2400,3150,4100,5250,6600,8100,9500];
   const effectiveEarthRadius=6371008.8*7/6;
   const profile=[];
-  for(let i=0;i<=steps;i++) {
-    const offset=-half+(2*half*i/steps), az=(vrBearing+offset+360)%360;
+  // 180 radios (cada 2°) cubren los 360° sin depender de bearing ni de FOV.
+  for(let i=0;i<180;i++) {
+    const az=i*2;
     let maxAlt=-8, valid=0;
     for(const d of distances) {
       const ll=destPoint(camPos.lat,camPos.lon,az,d/1000);
@@ -948,17 +957,19 @@ function buildVRHorizonProfile(force=false) {
       if(!Number.isFinite(z)) continue;
       valid++;
       const curvatureDrop=(d*d)/(2*effectiveEarthRadius);
-      const apparent=Math.atan2(z-vrHorizonEyeElevation-curvatureDrop,d)*180/Math.PI;
+      const apparent=Math.atan2(z-eyeElevation-curvatureDrop,d)*180/Math.PI;
       if(apparent>maxAlt) maxAlt=apparent;
     }
     if(valid>=3) profile.push({az,alt:maxAlt});
   }
-  if(profile.length>=Math.max(8,Math.floor(steps*0.45))) {
+  // Nunca se borra el último perfil bueno por una respuesta DEM incompleta.
+  if(profile.length>=135) {
     vrHorizonProfile=profile;
+    vrHorizonEyeElevation=eyeElevation;
     vrHorizonCacheKey=key;
     return true;
   }
-  return false;
+  return vrHorizonProfile.length>=90;
 }
 
 function drawVRGroundHorizon(ctx,width,height) {
