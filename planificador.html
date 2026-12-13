@@ -903,145 +903,72 @@ function map3DZoom(delta) {
 
 function applyVRFreeCamera() {
   if (!map || mapMode !== 'vr') return;
-  // El mapa actúa como cargador de mosaicos DEM. Un zoom más abierto deja
-  // cargar el mosaico central completo, necesario para consultar el relieve
-  // alrededor de la cámara en todas las direcciones.
-  const c=map.getCenter(), demZoom=10.8;
+  // En VR el mapa deja de ser la imagen del visor: queda como soporte DEM oculto.
+  // Vista cenital amplia para cargar elevaciones alrededor de la cámara; el horizonte
+  // fotográfico se dibuja aparte, sin inclinar ni deformar el mapa.
+  const c=map.getCenter();
   if(Math.abs(c.lat-camPos.lat)>0.00001 || Math.abs(c.lng-camPos.lon)>0.00001 ||
-     Math.abs(map.getZoom()-demZoom)>0.03 || map.getPitch()>0.5 || Math.abs(map.getBearing())>0.5) {
-    map.jumpTo({ center:[camPos.lon,camPos.lat], bearing:0, pitch:0, zoom:demZoom });
-    if(map.triggerRepaint) map.triggerRepaint();
+     Math.abs(map.getZoom()-10.35)>0.03 || map.getPitch()>0.5 || Math.abs(map.getBearing())>0.5) {
+    map.jumpTo({ center:[camPos.lon,camPos.lat], bearing:0, pitch:0, zoom:10.35 });
   }
 }
 
 function getVRHorizonAltitude(azimuthDeg) {
   if (!vrHorizonProfile.length) return 0;
   const a=((azimuthDeg%360)+360)%360;
-  // Interpolación circular: evita escalones entre muestras y en el norte (0/360°).
-  let lower=null, upper=null;
+  let best=vrHorizonProfile[0], bestDiff=Infinity;
   for(const p of vrHorizonProfile) {
-    if(p.az<=a && (!lower || p.az>lower.az)) lower=p;
-    if(p.az>=a && (!upper || p.az<upper.az)) upper=p;
+    const diff=Math.abs(((p.az-a+540)%360)-180);
+    if(diff<bestDiff){best=p;bestDiff=diff;}
   }
-  if(!lower) lower=vrHorizonProfile.reduce((best,p)=>p.az>best.az?p:best,vrHorizonProfile[0]);
-  if(!upper) upper=vrHorizonProfile.reduce((best,p)=>p.az<best.az?p:best,vrHorizonProfile[0]);
-  if(lower===upper) return lower.alt;
-  const lo=lower.az, hi=upper.az+(upper.az<=lower.az?360:0);
-  const x=a+(a<lo?360:0), span=hi-lo;
-  if(span<=0) return lower.alt;
-  const t=Math.max(0,Math.min(1,(x-lo)/span));
-  return lower.alt+(upper.alt-lower.alt)*t;
+  return best.alt;
 }
 
 function buildVRHorizonProfile(force=false) {
   if(!map || mapMode!=='vr' || typeof map.queryTerrainElevation!=='function') return false;
   const now=performance.now();
-  const key=[camPos.lat.toFixed(5),camPos.lon.toFixed(5),map.getZoom().toFixed(2)].join('|');
-  if(!force && key===vrHorizonCacheKey && vrHorizonProfile.length>=135) return true;
-  if(!force && now-vrHorizonLastCalc<1200) return vrHorizonProfile.length>=135;
+  const hfov=getHorizontalFOVDeg(currentFocal);
+  const key=[camPos.lat.toFixed(5),camPos.lon.toFixed(5),vrBearing.toFixed(2),hfov.toFixed(2)].join('|');
+  if(!force && key===vrHorizonCacheKey && now-vrHorizonLastCalc<1800) return vrHorizonProfile.length>0;
+  if(!force && now-vrHorizonLastCalc<900) return vrHorizonProfile.length>0;
   vrHorizonLastCalc=now;
   const ground=map.queryTerrainElevation([camPos.lon,camPos.lat],{exaggerated:false});
-  if(!Number.isFinite(ground)) {
-    if(map.triggerRepaint) map.triggerRepaint();
-    return vrHorizonProfile.length>=135;
-  }
-  const eyeElevation=ground+1.7;
-  // El visor mantiene un encuadre de unos kilómetros; consultar radios mucho
-  // mayores que los mosaicos visibles producía demasiados huecos en el DEM.
-  const distances=[100,180,280,420,600,820,1100,1450,1850,2300,2850,3500,4250,5100,6000,6900,7600];
+  if(!Number.isFinite(ground)) return false;
+  vrHorizonEyeElevation=ground+1.7;
+  const half=hfov/2, steps=Math.max(24,Math.ceil(hfov/1.15));
+  const distances=[60,90,130,190,270,380,530,730,1000,1350,1800,2400,3150,4100,5250,6600,8100,9500];
   const effectiveEarthRadius=6371008.8*7/6;
-  const samples=[];
-  for(let i=0;i<180;i++) {
-    const az=i*2;
-    let maxAlt=-90, valid=0;
+  const profile=[];
+  for(let i=0;i<=steps;i++) {
+    const offset=-half+(2*half*i/steps), az=(vrBearing+offset+360)%360;
+    let maxAlt=-8, valid=0;
     for(const d of distances) {
       const ll=destPoint(camPos.lat,camPos.lon,az,d/1000);
       const z=map.queryTerrainElevation([ll[1],ll[0]],{exaggerated:false});
       if(!Number.isFinite(z)) continue;
       valid++;
       const curvatureDrop=(d*d)/(2*effectiveEarthRadius);
-      const apparent=Math.atan2(z-eyeElevation-curvatureDrop,d)*180/Math.PI;
+      const apparent=Math.atan2(z-vrHorizonEyeElevation-curvatureDrop,d)*180/Math.PI;
       if(apparent>maxAlt) maxAlt=apparent;
     }
-    if(valid>=3 && Number.isFinite(maxAlt)) samples.push({az,alt:maxAlt});
+    if(valid>=3) profile.push({az,alt:maxAlt});
   }
-  // No aceptamos un puñado de puntos como si fuera un horizonte de 360°.
-  // Se exige cobertura suficiente y se interpolan los huecos angulares pequeños.
-  if(samples.length>=90) {
-    const complete=[];
-    for(let i=0;i<180;i++) {
-      const az=i*2;
-      let lo=null,hi=null;
-      for(const q of samples) {
-        if(q.az<=az && (!lo || q.az>lo.az)) lo=q;
-        if(q.az>=az && (!hi || q.az<hi.az)) hi=q;
-      }
-      if(!lo) lo=samples[samples.length-1];
-      if(!hi) hi=samples[0];
-      let loAz=lo.az, hiAz=hi.az;
-      if(hiAz<=loAz) hiAz+=360;
-      let x=az; if(x<loAz) x+=360;
-      const gap=hiAz-loAz;
-      if(gap>24) { complete.length=0; break; }
-      const t=gap>0?(x-loAz)/gap:0;
-      complete.push({az,alt:lo.alt+(hi.alt-lo.alt)*Math.max(0,Math.min(1,t))});
-    }
-    if(complete.length===180) {
-      vrHorizonProfile=complete;
-      vrHorizonEyeElevation=eyeElevation;
-      vrHorizonCacheKey=key;
-      if(map.triggerRepaint) map.triggerRepaint();
-      return true;
-    }
+  if(profile.length>=Math.max(8,Math.floor(steps*0.45))) {
+    vrHorizonProfile=profile;
+    vrHorizonCacheKey=key;
+    return true;
   }
-  // Conserva el último perfil completo mientras el DEM termina de cargar.
-  if(map.triggerRepaint) map.triggerRepaint();
-  return vrHorizonProfile.length>=135;
+  return false;
 }
 
-function mixSkyColor(a,b,t) {
-  const ca=a.match(/[0-9a-f]{2}/gi).map(v=>parseInt(v,16));
-  const cb=b.match(/[0-9a-f]{2}/gi).map(v=>parseInt(v,16));
-  const x=Math.max(0,Math.min(1,t));
-  return '#'+ca.map((v,i)=>Math.round(v+(cb[i]-v)*x).toString(16).padStart(2,'0')).join('');
-}
-function getPhotographicSkyPalette(solarAltitude) {
-  const stops=[
-    {alt:-18,c:['#01030b','#070d20','#182438']},
-    {alt:-12,c:['#030918','#101f46','#5b5068']},
-    {alt:-6,c:['#071b42','#264c78','#d07b68']},
-    {alt:0,c:['#183c6a','#b56f61','#ffd39a']},
-    {alt:8,c:['#2879c7','#73b5e3','#dce8e7']},
-    {alt:20,c:['#176fc0','#69b5ed','#e7f2f5']}
-  ];
-  const a=Math.max(-18,Math.min(20,solarAltitude));
-  let lo=stops[0],hi=stops[stops.length-1];
-  for(let i=0;i<stops.length-1;i++) if(a>=stops[i].alt&&a<=stops[i+1].alt){lo=stops[i];hi=stops[i+1];break;}
-  const t=(a-lo.alt)/Math.max(.001,hi.alt-lo.alt);
-  return lo.c.map((c,i)=>mixSkyColor(c,hi.c[i],t));
-}
 function drawVRGroundHorizon(ctx,width,height) {
-  const dt=getActiveDateTime();
-  const solar=SunCalc.getPosition(dt,camPos.lat,camPos.lon);
-  const solarAlt=solar.altitude*180/Math.PI;
-  const palette=getPhotographicSkyPalette(solarAlt);
   const sky=ctx.createLinearGradient(0,0,0,height);
-  sky.addColorStop(0,palette[0]); sky.addColorStop(0.58,palette[1]); sky.addColorStop(1,palette[2]);
+  sky.addColorStop(0,'#07152b'); sky.addColorStop(0.58,'#4d83a8'); sky.addColorStop(1,'#b7cbd0');
   ctx.fillStyle=sky; ctx.fillRect(0,0,width,height);
-  // Estrellas discretas: solo aparecen en noche astronómica y no alteran el terreno.
-  if(solarAlt < -8) {
-    const strength=Math.max(0,Math.min(1,(-solarAlt-8)/10));
-    for(let i=0;i<150;i++) {
-      const x=((i*7919)%997)/997*width, y=((i*3571+83)%991)/991*height*.72;
-      const r=(i%7===0?1.15:.55);
-      ctx.fillStyle=`rgba(235,242,255,${(0.12+strength*.55)*(0.55+(i%5)*.09)})`;
-      ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
-    }
-  }
   const ready=buildVRHorizonProfile();
   if(!ready || vrHorizonProfile.length<2) {
     ctx.save(); ctx.fillStyle='rgba(255,255,255,.82)'; ctx.font='600 12px system-ui';
-    ctx.textAlign='center'; ctx.fillText('CARGANDO ELEVACIONES DEM 360°…',width/2,height*0.82); ctx.restore();
+    ctx.textAlign='center'; ctx.fillText('CARGANDO PERFIL REAL DEL TERRENO…',width/2,height*0.82); ctx.restore();
     return false;
   }
   const pts=vrHorizonProfile.map(p=>({p,q:angularProject(p.az,p.alt,width,height)})).filter(x=>x.q);
@@ -1565,8 +1492,7 @@ function drawAstroBody(ctx, az, alt, isMoon, angularDiameterDeg, width, height) 
   ctx.save();
   ctx.shadowColor = isMoon ? '#93c5fd' : '#fbbf24';
   // El halo es tenue y no altera el diámetro geométrico del disco.
-  ctx.shadowBlur = isMoon ? 12 : 15;
-  ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
+  ctx.shadowBlur = Math.min(8, Math.max(0.5, radius * 0.55));
   if (isMoon) {
     // Disco lunar con diámetro angular real; no se añade glifo ni tamaño mínimo.
     ctx.fillStyle = '#e2e8f0';
@@ -1596,7 +1522,6 @@ function drawVRSkyOverlay() {
   const horizonReady=drawVRGroundHorizon(ctx,width,height);
   const dt=getActiveDateTime();
   if(horizonReady) {
-    // Las trayectorias se recortan por el perfil topográfico real.
     ctx.save();
     const pts=vrHorizonProfile.map(p=>({p,q:angularProject(p.az,p.alt,width,height)})).filter(x=>x.q).sort((a,b)=>a.q.x-b.q.x);
     if(pts.length>=2) {
@@ -1607,10 +1532,6 @@ function drawVRSkyOverlay() {
     }
     drawCelestialPath(ctx,dt,false,width,height);
     drawCelestialPath(ctx,dt,true,width,height);
-    ctx.restore();
-  }
-  // Los discos no dependen de que el DEM haya terminado de cargar. Si hay
-  // perfil válido, drawAstroBody aplica su horizonte; si no, usa horizonte 0°.
   const sun=SunCalc.getPosition(dt,camPos.lat,camPos.lon);
   const moon=SunCalc.getMoonPosition(dt,camPos.lat,camPos.lon);
   const days=(dt.getTime()/86400000)+2440587.5-2451545.0;
@@ -1618,8 +1539,10 @@ function drawVRSkyOverlay() {
   const sunDistanceKm=149597870.7*(1-0.0167*Math.cos(meanAnomaly));
   const sunDiameter=2*Math.asin(696340/sunDistanceKm)*180/Math.PI;
   const moonDiameter=2*Math.asin(1737.4/Math.max(1,moon.distance))*180/Math.PI;
-  drawAstroBody(ctx,(sun.azimuth*180/Math.PI+180+360)%360,sun.altitude*180/Math.PI,false,sunDiameter,width,height);
-  drawAstroBody(ctx,(moon.azimuth*180/Math.PI+180+360)%360,moon.altitude*180/Math.PI,true,moonDiameter,width,height);
+    drawAstroBody(ctx,(sun.azimuth*180/Math.PI+180+360)%360,sun.altitude*180/Math.PI,false,sunDiameter,width,height);
+    drawAstroBody(ctx,(moon.azimuth*180/Math.PI+180+360)%360,moon.altitude*180/Math.PI,true,moonDiameter,width,height);
+    ctx.restore();
+  }
   // Marcas de salida y puesta sobre las trayectorias, solo si superan el relieve.
   const times=SunCalc.getTimes(dt,camPos.lat,camPos.lon);
   const mark=(time,isMoon,rising)=>{
