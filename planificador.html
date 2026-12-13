@@ -950,7 +950,7 @@ function buildVRHorizonProfile(force=false) {
   // 180 radios (cada 2°) cubren los 360° sin depender de bearing ni de FOV.
   for(let i=0;i<180;i++) {
     const az=i*2;
-    let maxAlt=-8, valid=0;
+    let maxAlt=-90, valid=0;
     for(const d of distances) {
       const ll=destPoint(camPos.lat,camPos.lon,az,d/1000);
       const z=map.queryTerrainElevation([ll[1],ll[0]],{exaggerated:false});
@@ -1533,6 +1533,7 @@ function drawVRSkyOverlay() {
   const horizonReady=drawVRGroundHorizon(ctx,width,height);
   const dt=getActiveDateTime();
   if(horizonReady) {
+    // Las trayectorias se recortan por el perfil topográfico real.
     ctx.save();
     const pts=vrHorizonProfile.map(p=>({p,q:angularProject(p.az,p.alt,width,height)})).filter(x=>x.q).sort((a,b)=>a.q.x-b.q.x);
     if(pts.length>=2) {
@@ -1543,6 +1544,10 @@ function drawVRSkyOverlay() {
     }
     drawCelestialPath(ctx,dt,false,width,height);
     drawCelestialPath(ctx,dt,true,width,height);
+    ctx.restore();
+  }
+  // Los discos no dependen de que el DEM haya terminado de cargar. Si hay
+  // perfil válido, drawAstroBody aplica su horizonte; si no, usa horizonte 0°.
   const sun=SunCalc.getPosition(dt,camPos.lat,camPos.lon);
   const moon=SunCalc.getMoonPosition(dt,camPos.lat,camPos.lon);
   const days=(dt.getTime()/86400000)+2440587.5-2451545.0;
@@ -1550,10 +1555,8 @@ function drawVRSkyOverlay() {
   const sunDistanceKm=149597870.7*(1-0.0167*Math.cos(meanAnomaly));
   const sunDiameter=2*Math.asin(696340/sunDistanceKm)*180/Math.PI;
   const moonDiameter=2*Math.asin(1737.4/Math.max(1,moon.distance))*180/Math.PI;
-    drawAstroBody(ctx,(sun.azimuth*180/Math.PI+180+360)%360,sun.altitude*180/Math.PI,false,sunDiameter,width,height);
-    drawAstroBody(ctx,(moon.azimuth*180/Math.PI+180+360)%360,moon.altitude*180/Math.PI,true,moonDiameter,width,height);
-    ctx.restore();
-  }
+  drawAstroBody(ctx,(sun.azimuth*180/Math.PI+180+360)%360,sun.altitude*180/Math.PI,false,sunDiameter,width,height);
+  drawAstroBody(ctx,(moon.azimuth*180/Math.PI+180+360)%360,moon.altitude*180/Math.PI,true,moonDiameter,width,height);
   // Marcas de salida y puesta sobre las trayectorias, solo si superan el relieve.
   const times=SunCalc.getTimes(dt,camPos.lat,camPos.lon);
   const mark=(time,isMoon,rising)=>{
