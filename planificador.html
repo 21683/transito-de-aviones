@@ -149,7 +149,7 @@ let lateralOffsetMeters = 0;
 let currentTimeMs = Date.now();
 let mapMode = '2d';
 let vrDragState = null, vrDragHandlersInstalled = false;
-let vrBearing = 0, vrPitch = 88.5, vrPitchMin = 86.5, vrPitchMax = 89.6, vrGroundRetryQueued = false;
+let vrBearing = 0, vrPitch = 84, vrPitchMin = 78, vrPitchMax = 85, vrGroundRetryQueued = false;
 let realConeMode = false, currentFocal = 35, sensorFormat = 'ff';
 let extendBehindCamera = false;
 let extendAstroDirections = false;
@@ -266,6 +266,11 @@ function initUnifiedScene() {
     map.addSource('planning-target-line', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('planning-back-extension', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('planning-astro-extension', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addSource('optical-cone', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({ id: 'optical-cone-fill', type: 'fill', source: 'optical-cone',
+      paint: { 'fill-color': '#38bdf8', 'fill-opacity': 0.16 } });
+    map.addLayer({ id: 'optical-cone-outline', type: 'line', source: 'optical-cone',
+      paint: { 'line-color': '#7dd3fc', 'line-width': 2, 'line-opacity': 0.95 } });
     map.addLayer({ id: 'planning-rays-line', type: 'line', source: 'planning-rays',
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': ['coalesce', ['get', 'color'], '#fbbf24'], 'line-width': ['coalesce', ['get', 'width'], 3.5], 'line-opacity': ['coalesce', ['get', 'opacity'], 1.0] } });
@@ -281,6 +286,7 @@ function initUnifiedScene() {
     fetch3DBuildingsAround();
     updatePlannerAll();
     refreshPlanningLines(true);
+    refreshOpticalCone();
     if (pendingVRRequest) { pendingVRRequest = false; toggleGroundVR(); }
     if (map.setSky) map.setSky({ 'sky-color': '#030712', 'sky-horizon-blend': 0.25, 'horizon-color': '#1e293b', 'horizon-fog-blend': 0.4, 'fog-color': '#050811', 'fog-ground-blend': 0.08 });
   });
@@ -301,6 +307,8 @@ function createSceneMarkers(startLat, startLon) {
 
   camMarker.on('drag', () => { const ll = camMarker.getLngLat(); setCameraPinLatLng(ll.lat, ll.lng); });
   targetMarker.on('drag', () => { const ll = targetMarker.getLngLat(); setTargetPinLatLng(ll.lat, ll.lng); });
+  camMarker.getElement().addEventListener('click', e => { e.stopPropagation(); togglePinInfo('camera'); });
+  targetMarker.getElement().addEventListener('click', e => { e.stopPropagation(); togglePinInfo('scene'); });
 }
 
 function setupMapGestures() {
@@ -336,6 +344,7 @@ function setCameraPinLatLng(lat, lon) {
   if (mapMode !== '2d') fetch3DBuildingsAround();
   updatePlannerAll();
   refreshPlanningLines(true);
+  refreshOpticalCone();
 }
 
 function setTargetPinLatLng(lat, lon) {
@@ -346,6 +355,43 @@ function setTargetPinLatLng(lat, lon) {
   if (mapMode !== '2d') fetch3DBuildingsAround();
   updatePlannerAll();
   refreshPlanningLines(true);
+  refreshOpticalCone();
+}
+
+let activePinPopup = null;
+let activePinKind = null;
+function togglePinInfo(kind) {
+  if (!map || !maplibregl) return;
+  if (activePinPopup && activePinKind === kind) {
+    activePinPopup.remove(); activePinPopup = null; activePinKind = null; return;
+  }
+  if (activePinPopup) activePinPopup.remove();
+  const pos = kind === 'camera' ? camPos : targetPos;
+  const other = kind === 'camera' ? targetPos : camPos;
+  const label = kind === 'camera' ? '📸 Cámara' : '🎯 Escena';
+  const relation = getGeodesicInfo(pos.lat, pos.lon, other.lat, other.lon);
+  const terrain = map.queryTerrainElevation
+    ? map.queryTerrainElevation([pos.lon, pos.lat], { exaggerated: false }) : null;
+  const otherTerrain = map.queryTerrainElevation
+    ? map.queryTerrainElevation([other.lon, other.lat], { exaggerated: false }) : null;
+  const altitudeText = Number.isFinite(terrain) ? `${terrain.toFixed(1)} m s.n.m.` : 'No disponible todavía';
+  const reverse = getGeodesicInfo(other.lat, other.lon, pos.lat, pos.lon);
+  const deltaAlt = Number.isFinite(terrain) && Number.isFinite(otherTerrain) ? otherTerrain - terrain : null;
+  const elevationAngle = deltaAlt === null ? null : Math.atan2(deltaAlt, Math.max(0.01, relation.distM)) * 180 / Math.PI;
+  const html = `<div style="min-width:205px;color:#0f172a;font:13px system-ui">
+    <strong>${label}</strong><hr style="margin:5px 0">
+    <div>Latitud: ${pos.lat.toFixed(6)}°</div>
+    <div>Longitud: ${pos.lon.toFixed(6)}°</div>
+    <div>Altitud terreno: ${altitudeText}</div>
+    <div>Distancia horizontal: ${relation.distM >= 1000 ? (relation.distM/1000).toFixed(2)+' km' : relation.distM.toFixed(1)+' m'}</div>
+    <div>Azimut al otro pin: ${relation.az.toFixed(1)}°</div>
+    <div>Azimut inverso: ${reverse.az.toFixed(1)}°</div>
+    <div>Desnivel hacia el otro: ${deltaAlt === null ? 'calculando…' : `${deltaAlt >= 0 ? '+' : ''}${deltaAlt.toFixed(1)} m`}</div>
+    <div>Elevación hacia el otro: ${elevationAngle === null ? 'calculando…' : `${elevationAngle.toFixed(2)}°`}</div>
+  </div>`;
+  activePinPopup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 18 })
+    .setLngLat([pos.lon, pos.lat]).setHTML(html).addTo(map);
+  activePinKind = kind;
 }
 
 function startBlueDotGPS() {
@@ -374,6 +420,27 @@ function toggleConeMode() {
   realConeMode = !realConeMode;
   document.getElementById('btn-raymode').classList.toggle('on', realConeMode);
   document.getElementById('cone-state').innerText = realConeMode ? 'ON' : 'OFF';
+  refreshOpticalCone();
+}
+
+function refreshOpticalCone() {
+  if (!map || !map.getSource('optical-cone')) return;
+  const features = [];
+  if (realConeMode) {
+    const axis = getGeodesicInfo(camPos.lat, camPos.lon, targetPos.lat, targetPos.lon);
+    const distanceKm = Math.max(0.01, axis.distM / 1000);
+    const halfAngle = getHorizontalFOVDeg(currentFocal) / 2;
+    const left = destPoint(camPos.lat, camPos.lon, (axis.az - halfAngle + 360) % 360, distanceKm);
+    const right = destPoint(camPos.lat, camPos.lon, (axis.az + halfAngle) % 360, distanceKm);
+    features.push({
+      type: 'Feature',
+      properties: { focal: currentFocal, sensor: sensorFormat, distanceM: axis.distM },
+      geometry: { type: 'Polygon', coordinates: [[
+        [camPos.lon, camPos.lat], [left[1], left[0]], [right[1], right[0]], [camPos.lon, camPos.lat]
+      ]]}
+    });
+  }
+  map.getSource('optical-cone').setData({ type: 'FeatureCollection', features });
 }
 
 async function fetch3DBuildingsAround() {
@@ -496,30 +563,19 @@ function toggleTilt2D3D() {
   }
 }
 
-function applyVRFreeCamera(retry = 0) {
+function applyVRFreeCamera() {
   if (!map || mapMode !== 'vr') return;
-  const ground = map.queryTerrainElevation
-    ? map.queryTerrainElevation([camPos.lon, camPos.lat], { exaggerated: false }) : null;
-  if (!Number.isFinite(ground) && retry < 4) {
-    if (!vrGroundRetryQueued) {
-      vrGroundRetryQueued = true;
-      map.once('idle', () => { vrGroundRetryQueued = false; applyVRFreeCamera(retry + 1); });
-    }
-    return;
-  }
-  const cameraAltitude = (Number.isFinite(ground) ? ground : 0) + 1.7;
-  // MapLibre 4.x no expone una cámara libre editable. Esta API calcula el
-  // centro y zoom para que el punto de vista permanezca en camPos + 1,70 m.
-  if (typeof map.calculateCameraOptionsFromTo === 'function') {
-    const look = destPoint(camPos.lat, camPos.lon, vrBearing, 1.0);
-    const drop = 1000 * Math.tan((90 - Math.min(89.9, vrPitch)) * Math.PI / 180);
-    const lookAltitude = cameraAltitude - drop;
-    const opts = map.calculateCameraOptionsFromTo(
-      new maplibregl.LngLat(camPos.lon,camPos.lat), cameraAltitude, new maplibregl.LngLat(look[1],look[0]), lookAltitude
-    );
-    map.jumpTo(opts);
-  }
+  // MapLibre GL JS limita el pitch a 85°. Usamos el máximo admitido y
+  // centramos la vista en el pin de cámara para evitar que la entrada VR se aborte.
+  const pitch = Math.max(72, Math.min(85, vrPitch));
+  map.jumpTo({
+    center: [camPos.lon, camPos.lat],
+    bearing: ((vrBearing % 360) + 360) % 360,
+    pitch,
+    zoom: Math.max(map.getZoom(), 18.2)
+  });
 }
+
 function setVRInteraction(enabled) {
   if (!map) return;
   const container = document.getElementById('mainMap');
@@ -546,7 +602,7 @@ function setVRInteraction(enabled) {
         vrDragState.x=e.clientX; vrDragState.y=e.clientY;
         // Control angular lento, proporcional al desplazamiento, sin inercia.
         vrBearing = (vrBearing - dx * 0.035 + 360) % 360;
-        vrPitch = Math.max(vrPitchMin, Math.min(vrPitchMax, vrPitch - dy * 0.018));
+        vrPitch = Math.max(vrPitchMin, Math.min(vrPitchMax, vrPitch - dy * 0.035));
         applyVRFreeCamera();
         e.preventDefault(); e.stopImmediatePropagation();
       };
@@ -589,7 +645,7 @@ function toggleGroundVR() {
     document.getElementById('btn-2d3d').classList.remove('active-btn');
     document.getElementById('left-trim-wrap').classList.add('visible');
     setVRInteraction(true);
-    if (map.setMaxPitch) map.setMaxPitch(89.9);
+    if (map.setMaxPitch) map.setMaxPitch(85);
     setPlanningLayersVisibility(false);
     if (map.setTerrain) map.setTerrain({ source: 'dem', exaggeration: 1.12 });
     fetch3DBuildingsAround();
@@ -611,27 +667,17 @@ function aimCameraAtTarget() {
   const geo = getGeodesicInfo(camPos.lat, camPos.lon, targetPos.lat, targetPos.lon);
   if (mapMode === 'vr') {
     setVRInteraction(true);
-    if (map.setMaxPitch) map.setMaxPitch(89.9);
+    if (map.setMaxPitch) map.setMaxPitch(85);
     vrBearing = geo.az;
+    // Orientación de horizonte: el objetivo queda delante, sin depender de que el DEM
+    // haya terminado de cargar ni de calculateCameraOptionsFromTo.
     const distToTarget = Math.max(2, geo.distM);
-    vrPitch = Math.max(80, Math.min(89.9, 90 - Math.atan2(1.7, distToTarget) * 180 / Math.PI));
-    vrPitchMin = Math.max(78, vrPitch - 1.5); vrPitchMax = Math.min(89.9, vrPitch + 0.8);
+    vrPitch = Math.max(72, Math.min(85, 90 - Math.atan2(1.7, distToTarget) * 180 / Math.PI));
+    vrPitchMin = 72; vrPitchMax = 85;
     setPlanningLayersVisibility(false);
     if (map.setTerrain) map.setTerrain({source:'dem', exaggeration:1.0});
     buildingsCacheKey = ''; fetch3DBuildingsAround();
-    const ground = map.queryTerrainElevation ? map.queryTerrainElevation([camPos.lon,camPos.lat],{exaggerated:false}) : null;
-    const targetGround = map.queryTerrainElevation ? map.queryTerrainElevation([targetPos.lon,targetPos.lat],{exaggerated:false}) : null;
-    const camAlt = (Number.isFinite(ground) ? ground : 0) + 1.7;
-    if (typeof map.calculateCameraOptionsFromTo === 'function' && Number.isFinite(targetGround)) {
-      const opts = map.calculateCameraOptionsFromTo(new maplibregl.LngLat(camPos.lon,camPos.lat),camAlt,new maplibregl.LngLat(targetPos.lon,targetPos.lat),targetGround);
-      vrBearing = Number.isFinite(opts.bearing) ? opts.bearing : geo.az;
-      vrPitch = Number.isFinite(opts.pitch) ? Math.min(89.9,opts.pitch) : vrPitch;
-      vrPitchMin = Math.max(78, vrPitch - 1.5); vrPitchMax = Math.min(89.9, vrPitch + 0.8);
-      map.jumpTo(opts);
-    } else {
-      applyVRFreeCamera();
-      map.once('idle', () => { if (mapMode === 'vr') applyVRFreeCamera(); });
-    }
+    applyVRFreeCamera();
   } else {
     const zoomEq = Math.max(14, Math.min(18.8, 16.6 + Math.log2(54 / getHorizontalFOVDeg(currentFocal))));
     map.easeTo({center:[camPos.lon,camPos.lat],bearing:geo.az,pitch:0,zoom:zoomEq,duration:350});
@@ -665,6 +711,7 @@ function onSensorChange() {
   const el=document.getElementById('sensorPreset');
   sensorFormat=el ? el.value : 'ff';
   updateFocalReadout();
+  refreshOpticalCone();
   if (mapMode === 'vr') drawVRSkyOverlay();
   else if (map) map.jumpTo({zoom:Math.max(11,Math.min(19,15+Math.log2(currentFocal/35)))});
 }
@@ -676,7 +723,9 @@ function updateFocalReadout() {
 function onFocalSlider(v) {
   currentFocal = 8 * Math.pow(600 / 8, parseFloat(v) / 1000);
   updateFocalReadout();
+  refreshOpticalCone();
   if (mapMode !== 'vr' && map) map.jumpTo({ zoom: Math.max(11, Math.min(19, 15 + Math.log2(currentFocal / 35))) });
+  refreshOpticalCone();
   if (mapMode === 'vr') applyVRFreeCamera();
 }
 function getHorizontalFOVDeg(ff) {
@@ -850,6 +899,7 @@ function updatePlannerAll() {
   document.getElementById('astro-quick').innerText = `☀️ ${sunAz.toFixed(0)}°/${sunEl.toFixed(0)}° · 🌙 ${Math.round(illum.fraction * 100)}%`;
   document.getElementById('sun-times-mini').innerText = `🌅 ${fmtTime(times.sunrise)} · 🌇 ${fmtTime(times.sunset)} · 🌌 ${fmtTime(times.night)}`;
   refreshPlanningLines(true);
+  refreshOpticalCone();
 }
 const GALACTIC_BAND = new Array(
   { ra: 0.9, dec: 60.5 }, { ra: 2.5, dec: 58.0 }, { ra: 4.2, dec: 48.0 }, { ra: 5.5, dec: 32.0 },
