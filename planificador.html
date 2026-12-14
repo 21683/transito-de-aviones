@@ -954,13 +954,20 @@ function getVRHorizonAltitude(azimuthDeg) {
 function buildVRHorizonProfile(force=false) {
   if(!map || mapMode!=='vr' || typeof map.queryTerrainElevation!=='function') return false;
   const key=[camPos.lat.toFixed(5),camPos.lon.toFixed(5)].join('|');
-  if(!force && !vrHorizonBuildState && vrHorizonRetryAt>performance.now() && vrHorizonCacheKey!==key) return vrHorizonProfile.length>1;
-  if(force || (vrHorizonBuildState && vrHorizonBuildState.key!==key) || (!vrHorizonBuildState && (vrHorizonCacheKey!==key || performance.now()-vrHorizonLastCalc>120000))) {
+  const nowAtEntry=performance.now();
+  // No iniciar el perfil hasta que MapLibre haya terminado de cargar el origen DEM.
+  // En la versión anterior se guardaba la clave de cámara ANTES de tener alturas;
+  // si las teselas aún no estaban listas, el siguiente intento quedaba bloqueado.
+  if(!force && !vrHorizonBuildState && vrHorizonRetryAt>nowAtEntry && vrHorizonCacheKey!==key) return vrHorizonProfile.length>1;
+  if(force || (vrHorizonBuildState && vrHorizonBuildState.key!==key) || (!vrHorizonBuildState && (vrHorizonCacheKey!==key || nowAtEntry-vrHorizonLastCalc>120000))) {
+    if(typeof map.isSourceLoaded==='function' && !map.isSourceLoaded('dem')) {
+      vrHorizonRetryAt=nowAtEntry+1200;
+      return vrHorizonProfile.length>1;
+    }
     const ground=map.queryTerrainElevation([camPos.lon,camPos.lat],{exaggerated:false});
-    if(!Number.isFinite(ground)) { vrHorizonRetryAt=performance.now()+1500; return vrHorizonProfile.length>0; }
+    if(!Number.isFinite(ground)) { vrHorizonRetryAt=nowAtEntry+1500; return vrHorizonProfile.length>1; }
     vrHorizonEyeElevation=ground+1.7;
-    vrHorizonBuildState={key,index:0,values:new Array(180).fill(null),ground,started:performance.now(),nextBatchAt:0};
-    vrHorizonCacheKey=key;
+    vrHorizonBuildState={key,index:0,values:new Array(180).fill(null),ground,started:nowAtEntry,nextBatchAt:0};
   }
   if(!vrHorizonBuildState && performance.now()<vrHorizonRetryAt) return vrHorizonProfile.length>1;
   // Si el perfil ya terminó, no hay lote activo: devolver el último perfil válido.
@@ -1004,17 +1011,16 @@ function buildVRHorizonProfile(force=false) {
         else {const span=(after-before+180)%180,part=(i-before+180)%180,t=span?part/span:0;completed[i]=state.values[before]+(state.values[after]-state.values[before])*t;}
       }
       vrHorizonProfile=completed.map((alt,i)=>({az:i*2,alt}));
+      // La clave solo se confirma cuando existe un perfil real y suficientemente completo.
+      vrHorizonCacheKey=key;
       vrHorizonLastCalc=performance.now();
-    } else if(vrHorizonProfile.length<2 && valid.length>0) {
-      // Mantener el horizonte provisional solo si aún no existe uno real.
-      // No marcarlo como cálculo completo: se reintentará cuando el DEM tenga teselas.
-      vrHorizonProfile=Array.from({length:180},(_,i)=>({az:i*2,alt:0}));
-      vrHorizonLastCalc=0;
-      vrHorizonRetryAt=performance.now()+8000;
+      vrHorizonRetryAt=0;
     } else {
-      // Si el DEM aún no ha entregado suficientes sectores, conservar el perfil visible
-      // y reintentar más tarde; no dar por buena una lectura vacía o parcial.
+      // No convertir lecturas parciales en un horizonte plano ni bloquear futuros intentos.
+      // Si ya había un perfil real, se conserva; si no, se seguirá mostrando el cielo
+      // con una referencia provisional hasta que las teselas DEM estén disponibles.
       vrHorizonRetryAt=performance.now()+8000;
+      if(vrHorizonCacheKey===key) vrHorizonLastCalc=performance.now();
     }
     vrHorizonBuildState=null;
     vrSkyPathCacheKey='';
