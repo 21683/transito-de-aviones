@@ -949,6 +949,13 @@ function getVRHorizonAltitude(azimuthDeg) {
   return p0.alt+(p1.alt-p0.alt)*t;
 }
 
+// El eje vertical del visor se ancla al horizonte del terreno en el azimut
+// central de la cámara. Así, al variar la focal, el horizonte central no
+// escala hacia arriba/abajo: el relieve lateral sí conserva su perspectiva.
+function getVRViewElevation() {
+  return vrHorizonProfile.length>1 ? getVRHorizonAltitude(vrBearing) : 0;
+}
+
 // El perfil se calcula en segundo plano, en pequeños lotes. Es circular (360°)
 // y no depende del bearing ni de la focal: girar/zoomear solo cambia la proyección.
 function buildVRHorizonProfile(force=false) {
@@ -1538,7 +1545,7 @@ function refreshPlanningLines(force = false) {
 
 function angularProject(azDeg, altDeg, width, height) {
   const yaw=((azDeg-vrBearing+540)%360)-180;
-  const viewEl=0; // Horizonte celeste nivelado: no hereda la inclinación del mapa 3D.
+  const viewEl=getVRViewElevation(); // Cámara nivelada respecto al horizonte central real del terreno.
   const pitch=altDeg-viewEl;
   const hfov=getHorizontalFOVDeg(currentFocal)*Math.PI/180;
   const vfov=getVerticalFOVDeg(currentFocal)*Math.PI/180;
