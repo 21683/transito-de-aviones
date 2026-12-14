@@ -963,6 +963,10 @@ function buildVRHorizonProfile(force=false) {
     vrHorizonCacheKey=key;
   }
   if(!vrHorizonBuildState && performance.now()<vrHorizonRetryAt) return vrHorizonProfile.length>1;
+  // Si el perfil ya terminó, no hay lote activo: devolver el último perfil válido.
+  // Sin esta salida, el siguiente fotograma intentaba leer nextBatchAt de null,
+  // interrumpía el dibujo del relieve y dejaba únicamente el cielo.
+  if(!vrHorizonBuildState) return vrHorizonProfile.length>1;
   const state=vrHorizonBuildState;
   // El DEM se consulta con un temporizador propio, nunca en cada fotograma.
   // Así evitamos saturar MapLibre y que el relieve parpadee durante el cálculo.
@@ -1002,12 +1006,15 @@ function buildVRHorizonProfile(force=false) {
       vrHorizonProfile=completed.map((alt,i)=>({az:i*2,alt}));
       vrHorizonLastCalc=performance.now();
     } else if(vrHorizonProfile.length<2 && valid.length>0) {
-      // En la primera carga no sustituimos el horizonte provisional por un perfil incompleto.
+      // Mantener el horizonte provisional solo si aún no existe uno real.
+      // No marcarlo como cálculo completo: se reintentará cuando el DEM tenga teselas.
       vrHorizonProfile=Array.from({length:180},(_,i)=>({az:i*2,alt:0}));
-      vrHorizonLastCalc=performance.now();
+      vrHorizonLastCalc=0;
+      vrHorizonRetryAt=performance.now()+8000;
     } else {
-      // Si el DEM aún no ha entregado suficientes sectores, se conserva el último perfil bueno.
-      vrHorizonLastCalc=performance.now();
+      // Si el DEM aún no ha entregado suficientes sectores, conservar el perfil visible
+      // y reintentar más tarde; no dar por buena una lectura vacía o parcial.
+      vrHorizonRetryAt=performance.now()+8000;
     }
     vrHorizonBuildState=null;
     vrSkyPathCacheKey='';
