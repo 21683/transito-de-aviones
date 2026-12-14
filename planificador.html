@@ -949,11 +949,21 @@ function getVRHorizonAltitude(azimuthDeg) {
   return p0.alt+(p1.alt-p0.alt)*t;
 }
 
-// El eje vertical del visor se ancla al horizonte del terreno en el azimut
-// central de la cámara. Así, al variar la focal, el horizonte central no
-// escala hacia arriba/abajo: el relieve lateral sí conserva su perspectiva.
+// Auto-nivelación visual: usar la mediana del horizonte REAL dentro del
+// campo horizontal visible, no una única muestra en el azimut central.
+// En focales largas, unos pocos grados pueden contener una ladera muy inclinada;
+// anclarse a una sola muestra hace que el resto del perfil salga por arriba.
+// La mediana mantiene la silueta alrededor del centro sin aplanar el relieve.
 function getVRViewElevation() {
-  return vrHorizonProfile.length>1 ? getVRHorizonAltitude(vrBearing) : 0;
+  if(vrHorizonProfile.length<2) return 0;
+  const half=getHorizontalFOVDeg(currentFocal)*0.5;
+  const samples=[];
+  for(let i=0;i<=80;i++) {
+    const yaw=-half+(2*half*i/80);
+    samples.push(getVRHorizonAltitude((vrBearing+yaw+360)%360));
+  }
+  samples.sort((a,b)=>a-b);
+  return samples[Math.floor(samples.length/2)];
 }
 
 // El perfil se calcula en segundo plano, en pequeños lotes. Es circular (360°)
@@ -1545,7 +1555,7 @@ function refreshPlanningLines(force = false) {
 
 function angularProject(azDeg, altDeg, width, height) {
   const yaw=((azDeg-vrBearing+540)%360)-180;
-  const viewEl=getVRViewElevation(); // Cámara nivelada respecto al horizonte central real del terreno.
+  const viewEl=getVRViewElevation(); // Referencia auto-nivelada a la mediana del horizonte visible.
   const pitch=altDeg-viewEl;
   const hfov=getHorizontalFOVDeg(currentFocal)*Math.PI/180;
   const vfov=getVerticalFOVDeg(currentFocal)*Math.PI/180;
