@@ -1588,17 +1588,44 @@ function drawCelestialPath(ctx, date, isMoon, width, height) {
   const pts=isMoon?vrSkyPathCache.moon:vrSkyPathCache.sun;
   const color=isMoon?'#7dd3fc':'#fbbf24';
   ctx.save();ctx.strokeStyle=color;ctx.lineWidth=2.2;ctx.globalAlpha=.82;ctx.shadowColor=color;ctx.shadowBlur=8;ctx.beginPath();
-  let pen=false,lastX=null;
-  for(const p of pts){
-    const q=p.alt>=getVRHorizonAltitude(p.az)?angularProject(p.az,p.alt,width,height):null;
-    if(!q){pen=false;lastX=null;continue;}
-    if(!pen||(lastX!==null&&Math.abs(q.x-lastX)>width))ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y);
-    pen=true;lastX=q.x;
+  let pen=false,lastX=null,previous=null,previousMargin=null;
+  const marginAt=p=>p.alt-getVRHorizonAltitude(p.az);
+  const crossing=(a,b,ma,mb)=>{
+    const t=Math.max(0,Math.min(1,ma/(ma-mb)));
+    const da=((b.az-a.az+540)%360)-180;
+    const az=(a.az+da*t+360)%360;
+    const alt=a.alt+(b.alt-a.alt)*t;
+    return {az,alt};
+  };
+  for(const point of pts){
+    const margin=marginAt(point),visible=margin>=0;
+    if(previous){
+      const wasVisible=previousMargin>=0;
+      if(wasVisible!==visible){
+        const edge=crossing(previous,point,previousMargin,margin);
+        const edgeQ=angularProject(edge.az,edge.alt,width,height);
+        if(edgeQ){
+          if(wasVisible){
+            if(pen&&!(lastX!==null&&Math.abs(edgeQ.x-lastX)>width))ctx.lineTo(edgeQ.x,edgeQ.y);
+            else ctx.moveTo(edgeQ.x,edgeQ.y);
+            pen=false;lastX=null;
+          }else{
+            ctx.moveTo(edgeQ.x,edgeQ.y);pen=true;lastX=edgeQ.x;
+          }
+        }else{pen=false;lastX=null;}
+      }
+    }
+    const q=visible?angularProject(point.az,point.alt,width,height):null;
+    if(q){
+      if(!pen||(lastX!==null&&Math.abs(q.x-lastX)>width))ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y);
+      pen=true;lastX=q.x;
+    }else if(!visible){pen=false;lastX=null;}
+    previous=point;previousMargin=margin;
   }
   ctx.stroke();ctx.restore();
 }
 
-function drawAstroBody(ctx, az, alt, isMoon, angularDiameterDeg, width, height) {
+function drawAstroBody(ctx, az, alt, isMoon, angularDiameterDeg, width, height, illumination=null) {
   // Posición topocéntrica real para la fecha/hora seleccionada; la focal solo
   // modifica la escala de proyección, nunca el azimut ni la altura del astro.
   if (alt <= getVRHorizonAltitude(az) || !Number.isFinite(angularDiameterDeg) || angularDiameterDeg <= 0) return;
@@ -1617,11 +1644,23 @@ function drawAstroBody(ctx, az, alt, isMoon, angularDiameterDeg, width, height) 
   // El halo es tenue y no altera el diámetro geométrico del disco.
   ctx.shadowBlur = Math.min(8, Math.max(0.5, radius * 0.55));
   if (isMoon) {
-    // Disco lunar con diámetro angular real; no se añade glifo ni tamaño mínimo.
-    ctx.fillStyle = '#e2e8f0';
+    // Fase y orientación aparentes: iluminación SunCalc y ángulo paraláctico
+    // topocéntrico. El disco conserva siempre su diámetro angular físico.
+    const brightAngle=illumination&&Number.isFinite(illumination.brightAngle)?illumination.brightAngle:0;
+    const fraction=illumination&&Number.isFinite(illumination.fraction)?Math.max(0,Math.min(1,illumination.fraction)):1;
+    const phaseAngle=Math.acos(Math.max(-1,Math.min(1,2*fraction-1)));
+    ctx.save();
+    ctx.beginPath();ctx.arc(q.x,q.y,radius,0,Math.PI*2);ctx.clip();
+    ctx.fillStyle='#111827';ctx.fillRect(q.x-radius-1,q.y-radius-1,2*radius+2,2*radius+2);
+    ctx.translate(q.x,q.y);ctx.rotate(brightAngle);
+    const terminator=-Math.cos(phaseAngle)*radius;
     ctx.beginPath();
-    ctx.arc(q.x, q.y, radius, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(0,-radius);
+    ctx.arc(0,0,radius,-Math.PI/2,Math.PI/2,false);
+    ctx.bezierCurveTo(terminator,radius,terminator,-radius,0,-radius);
+    ctx.closePath();
+    ctx.fillStyle='#e2e8f0';ctx.fill();
+    ctx.restore();
   } else {
     const g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, radius);
     g.addColorStop(0, '#fffde7');
@@ -1657,7 +1696,11 @@ function drawVRSkyOverlay() {
   const sunDiameter=2*Math.asin(696340/sunDistanceKm)*180/Math.PI;
   const moonDiameter=2*Math.asin(1737.4/Math.max(1,moon.distance))*180/Math.PI;
   drawAstroBody(ctx,(sun.azimuth*180/Math.PI+180+360)%360,sun.altitude*180/Math.PI,false,sunDiameter,width,height);
-  drawAstroBody(ctx,(moon.azimuth*180/Math.PI+180+360)%360,moon.altitude*180/Math.PI,true,moonDiameter,width,height);
+  const moonIllumination=SunCalc.getMoonIllumination(dt);
+  // El ángulo de la parte iluminada respecto al horizonte local resta el
+  // ángulo paraláctico: corrige la rotación aparente según latitud y hora.
+  const lunarOrientation={fraction:moonIllumination.fraction,brightAngle:moonIllumination.angle-moon.parallacticAngle};
+  drawAstroBody(ctx,(moon.azimuth*180/Math.PI+180+360)%360,moon.altitude*180/Math.PI,true,moonDiameter,width,height,lunarOrientation);
   ctx.restore();
   // Marcas de salida y puesta sobre las trayectorias, solo si superan el relieve.
   const times=SunCalc.getTimes(dt,camPos.lat,camPos.lon);
