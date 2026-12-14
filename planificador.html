@@ -209,6 +209,8 @@ let mapMode = '2d';
 let vrDragState = null, vrDragHandlersInstalled = false;
 let vrBearing = 0, vrPitch = 0, vrPitchMin = 0, vrPitchMax = 0, vrGroundRetryQueued = false;
 let vrHorizonProfile = [], vrHorizonCacheKey = '', vrHorizonLastCalc = 0, vrHorizonEyeElevation = null;
+let vrHorizonBuildState = null, vrLastCanvasRect = '';
+let vrSkyPathCacheKey='', vrSkyPathCache={sun:[],moon:[]};
 let realConeMode = false, currentFocal = 35, sensorFormat = 'ff';
 let extendBehindCamera = false;
 let extendAstroDirections = false;
@@ -923,31 +925,30 @@ function applyVRFreeCamera() {
 function getVRHorizonAltitude(azimuthDeg) {
   if (!vrHorizonProfile.length) return 0;
   const a=((azimuthDeg%360)+360)%360;
-  let best=vrHorizonProfile[0], bestDiff=Infinity;
-  for(const p of vrHorizonProfile) {
-    const diff=Math.abs(((p.az-a+540)%360)-180);
-    if(diff<bestDiff){best=p;bestDiff=diff;}
-  }
-  return best.alt;
+  const step=360/vrHorizonProfile.length;
+  const f=a/step, i0=Math.floor(f)%vrHorizonProfile.length, i1=(i0+1)%vrHorizonProfile.length;
+  const t=f-Math.floor(f), p0=vrHorizonProfile[i0], p1=vrHorizonProfile[i1];
+  return p0.alt+(p1.alt-p0.alt)*t;
 }
 
+// El perfil se calcula en segundo plano, en pequeños lotes. Es circular (360°)
+// y no depende del bearing ni de la focal: girar/zoomear solo cambia la proyección.
 function buildVRHorizonProfile(force=false) {
   if(!map || mapMode!=='vr' || typeof map.queryTerrainElevation!=='function') return false;
-  const now=performance.now();
-  const hfov=getHorizontalFOVDeg(currentFocal);
-  const key=[camPos.lat.toFixed(5),camPos.lon.toFixed(5),vrBearing.toFixed(2),hfov.toFixed(2)].join('|');
-  if(!force && key===vrHorizonCacheKey && now-vrHorizonLastCalc<1800) return vrHorizonProfile.length>0;
-  if(!force && now-vrHorizonLastCalc<900) return vrHorizonProfile.length>0;
-  vrHorizonLastCalc=now;
-  const ground=map.queryTerrainElevation([camPos.lon,camPos.lat],{exaggerated:false});
-  if(!Number.isFinite(ground)) return false;
-  vrHorizonEyeElevation=ground+1.7;
-  const half=hfov/2, steps=Math.max(24,Math.ceil(hfov/1.15));
+  const key=[camPos.lat.toFixed(5),camPos.lon.toFixed(5)].join('|');
+  if(force || (vrHorizonBuildState && vrHorizonBuildState.key!==key) || (!vrHorizonBuildState && (vrHorizonCacheKey!==key || performance.now()-vrHorizonLastCalc>20000))) {
+    const ground=map.queryTerrainElevation([camPos.lon,camPos.lat],{exaggerated:false});
+    if(!Number.isFinite(ground)) return vrHorizonProfile.length>0;
+    vrHorizonEyeElevation=ground+1.7;
+    vrHorizonBuildState={key,index:0,values:new Array(180).fill(null),ground,started:performance.now()};
+    vrHorizonCacheKey=key;
+  }
+  const state=vrHorizonBuildState;
   const distances=[60,90,130,190,270,380,530,730,1000,1350,1800,2400,3150,4100,5250,6600,8100,9500];
   const effectiveEarthRadius=6371008.8*7/6;
-  const profile=[];
-  for(let i=0;i<=steps;i++) {
-    const offset=-half+(2*half*i/steps), az=(vrBearing+offset+360)%360;
+  const batchEnd=Math.min(180,state.index+3); // máximo 51 lecturas DEM por fotograma
+  for(;state.index<batchEnd;state.index++) {
+    const az=state.index*2;
     let maxAlt=-8, valid=0;
     for(const d of distances) {
       const ll=destPoint(camPos.lat,camPos.lon,az,d/1000);
@@ -955,17 +956,31 @@ function buildVRHorizonProfile(force=false) {
       if(!Number.isFinite(z)) continue;
       valid++;
       const curvatureDrop=(d*d)/(2*effectiveEarthRadius);
-      const apparent=Math.atan2(z-vrHorizonEyeElevation-curvatureDrop,d)*180/Math.PI;
+      const apparent=Math.atan2(z-state.ground-1.7-curvatureDrop,d)*180/Math.PI;
       if(apparent>maxAlt) maxAlt=apparent;
     }
-    if(valid>=3) profile.push({az,alt:maxAlt});
+    if(valid>=3) state.values[state.index]=maxAlt;
   }
-  if(profile.length>=Math.max(8,Math.floor(steps*0.45))) {
-    vrHorizonProfile=profile;
-    vrHorizonCacheKey=key;
-    return true;
+  if(state.index>=180) {
+    // Completa pequeñas zonas sin teselas interpolando circularmente los datos válidos.
+    const valid=state.values.map((v,i)=>v===null?-1:i).filter(i=>i>=0);
+    const completed=new Array(180);
+    if(valid.length) {
+      for(let i=0;i<180;i++) {
+        if(state.values[i]!==null){completed[i]=state.values[i];continue;}
+        let before=null,after=null;
+        for(let k=1;k<=180;k++){const j=(i-k+180)%180;if(state.values[j]!==null){before=j;break;}}
+        for(let k=1;k<=180;k++){const j=(i+k)%180;if(state.values[j]!==null){after=j;break;}}
+        if(before===null||after===null) completed[i]=0;
+        else {const span=(after-before+180)%180,part=(i-before+180)%180,t=span?part/span:0;completed[i]=state.values[before]+(state.values[after]-state.values[before])*t;}
+      }
+    } else completed.fill(0);
+    vrHorizonProfile=completed.map((alt,i)=>({az:i*2,alt}));
+    vrHorizonLastCalc=performance.now();
+    vrHorizonBuildState=null;
+    vrSkyPathCacheKey='';
   }
-  return false;
+  return vrHorizonProfile.length>1;
 }
 
 function mixHexColor(a,b,t) {
@@ -1009,25 +1024,24 @@ function drawPhotographicSky(ctx,width,height,dt) {
 
 function drawVRGroundHorizon(ctx,width,height) {
   drawPhotographicSky(ctx,width,height,getActiveDateTime());
-  const ready=buildVRHorizonProfile();
-  if(!ready || vrHorizonProfile.length<2) {
-    ctx.save(); ctx.fillStyle='rgba(255,255,255,.82)'; ctx.font='600 12px system-ui';
-    ctx.textAlign='center'; ctx.fillText('CARGANDO PERFIL REAL DEL TERRENO…',width/2,height*0.82); ctx.restore();
-    return false;
-  }
-  const pts=vrHorizonProfile.map(p=>({p,q:angularProject(p.az,p.alt,width,height)})).filter(x=>x.q);
+  buildVRHorizonProfile();
+  // Mientras se calcula el relieve, se conserva el último perfil completo.
+  // En el primer cálculo se usa un horizonte nivelado, nunca un visor vacío.
+  const profile=vrHorizonProfile.length>1?vrHorizonProfile:[{az:0,alt:0},{az:90,alt:0},{az:180,alt:0},{az:270,alt:0}];
+  const pts=profile.map(p=>({p,q:angularProject(p.az,p.alt,width,height)})).filter(x=>x.q).sort((a,b)=>a.q.x-b.q.x);
   if(pts.length<2) return false;
-  pts.sort((a,b)=>a.q.x-b.q.x);
-  const ground=ctx.createLinearGradient(0,height*0.45,0,height);
-  ground.addColorStop(0,'#56645b'); ground.addColorStop(0.35,'#35483f'); ground.addColorStop(1,'#17251f');
-  ctx.beginPath(); ctx.moveTo(pts[0].q.x,height);
-  ctx.lineTo(pts[0].q.x,pts[0].q.y);
+  const ground=ctx.createLinearGradient(0,height*.48,0,height);
+  ground.addColorStop(0,'#56645b'); ground.addColorStop(.35,'#35483f'); ground.addColorStop(1,'#17251f');
+  ctx.beginPath(); ctx.moveTo(pts[0].q.x,height); ctx.lineTo(pts[0].q.x,pts[0].q.y);
+  for(let i=1;i<pts.length;i++) {
+    const prev=pts[i-1].q,cur=pts[i].q,mx=(prev.x+cur.x)/2,my=(prev.y+cur.y)/2;
+    ctx.quadraticCurveTo(prev.x,prev.y,mx,my);
+  }
+  ctx.lineTo(pts[pts.length-1].q.x,pts[pts.length-1].q.y);
+  ctx.lineTo(pts[pts.length-1].q.x,height);ctx.closePath();ctx.fillStyle=ground;ctx.fill();
+  ctx.beginPath();ctx.moveTo(pts[0].q.x,pts[0].q.y);
   for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i].q.x,pts[i].q.y);
-  ctx.lineTo(pts[pts.length-1].q.x,height); ctx.closePath();
-  ctx.fillStyle=ground; ctx.fill();
-  ctx.beginPath(); ctx.moveTo(pts[0].q.x,pts[0].q.y);
-  for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i].q.x,pts[i].q.y);
-  ctx.strokeStyle='rgba(20,35,29,.95)'; ctx.lineWidth=2; ctx.stroke();
+  ctx.strokeStyle='rgba(20,35,29,.95)';ctx.lineWidth=1.5;ctx.stroke();
   return true;
 }
 
@@ -1057,7 +1071,7 @@ function setVRInteraction(enabled) {
         vrDragState.x=e.clientX; vrDragState.y=e.clientY;
         // El visor VR solo gira horizontalmente; la inclinación queda bloqueada.
         vrBearing = (vrBearing - dx * 0.035 + 360) % 360;
-        applyVRFreeCamera();
+        // El giro solo cambia la proyección del visor; no mueve el mapa DEM.
         e.preventDefault(); e.stopImmediatePropagation();
       };
       const end = e => { if (vrDragState && vrDragState.id === e.pointerId) { vrDragState=null; e.stopImmediatePropagation(); } };
@@ -1107,7 +1121,7 @@ function toggleGroundVR() {
     if (map.setMaxPitch) map.setMaxPitch(85);
     setPlanningLayersVisibility(false);
     if (map.setTerrain) map.setTerrain({ source: 'dem', exaggeration: 1.0 });
-    vrHorizonProfile=[]; vrHorizonCacheKey=''; vrHorizonLastCalc=0;
+    vrHorizonProfile=[]; vrHorizonCacheKey=''; vrHorizonLastCalc=0; vrHorizonBuildState=null; vrSkyPathCacheKey='';
     aimCameraAtTarget();
   }
   requestAnimationFrame(()=>{ if(map) map.resize(); drawVRSkyOverlay(); });
@@ -1131,7 +1145,7 @@ function aimCameraAtTarget() {
     vrBearing = geo.az;
     // El eje óptico queda nivelado; el perfil del terreno define el horizonte visible.
     vrPitch = 0; vrPitchMin = 0; vrPitchMax = 0;
-    vrHorizonProfile=[]; vrHorizonCacheKey=''; vrHorizonLastCalc=0;
+    vrHorizonProfile=[]; vrHorizonCacheKey=''; vrHorizonLastCalc=0; vrHorizonBuildState=null; vrSkyPathCacheKey='';
     setPlanningLayersVisibility(false);
     if (map.setTerrain) map.setTerrain({source:'dem', exaggeration:1.0});
     buildingsCacheKey = '';
@@ -1483,45 +1497,36 @@ function angularProject(azDeg, altDeg, width, height) {
   if(!Number.isFinite(x)||!Number.isFinite(y)) return null;
   return {x,y,inside:x>=-width&&x<=2*width&&y>=-height&&y<=2*height};
 }
-let vrSkyPathCacheKey='';
-let vrSkyPathCache={sun:[],moon:[]};
 function drawCelestialPath(ctx, date, isMoon, width, height) {
   const d0=new Date(date);d0.setHours(0,0,0,0);
-  const key=[d0.getTime(),date.getTime(),camPos.lat.toFixed(5),camPos.lon.toFixed(5),
-    vrBearing.toFixed(2),vrPitch.toFixed(2),currentFocal.toFixed(2),sensorFormat,vrHorizonCacheKey,
-    Math.round(width),Math.round(height)].join('|');
+  const key=[d0.getTime(),camPos.lat.toFixed(5),camPos.lon.toFixed(5)].join('|');
   if(key!==vrSkyPathCacheKey){
-    const build=isMoon=>{
+    const build=moon=>{
       const pts=[];
-      const sampleMinutes=new Set();
-      for(let m=0;m<=1440;m+=1) sampleMinutes.add(m);
-      sampleMinutes.add(Math.max(0,Math.min(1440,(date.getTime()-d0.getTime())/60000)));
-      for(const m of [...sampleMinutes].sort((a,b)=>a-b)){
+      // Una muestra cada 3 minutos basta para una curva suave y evita miles de
+      // cálculos astronómicos repetidos durante cada pequeño movimiento del dedo.
+      for(let m=0;m<=1440;m+=3){
         const t=new Date(d0.getTime()+m*60000);
-        const p=isMoon?SunCalc.getMoonPosition(t,camPos.lat,camPos.lon):SunCalc.getPosition(t,camPos.lat,camPos.lon);
-        const az=(p.azimuth*180/Math.PI+180+360)%360,alt=p.altitude*180/Math.PI;
-        const q=alt>=getVRHorizonAltitude(az)?angularProject(az,alt,width,height):null;
-        pts.push(q?[q.x,q.y]:null);
+        const p=moon?SunCalc.getMoonPosition(t,camPos.lat,camPos.lon):SunCalc.getPosition(t,camPos.lat,camPos.lon);
+        pts.push({az:(p.azimuth*180/Math.PI+180+360)%360,alt:p.altitude*180/Math.PI});
       }
       return pts;
     };
-    vrSkyPathCache={sun:build(false),moon:build(true)};
-    vrSkyPathCacheKey=key;
+    vrSkyPathCache={sun:build(false),moon:build(true)};vrSkyPathCacheKey=key;
   }
   const pts=isMoon?vrSkyPathCache.moon:vrSkyPathCache.sun;
   const color=isMoon?'#7dd3fc':'#fbbf24';
-  ctx.save();ctx.strokeStyle=color;ctx.lineWidth=2.2;ctx.globalAlpha=0.82;
-  ctx.shadowColor=color;ctx.shadowBlur=8;ctx.beginPath();
-  let pen=false, lastX=null;
-  for(const pt of pts){
-    if(!pt){pen=false;lastX=null;continue;}
-    // Evita unir los extremos opuestos del campo cuando el azimut cruza ±180°.
-    if(!pen || (lastX!==null && Math.abs(pt[0]-lastX)>width)) ctx.moveTo(pt[0],pt[1]);
-    else ctx.lineTo(pt[0],pt[1]);
-    pen=true;lastX=pt[0];
+  ctx.save();ctx.strokeStyle=color;ctx.lineWidth=2.2;ctx.globalAlpha=.82;ctx.shadowColor=color;ctx.shadowBlur=8;ctx.beginPath();
+  let pen=false,lastX=null;
+  for(const p of pts){
+    const q=p.alt>=getVRHorizonAltitude(p.az)?angularProject(p.az,p.alt,width,height):null;
+    if(!q){pen=false;lastX=null;continue;}
+    if(!pen||(lastX!==null&&Math.abs(q.x-lastX)>width))ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y);
+    pen=true;lastX=q.x;
   }
   ctx.stroke();ctx.restore();
 }
+
 function drawAstroBody(ctx, az, alt, isMoon, angularDiameterDeg, width, height) {
   // Posición topocéntrica real para la fecha/hora seleccionada; la focal solo
   // modifica la escala de proyección, nunca el azimut ni la altura del astro.
