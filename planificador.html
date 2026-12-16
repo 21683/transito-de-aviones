@@ -1892,12 +1892,24 @@ function drawAstroBody(ctx, az, alt, isMoon, angularDiameterDeg, width, height, 
     const lunarLight=ctx.createRadialGradient(-radius*.28,-radius*.32,0,0,0,radius*1.35);
     lunarLight.addColorStop(0,'#e4e0d4');lunarLight.addColorStop(.58,'#b9b8ad');lunarLight.addColorStop(1,'#777e7d');
     ctx.fillStyle=lunarLight;ctx.fill();
-    // Marcas sutiles de albedo/cráteres, solo cuando el tamaño proyectado permite verlas.
-    if(radius>5) {
-      ctx.save();ctx.globalAlpha=.16;ctx.strokeStyle='#4b5351';ctx.lineWidth=Math.max(.45,radius*.035);
-      [[-.28,-.22,.13],[.22,-.08,.09],[-.08,.34,.075],[.34,.28,.055]].forEach(([cx,cy,rr])=>{
-        ctx.beginPath();ctx.arc(cx*radius,cy*radius,rr*radius,0,Math.PI*2);ctx.stroke();
-      });ctx.restore();
+    // Textura lunar procedural y discreta: mares y cráteres con relieve tonal.
+    // Solo se dibuja cuando la resolución física del disco permite distinguirla;
+    // nunca se aumenta el radio angular para hacerla más visible.
+    if(radius>2.6) {
+      ctx.save();
+      ctx.globalAlpha=Math.min(.30,.12+radius*.006);
+      ctx.fillStyle='#626963';
+      [[-.34,-.18,.19,.12],[-.02,.12,.22,.14],[.31,-.23,.13,.10],[.20,.34,.16,.11]].forEach(([cx,cy,rx,ry])=>{
+        ctx.beginPath();ctx.ellipse(cx*radius,cy*radius,rx*radius,ry*radius,-.35,0,Math.PI*2);ctx.fill();
+      });
+      const craters=[[-.28,-.30,.075],[-.02,-.39,.052],[.27,-.12,.068],[.02,.02,.09],[-.30,.20,.055],[.28,.30,.075],[-.06,.39,.045]];
+      craters.forEach(([cx,cy,rr])=>{
+        const x=cx*radius,y=cy*radius,r=rr*radius;
+        ctx.fillStyle='rgba(45,50,48,.34)';ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+        ctx.strokeStyle='rgba(246,244,231,.28)';ctx.lineWidth=Math.max(.35,r*.22);
+        ctx.beginPath();ctx.arc(x-r*.10,y-r*.10,r*.78,Math.PI*1.05,Math.PI*1.82);ctx.stroke();
+      });
+      ctx.restore();
     }
     ctx.restore();
   } else {
@@ -2036,9 +2048,27 @@ function drawVRSkyOverlay() {
   const moonDiameter=2*Math.asin(1737.4/Math.max(1,moon.distance))*180/Math.PI;
   drawAstroBody(ctx,(sun.azimuth*180/Math.PI+180+360)%360,sun.altitude*180/Math.PI,false,sunDiameter,width,height);
   const moonIllumination=SunCalc.getMoonIllumination(dt);
-  // El ángulo de la parte iluminada respecto al horizonte local resta el
-  // ángulo paraláctico: corrige la rotación aparente según latitud y hora.
-  const lunarOrientation={fraction:moonIllumination.fraction,brightAngle:moonIllumination.angle-moon.parallacticAngle};
+  // Orientación aparente de la fase calculada en el plano tangente local:
+  // proyectamos la dirección topocéntrica Luna→Sol sobre los ejes de azimut
+  // (derecha del visor) y altura (arriba del visor). Así la fase rota realmente
+  // al recorrer el cielo y al cambiar la fecha, hora y latitud del observador.
+  const toLocalUnit=(azDeg,altDeg)=>{
+    const a=azDeg*Math.PI/180,e=altDeg*Math.PI/180,ce=Math.cos(e);
+    return [ce*Math.sin(a),ce*Math.cos(a),Math.sin(e)];
+  };
+  const moonAz=(moon.azimuth*180/Math.PI+180+360)%360;
+  const sunAz=(sun.azimuth*180/Math.PI+180+360)%360;
+  const mv=toLocalUnit(moonAz,moon.altitude*180/Math.PI);
+  const sv=toLocalUnit(sunAz,sun.altitude*180/Math.PI);
+  const ma=moonAz*Math.PI/180,me=moon.altitude;
+  const dot=mv[0]*sv[0]+mv[1]*sv[1]+mv[2]*sv[2];
+  const tangent=[sv[0]-dot*mv[0],sv[1]-dot*mv[1],sv[2]-dot*mv[2]];
+  const right=[Math.cos(ma),-Math.sin(ma),0];
+  const up=[-Math.sin(me)*Math.sin(ma),-Math.sin(me)*Math.cos(ma),Math.cos(me)];
+  const rightPart=tangent[0]*right[0]+tangent[1]*right[1]+tangent[2]*right[2];
+  const upPart=tangent[0]*up[0]+tangent[1]*up[1]+tangent[2]*up[2];
+  const brightAngle=Math.atan2(-upPart,rightPart);
+  const lunarOrientation={fraction:moonIllumination.fraction,brightAngle};
   drawAstroBody(ctx,(moon.azimuth*180/Math.PI+180+360)%360,moon.altitude*180/Math.PI,true,moonDiameter,width,height,lunarOrientation);
   ctx.restore();
   // Marcas de salida y puesta sobre las trayectorias, solo si superan el relieve.
