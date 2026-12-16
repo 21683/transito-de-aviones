@@ -196,8 +196,8 @@
 </div>
 <div id="polygon-mini-panel">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><strong style="color:var(--gold);font-size:.84rem;">⬟ Hito</strong><button class="pin-btn" onclick="closePolygonMiniPanel()">✕</button></div>
-  <div id="poly-selected-hint">También puedes tocar cualquier polígono del mapa para abrirlo aquí.</div>
-  <label class="poly-help">Polígono guardado (selección directa en el mapa o lista)</label><select id="poly-existing" onchange="loadPolygonForEdit(this.value)"><option value="">— Nuevo polígono —</option></select>
+  <div id="poly-selected-hint">Toca cualquier polígono del mapa para abrir y editar sus datos aquí.</div>
+  <select id="poly-existing" aria-hidden="true" tabindex="-1" style="display:none !important"><option value=""></option></select>
   <select id="poly-hit-choice" aria-label="Elegir entre polígonos superpuestos" onchange="loadPolygonForEdit(this.value)"></select>
   <label class="poly-help">Nombre</label><input id="poly-name" type="text" value="Hito 1" maxlength="50">
   <div class="poly-grid"><div><label class="poly-help">Anchura en el mapa (m)</label><input id="poly-width" type="number" min="0.5" step="0.5" value="12"></div><div><label class="poly-help">Altura del hito (m)</label><input id="poly-height" type="number" min="0" step="0.5" value="6"></div><div><label class="poly-help">Color</label><input id="poly-color" type="color" value="#f59e0b" style="height:32px;padding:2px;"></div></div>
