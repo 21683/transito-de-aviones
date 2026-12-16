@@ -1174,6 +1174,24 @@ function setVRInteraction(enabled) {
   }
 }
 
+function recoverMapAfterVRExit() {
+  if (!map || mapMode === 'vr') return;
+  // El visor cambia el tamaño CSS del canvas superpuesto, mientras MapLibre
+  // mantiene su propio canvas a pantalla completa. Esperamos a que el navegador
+  // aplique el nuevo layout antes de recalcular el viewport de MapLibre.
+  const resizeAndPaint = () => {
+    if (!map || mapMode === 'vr') return;
+    try { map.resize(); } catch (_) {}
+    if (typeof map.triggerRepaint === 'function') map.triggerRepaint();
+  };
+  requestAnimationFrame(() => requestAnimationFrame(resizeAndPaint));
+  // Segundo repaso tras la transición de cámara/terreno: evita canvas con
+  // dimensiones antiguas y mosaicos que se quedan parcialmente compuestos.
+  if (typeof map.once === 'function') map.once('moveend', resizeAndPaint);
+  setTimeout(resizeAndPaint, 520);
+  setTimeout(resizeAndPaint, 1050);
+}
+
 function toggleGroundVR() {
   if (!map) return;
   if (mapMode === 'vr') {
@@ -1189,6 +1207,7 @@ function toggleGroundVR() {
     if (map.setTerrain) map.setTerrain(null);
     map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
     map.easeTo({ pitch: 0, bearing: 0, zoom: 15.5, duration: 450 });
+    recoverMapAfterVRExit();
   } else {
     mapMode = 'vr';
     document.body.classList.add('vr-active');
@@ -1202,8 +1221,8 @@ function toggleGroundVR() {
     if (map.setTerrain) map.setTerrain({ source: 'dem', exaggeration: 1.0 });
     vrHorizonProfile=[]; vrHorizonCacheKey=''; vrHorizonLastCalc=0; vrHorizonBuildState=null; vrSkyPathCacheKey='';
     aimCameraAtTarget();
+    requestAnimationFrame(() => { if (map && mapMode === 'vr') { map.resize(); drawVRSkyOverlay(); } });
   }
-  requestAnimationFrame(()=>{ if(map) map.resize(); drawVRSkyOverlay(); });
 }
 
 function setPlanningLayersVisibility(visible) {
