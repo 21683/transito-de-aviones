@@ -420,6 +420,7 @@ function setupMapGestures() {
 
 function setCameraPinLatLng(lat, lon) {
   baseCamPos = { lat, lon }; camPos = { lat, lon }; lateralOffsetMeters = 0;
+  vrHorizonProfile=[]; vrHorizonCacheKey=''; vrHorizonLastCalc=0; vrHorizonBuildState=null; vrSkyPathCacheKey='';
   document.getElementById('lat-shift-val').innerText = '0 m';
   if (camMarker) camMarker.setLngLat(new Array(lon, lat));
   if (mapMode === 'vr') aimCameraAtTarget();
@@ -948,7 +949,8 @@ function getVRViewElevation() {
 // y no depende del bearing ni de la focal: girar/zoomear solo cambia la proyección.
 function buildVRHorizonProfile(force=false) {
   if(!map || mapMode!=='vr' || typeof map.queryTerrainElevation!=='function') return false;
-  const key=[camPos.lat.toFixed(5),camPos.lon.toFixed(5)].join('|');
+  const horizonOrigin=baseCamPos;
+  const key=[horizonOrigin.lat.toFixed(5),horizonOrigin.lon.toFixed(5)].join('|');
   const nowAtEntry=performance.now();
   // No iniciar el perfil hasta que MapLibre haya terminado de cargar el origen DEM.
   // En la versión anterior se guardaba la clave de cámara ANTES de tener alturas;
@@ -959,7 +961,7 @@ function buildVRHorizonProfile(force=false) {
       vrHorizonRetryAt=nowAtEntry+1200;
       return vrHorizonProfile.length>1;
     }
-    const ground=map.queryTerrainElevation([camPos.lon,camPos.lat],{exaggerated:false});
+    const ground=map.queryTerrainElevation([horizonOrigin.lon,horizonOrigin.lat],{exaggerated:false});
     if(!Number.isFinite(ground)) { vrHorizonRetryAt=nowAtEntry+1500; return vrHorizonProfile.length>1; }
     vrHorizonEyeElevation=ground+1.7;
     vrHorizonBuildState={key,index:0,values:new Array(240).fill(null),ground,started:nowAtEntry,nextBatchAt:0};
@@ -982,7 +984,7 @@ function buildVRHorizonProfile(force=false) {
     const az=state.index*1.5;
     let maxAlt=-8, valid=0;
     for(const d of distances) {
-      const ll=destPoint(camPos.lat,camPos.lon,az,d/1000);
+      const ll=destPoint(horizonOrigin.lat,horizonOrigin.lon,az,d/1000);
       const z=map.queryTerrainElevation([ll[1],ll[0]],{exaggerated:false});
       if(!Number.isFinite(z)) continue;
       valid++;
@@ -1198,7 +1200,8 @@ function aimCameraAtTarget() {
     vrBearing = geo.az;
     // El eje óptico queda nivelado; el perfil del terreno define el horizonte visible.
     vrPitch = 0; vrPitchMin = 0; vrPitchMax = 0;
-    vrHorizonProfile=[]; vrHorizonCacheKey=''; vrHorizonLastCalc=0; vrHorizonBuildState=null; vrSkyPathCacheKey='';
+    // El perfil DEM se conserva al mover el encuadre lateralmente: está anclado
+    // al pin base y no necesita recalcularse por cada toque de las flechas.
     setPlanningLayersVisibility(false);
     if (map.setTerrain) map.setTerrain({source:'dem', exaggeration:1.0});
     buildingsCacheKey = '';
@@ -1268,6 +1271,7 @@ function getVerticalFOVDeg(ff) {
 
 function swapPins() {
   const tmp = { ...camPos }; baseCamPos = { ...targetPos }; camPos = { ...targetPos }; targetPos = tmp;
+  vrHorizonProfile=[]; vrHorizonCacheKey=''; vrHorizonLastCalc=0; vrHorizonBuildState=null; vrSkyPathCacheKey='';
   lateralOffsetMeters = 0; document.getElementById('lat-shift-val').innerText = '0 m';
   if (camMarker) camMarker.setLngLat(new Array(camPos.lon, camPos.lat));
   if (targetMarker) targetMarker.setLngLat(new Array(targetPos.lon, targetPos.lat));
