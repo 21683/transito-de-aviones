@@ -80,6 +80,8 @@
 
   .time-tape-wrap { position: relative; width: 100%; height: 46px; background: rgba(4, 8, 18, 0.58); border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; overflow: hidden; cursor: ew-resize; touch-action: pan-y; }
   #timeTapeCanvas { width: 100%; height: 100%; display: block; }
+  #timeTapeSpeedBadge { position:absolute; left:7px; top:5px; z-index:2; display:none; padding:2px 5px; border-radius:5px; background:rgba(5,12,25,.78); border:1px solid rgba(56,189,248,.65); color:#bae6fd; font-size:.58rem; font-weight:800; letter-spacing:.03em; pointer-events:none; }
+  #timeTapeWrap.ultra-slow #timeTapeSpeedBadge { display:block; }
 
   #map-context-menu { display:none; position:fixed; z-index:60; min-width:205px; max-width:calc(100vw - 20px); padding:8px; border:1px solid var(--border); border-radius:12px; background:var(--glass-strong); backdrop-filter:blur(12px); box-shadow:0 10px 28px rgba(0,0,0,.55); gap:6px; flex-direction:column; }
   #map-context-menu.open { display:flex; }
@@ -196,6 +198,7 @@
     </div>
     <div id="timeTapeWrap" class="time-tape-wrap">
       <canvas id="timeTapeCanvas"></canvas>
+      <span id="timeTapeSpeedBadge">ULTRA LENTO</span>
     </div>
   </div>
 </div>
@@ -250,18 +253,40 @@ let lastSightlineCheck = 0, sightlineStatus = '⛰️ Visibilidad: esperando rel
 
 function initTimeTapeTouch() {
   const wrap = document.getElementById('timeTapeWrap');
-  let dragging = false, lastX = 0;
-  const onStart = x => { dragging = true; lastX = x; };
+  let dragging = false, lastX = 0, startX = 0, longPressTimer = null, longPressFired = false;
+  let ultraSlow = false;
+  const clearLongPress = () => { if (longPressTimer) clearTimeout(longPressTimer); longPressTimer = null; };
+  const toggleSpeed = () => {
+    ultraSlow = !ultraSlow;
+    wrap.classList.toggle('ultra-slow', ultraSlow);
+    const badge = document.getElementById('timeTapeSpeedBadge');
+    if (badge) badge.textContent = ultraSlow ? 'ULTRA LENTO' : '';
+  };
+  const onStart = x => {
+    dragging = true; lastX = x; startX = x; longPressFired = false;
+    clearLongPress();
+    const rect = wrap.getBoundingClientRect();
+    // La pulsación larga solo se reconoce junto al cursor central que marca la hora seleccionada.
+    if (Math.abs(x - (rect.left + rect.width / 2)) <= 22) {
+      longPressTimer = setTimeout(() => {
+        if (!dragging) return;
+        longPressFired = true; dragging = false; toggleSpeed(); clearLongPress();
+      }, 600);
+    }
+  };
   const onMove = x => {
     if (!dragging) return;
+    if (Math.abs(x - startX) > 8) clearLongPress();
     const dx = x - lastX; lastX = x;
-    currentTimeMs -= dx * 2 * 60000;
+    const minutesPerPixel = ultraSlow ? 0.05 : 2;
+    currentTimeMs -= dx * minutesPerPixel * 60000;
     updatePlannerAll();
   };
-  const onEnd = () => { dragging = false; };
+  const onEnd = () => { dragging = false; clearLongPress(); };
   wrap.addEventListener('touchstart', e => { if (e.touches.length) onStart(e.touches[0].clientX); }, { passive: true });
   wrap.addEventListener('touchmove', e => { if (e.touches.length) onMove(e.touches[0].clientX); }, { passive: true });
   wrap.addEventListener('touchend', onEnd);
+  wrap.addEventListener('touchcancel', onEnd);
   wrap.addEventListener('mousedown', e => onStart(e.clientX));
   window.addEventListener('mousemove', e => onMove(e.clientX));
   window.addEventListener('mouseup', onEnd);
