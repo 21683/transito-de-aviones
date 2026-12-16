@@ -103,6 +103,15 @@
   .pins-data-value { display:block; color:#fff; font-size:1.12rem; font-weight:800; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
   .pins-data-note { margin:10px 0 0!important; font-size:.7rem!important; color:var(--muted)!important; line-height:1.4!important; }
   .suite-carousel-content h2 { font-size:1.1rem; color:var(--gold); margin:0 0 12px; }
+  .photo-date-line { color:var(--muted); font-size:.72rem; line-height:1.45; margin:-5px 0 12px; }
+  .photo-times-table { width:100%; border-collapse:separate; border-spacing:0 6px; table-layout:fixed; font-size:.72rem; }
+  .photo-times-table th { color:var(--muted); font-weight:750; text-align:left; padding:0 5px 4px; font-size:.66rem; }
+  .photo-times-table td { vertical-align:middle; padding:9px 6px; background:rgba(255,255,255,.055); border-top:1px solid rgba(255,255,255,.10); border-bottom:1px solid rgba(255,255,255,.10); overflow-wrap:anywhere; }
+  .photo-times-table td:first-child { border-left:1px solid rgba(255,255,255,.10); border-radius:8px 0 0 8px; color:#f8fafc; font-weight:750; width:27%; }
+  .photo-times-table td:last-child { border-right:1px solid rgba(255,255,255,.10); border-radius:0 8px 8px 0; }
+  .photo-times-table td:not(:first-child) { color:#fde68a; font-variant-numeric:tabular-nums; }
+  .photo-time-range { display:block; line-height:1.45; }
+  .photo-times-note { color:var(--muted); font-size:.68rem; line-height:1.45; margin:9px 1px 0; }
   .suite-carousel-content p { color:var(--muted); font-size:.88rem; line-height:1.5; margin:8px 0; }
   .suite-carousel-hint { flex:0 0 auto; text-align:center; color:rgba(220,230,245,.62); font-size:.65rem; padding:5px 0 0; }
   @media (max-height:480px) { body.vr-active #suite-module-dock { top:calc(64px + min(calc((100vw - 20px) / 1.5), calc(100vh - 185px)) + 10px); } }
@@ -1701,6 +1710,7 @@ function drawTimeTape() {
 
 function updatePlannerAll() {
   updatePinsPanel(true);
+  if (SUITE_MODULE_ORDER[suiteActiveModuleIndex] === 'panel_fotografia') updatePhotographyPanel(false);
   const dt = getActiveDateTime();
   const yyyy = dt.getFullYear(), mm = String(dt.getMonth() + 1).padStart(2, '0'), dd = String(dt.getDate()).padStart(2, '0');
   const hh = String(dt.getHours()).padStart(2, '0'), mi = String(dt.getMinutes()).padStart(2, '0');
@@ -2198,6 +2208,12 @@ function renderSuiteModule() {
     makeCard('Fase lunar e iluminación','pins-moon-phase',true);
     frame.append(grid);
     const note=document.createElement('p');note.className='pins-data-note';note.textContent='El desnivel toma siempre como referencia la altitud del terreno bajo el pin de Cámara: positivo si Escena está más alta y negativo si está más baja. Las alturas de los astros son angulares, respecto al horizonte local en el pin de Escena y para la fecha y hora seleccionadas.';frame.append(note);
+  } else if (key === 'panel_fotografia') {
+    const intro=document.createElement('p'); intro.className='photo-date-line'; intro.id='photo-panel-meta'; intro.textContent='Calculando horas solares para la fecha y el pin de escena…'; frame.append(intro);
+    const table=document.createElement('table'); table.className='photo-times-table';
+    table.innerHTML='<thead><tr><th>Periodo</th><th>🌅 Amanecer · inicio → fin</th><th>🌇 Atardecer · inicio → fin</th></tr></thead><tbody id="photo-times-body"></tbody>';
+    frame.append(table);
+    const note=document.createElement('p'); note.className='photo-times-note'; note.textContent='Hora dorada: Sol entre −0,833° (salida/puesta aparente) y +6°. Hora azul: Sol entre −6° y −4°. Los crepúsculos civil, náutico y astronómico corresponden a −6°, −12° y −18° bajo el horizonte. Horas locales del dispositivo; los intervalos pueden no existir en latitudes o fechas extremas.'; frame.append(note);
   } else {
     const description=document.createElement('p'); description.textContent=module.text; frame.append(description);
     const status=document.createElement('p'); status.textContent='Este es el espacio de trabajo de este apartado. Su desarrollo se realizará aquí, de forma independiente de los demás.'; frame.append(status);
@@ -2206,6 +2222,67 @@ function renderSuiteModule() {
   if(counter) counter.textContent=`${suiteActiveModuleIndex+1} / ${SUITE_MODULE_ORDER.length}`;
   const dock=document.getElementById('suite-module-dock'); if(dock) dock.dataset.activeModule=key;
   updatePinsPanel(true);
+  if (key === 'panel_fotografia') updatePhotographyPanel(true);
+}
+function findSolarAltitudeCrossings(date, lat, lon, targetAltitude) {
+  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0).getTime();
+  const end = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1, 0, 0, 0, 0).getTime();
+  const altitudeAt = ms => SunCalc.getPosition(new Date(ms), lat, lon).altitude * 180 / Math.PI;
+  const crossings = [];
+  const step = 5 * 60000;
+  let t0 = start, a0 = altitudeAt(t0) - targetAltitude;
+  for (let t1 = Math.min(start + step, end); t1 <= end; t1 = Math.min(t1 + step, end)) {
+    const a1 = altitudeAt(t1) - targetAltitude;
+    if (a0 === 0 || a1 === 0 || (a0 < 0 && a1 > 0) || (a0 > 0 && a1 < 0)) {
+      let lo=t0, hi=t1, flo=a0;
+      for (let k=0;k<22;k++) {
+        const mid=(lo+hi)/2, fm=altitudeAt(mid)-targetAltitude;
+        if ((flo<=0 && fm<=0) || (flo>=0 && fm>=0)) { lo=mid; flo=fm; } else hi=mid;
+      }
+      const ms=(lo+hi)/2, rising=altitudeAt(Math.min(end,ms+60000))>altitudeAt(Math.max(start,ms-60000));
+      if (!crossings.some(x=>Math.abs(x.time-ms)<120000)) crossings.push({time:ms,rising});
+    }
+    if (t1===end) break;
+    t0=t1; a0=a1;
+  }
+  return crossings.sort((a,b)=>a.time-b.time);
+}
+function formatPhotoTime(ms) {
+  if (!Number.isFinite(ms)) return '—';
+  const d=new Date(ms);
+  return d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',hour12:false});
+}
+function updatePhotographyPanel(force=false) {
+  const body=document.getElementById('photo-times-body');
+  const meta=document.getElementById('photo-panel-meta');
+  if (!body || !meta) return;
+  const dt=getActiveDateTime();
+  const signature=[dt.getFullYear(),dt.getMonth(),dt.getDate(),targetPos.lat.toFixed(5),targetPos.lon.toFixed(5)].join('|');
+  if (!force && updatePhotographyPanel.lastSignature===signature) return;
+  updatePhotographyPanel.lastSignature=signature;
+  const lat=targetPos.lat, lon=targetPos.lon;
+  const dayStart=new Date(dt.getFullYear(),dt.getMonth(),dt.getDate());
+  const fmtDate=dayStart.toLocaleDateString([], {weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  meta.textContent=`${fmtDate} · Pin de escena ${lat.toFixed(4)}°, ${lon.toFixed(4)}° · hora local`;
+  const thresholds=[-0.833,-4,-6,-12,-18,6];
+  const events={};
+  for (const h of thresholds) events[h]=findSolarAltitudeCrossings(dayStart,lat,lon,h);
+  const pick=(h,rising)=>events[h].find(e=>e.rising===rising)?.time ?? null;
+  const range=(a,b)=>a!=null&&b!=null?`${formatPhotoTime(a)} → ${formatPhotoTime(b)}`:'No disponible';
+  const sunrise=pick(-0.833,true), sunset=pick(-0.833,false);
+  const rows=[
+    ['Hora dorada',range(sunrise,pick(6,true)),range(pick(6,false),sunset)],
+    ['Hora azul',range(pick(-6,true),pick(-4,true)),range(pick(-4,false),pick(-6,false))],
+    ['Crepúsculo civil',range(pick(-6,true),sunrise),range(sunset,pick(-6,false))],
+    ['Crepúsculo náutico',range(pick(-12,true),pick(-6,true)),range(pick(-6,false),pick(-12,false))],
+    ['Crepúsculo astronómico',range(pick(-18,true),pick(-12,true)),range(pick(-12,false),pick(-18,false))]
+  ];
+  body.replaceChildren();
+  for (const row of rows) {
+    const tr=document.createElement('tr');
+    for (let i=0;i<row.length;i++) { const td=document.createElement('td'); td.textContent=row[i]; if(i>0) td.className='photo-time-range'; tr.append(td); }
+    body.append(tr);
+  }
 }
 function formatSignedMetres(value) { return `${value > 0 ? '+' : ''}${value.toFixed(1)} m`; }
 function formatDistanceMetres(value) { return value >= 1000 ? `${(value/1000).toFixed(3)} km` : `${value.toFixed(1)} m`; }
