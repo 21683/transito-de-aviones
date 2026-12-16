@@ -1853,6 +1853,13 @@ function drawCelestialPath(ctx, date, isMoon, width, height) {
   ctx.stroke();ctx.restore();
 }
 
+// Mosaico fotográfico lunar real de NASA/LROC (LRO Narrow Angle Camera).
+// Se carga en segundo plano; si no hay conexión, se conserva el render procedural.
+const lunarPhotoTexture = new Image();
+lunarPhotoTexture.crossOrigin = 'anonymous';
+lunarPhotoTexture.src = 'https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a005000/a005001/moon_mosaic_print.jpg';
+lunarPhotoTexture.onload = () => { if (typeof map !== 'undefined' && map && map.triggerRepaint) map.triggerRepaint(); };
+
 function drawAstroBody(ctx, az, alt, isMoon, angularDiameterDeg, width, height, illumination=null) {
   // Posición topocéntrica real para la fecha/hora seleccionada; la focal solo
   // modifica la escala de proyección, nunca el azimut ni la altura del astro.
@@ -1872,44 +1879,53 @@ function drawAstroBody(ctx, az, alt, isMoon, angularDiameterDeg, width, height, 
   // El halo es tenue y no altera el diámetro geométrico del disco.
   ctx.shadowBlur = Math.min(8, Math.max(0.5, radius * 0.55));
   if (isMoon) {
-    // Fase y orientación aparentes: iluminación SunCalc y ángulo paraláctico
-    // topocéntrico. El disco conserva siempre su diámetro angular físico.
+    // Fase calculada por efemérides y orientación del limbo iluminado en el
+    // plano local del visor. La textura NASA aporta cráteres y mares reales.
     const brightAngle=illumination&&Number.isFinite(illumination.brightAngle)?illumination.brightAngle:0;
+    const poleAngle=illumination&&Number.isFinite(illumination.poleAngle)?illumination.poleAngle:0;
     const fraction=illumination&&Number.isFinite(illumination.fraction)?Math.max(0,Math.min(1,illumination.fraction)):1;
     const phaseAngle=Math.acos(Math.max(-1,Math.min(1,2*fraction-1)));
     ctx.save();
-    ctx.beginPath();ctx.arc(q.x,q.y,radius,0,Math.PI*2);ctx.clip();
-    const dark=ctx.createRadialGradient(-radius*.22,-radius*.28,0,0,0,radius*1.35);
-    dark.addColorStop(0,'#343a3b');dark.addColorStop(1,'#111719');
-    ctx.fillStyle=dark;ctx.fillRect(q.x-radius-1,q.y-radius-1,2*radius+2,2*radius+2);
-    ctx.translate(q.x,q.y);ctx.rotate(brightAngle);
-    const terminator=-Math.cos(phaseAngle)*radius;
-    ctx.beginPath();
-    ctx.moveTo(0,-radius);
-    ctx.arc(0,0,radius,-Math.PI/2,Math.PI/2,false);
-    ctx.bezierCurveTo(terminator,radius,terminator,-radius,0,-radius);
-    ctx.closePath();
-    const lunarLight=ctx.createRadialGradient(-radius*.28,-radius*.32,0,0,0,radius*1.35);
-    lunarLight.addColorStop(0,'#e4e0d4');lunarLight.addColorStop(.58,'#b9b8ad');lunarLight.addColorStop(1,'#777e7d');
-    ctx.fillStyle=lunarLight;ctx.fill();
-    // Textura lunar procedural y discreta: mares y cráteres con relieve tonal.
-    // Solo se dibuja cuando la resolución física del disco permite distinguirla;
-    // nunca se aumenta el radio angular para hacerla más visible.
-    if(radius>2.6) {
-      ctx.save();
-      ctx.globalAlpha=Math.min(.30,.12+radius*.006);
-      ctx.fillStyle='#626963';
-      [[-.34,-.18,.19,.12],[-.02,.12,.22,.14],[.31,-.23,.13,.10],[.20,.34,.16,.11]].forEach(([cx,cy,rx,ry])=>{
-        ctx.beginPath();ctx.ellipse(cx*radius,cy*radius,rx*radius,ry*radius,-.35,0,Math.PI*2);ctx.fill();
-      });
-      const craters=[[-.28,-.30,.075],[-.02,-.39,.052],[.27,-.12,.068],[.02,.02,.09],[-.30,.20,.055],[.28,.30,.075],[-.06,.39,.045]];
-      craters.forEach(([cx,cy,rr])=>{
-        const x=cx*radius,y=cy*radius,r=rr*radius;
-        ctx.fillStyle='rgba(45,50,48,.34)';ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
-        ctx.strokeStyle='rgba(246,244,231,.28)';ctx.lineWidth=Math.max(.35,r*.22);
-        ctx.beginPath();ctx.arc(x-r*.10,y-r*.10,r*.78,Math.PI*1.05,Math.PI*1.82);ctx.stroke();
-      });
+    ctx.translate(q.x,q.y);
+    // Recorte circular y textura fotográfica orientada con el eje lunar
+    // aparente; no altera el diámetro angular calculado de la Luna.
+    ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.clip();
+    if(lunarPhotoTexture.complete && lunarPhotoTexture.naturalWidth>0) {
+      ctx.save();ctx.rotate(poleAngle);
+      ctx.drawImage(lunarPhotoTexture,-radius,-radius,2*radius,2*radius);
       ctx.restore();
+      // La cara no iluminada conserva el relieve, pero recibe sombra realista.
+      ctx.fillStyle='rgba(3,7,12,.76)';ctx.fillRect(-radius,-radius,2*radius,2*radius);
+      // Recortar la región iluminada con el terminador calculado.
+      ctx.save();ctx.rotate(brightAngle);
+      const terminator=-Math.cos(phaseAngle)*radius;
+      ctx.beginPath();ctx.moveTo(0,-radius);
+      ctx.arc(0,0,radius,-Math.PI/2,Math.PI/2,false);
+      ctx.bezierCurveTo(terminator,radius,terminator,-radius,0,-radius);
+      ctx.closePath();ctx.clip();
+      // Reponer la misma fotografía, manteniendo el norte lunar independiente
+      // de la dirección Sol-Luna. Así la textura no gira con la fase.
+      ctx.rotate(poleAngle-brightAngle);
+      ctx.drawImage(lunarPhotoTexture,-radius,-radius,2*radius,2*radius);
+      ctx.restore();
+      // Modelado suave de iluminación y oscurecimiento del limbo.
+      const shade=ctx.createRadialGradient(-radius*.22,-radius*.24,radius*.18,0,0,radius*1.08);
+      shade.addColorStop(0,'rgba(255,249,226,.13)');
+      shade.addColorStop(.72,'rgba(255,249,226,.02)');
+      shade.addColorStop(1,'rgba(5,9,15,.34)');
+      ctx.fillStyle=shade;ctx.fillRect(-radius,-radius,2*radius,2*radius);
+    } else {
+      // Respaldo sin conexión: disco y fase procedural anteriores.
+      const dark=ctx.createRadialGradient(-radius*.22,-radius*.28,0,0,0,radius*1.35);
+      dark.addColorStop(0,'#343a3b');dark.addColorStop(1,'#111719');
+      ctx.fillStyle=dark;ctx.fillRect(-radius,-radius,2*radius,2*radius);
+      ctx.save();ctx.rotate(brightAngle);
+      const terminator=-Math.cos(phaseAngle)*radius;
+      ctx.beginPath();ctx.moveTo(0,-radius);ctx.arc(0,0,radius,-Math.PI/2,Math.PI/2,false);
+      ctx.bezierCurveTo(terminator,radius,terminator,-radius,0,-radius);ctx.closePath();
+      const lunarLight=ctx.createRadialGradient(-radius*.28,-radius*.32,0,0,0,radius*1.35);
+      lunarLight.addColorStop(0,'#e4e0d4');lunarLight.addColorStop(.58,'#b9b8ad');lunarLight.addColorStop(1,'#777e7d');
+      ctx.fillStyle=lunarLight;ctx.fill();ctx.restore();
     }
     ctx.restore();
   } else {
@@ -2068,7 +2084,7 @@ function drawVRSkyOverlay() {
   const rightPart=tangent[0]*right[0]+tangent[1]*right[1]+tangent[2]*right[2];
   const upPart=tangent[0]*up[0]+tangent[1]*up[1]+tangent[2]*up[2];
   const brightAngle=Math.atan2(-upPart,rightPart);
-  const lunarOrientation={fraction:moonIllumination.fraction,brightAngle};
+  const lunarOrientation={fraction:moonIllumination.fraction,brightAngle,poleAngle:-moon.parallacticAngle};
   drawAstroBody(ctx,(moon.azimuth*180/Math.PI+180+360)%360,moon.altitude*180/Math.PI,true,moonDiameter,width,height,lunarOrientation);
   ctx.restore();
   // Marcas de salida y puesta sobre las trayectorias, solo si superan el relieve.
