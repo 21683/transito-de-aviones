@@ -141,6 +141,7 @@
   <button id="btn-raymode" class="drawer-btn" onclick="toggleConeMode()"><span>📐 Cono Óptico Real (0.53°)</span><span id="cone-state">OFF</span></button>
   <button class="drawer-btn" onclick="aimCameraAtTarget()"><span>🎯 Apuntar VR a Escena</span><span>🧭</span></button>
   <button id="btn-astro-extension" class="drawer-btn" onclick="toggleAstroExtensions()"><span>☀️🌙 Extender rayos discontinuos (hora elegida)</span><span id="astro-extension-state">OFF</span></button>
+  <button id="btn-milky-way" class="drawer-btn" onclick="toggleMilkyWay()"><span>🌌 Mostrar Vía Láctea en VR</span><span id="milky-way-state">OFF</span></button>
 </div>
 
 <div id="map-context-menu">
@@ -1119,9 +1120,82 @@ function drawPhotographicSky(ctx,width,height,dt) {
   ctx.fillText(`${palette.name} · SOL ${altitude>=0?'+':''}${altitude.toFixed(1)}°`,10,16);ctx.restore();
 }
 
+let milkyWayEnabled = false;
+function toggleMilkyWay() {
+  milkyWayEnabled = !milkyWayEnabled;
+  const btn=document.getElementById('btn-milky-way');
+  const state=document.getElementById('milky-way-state');
+  if(btn) btn.classList.toggle('on',milkyWayEnabled);
+  if(state) state.textContent=milkyWayEnabled?'ON':'OFF';
+  if(map && map.triggerRepaint) map.triggerRepaint();
+}
+
+// Rotación ICRS/J2000: coordenadas galácticas -> ecuatoriales.
+function galacticToEquatorial(lDeg,bDeg) {
+  const r=Math.PI/180,l=lDeg*r,b=bDeg*r;
+  const xg=Math.cos(b)*Math.cos(l), yg=Math.cos(b)*Math.sin(l), zg=Math.sin(b);
+  // Transpuesta de la matriz ICRS -> Galactic (IAU).
+  const x=-0.0548755604*xg+0.4941094279*yg-0.8676661490*zg;
+  const y=-0.8734370902*xg-0.4448296300*yg-0.1980763734*zg;
+  const z=-0.4838350155*xg+0.7469822445*yg+0.4559837762*zg;
+  return {ra:((Math.atan2(y,x)*180/Math.PI+360)%360)/15,dec:Math.asin(Math.max(-1,Math.min(1,z)))*180/Math.PI};
+}
+const MILKY_WAY_BANDS=[{b:7.5,a:.075,c:'#91a9d8'},{b:4.2,a:.13,c:'#b7c8e8'},{b:1.7,a:.20,c:'#e0e8f7'}].map(band=>({
+  ...band, upper:Array.from({length:121},(_,i)=>galacticToEquatorial(i*3,band.b)),
+  lower:Array.from({length:121},(_,i)=>galacticToEquatorial(i*3,-band.b))
+}));
+const GALACTIC_CENTER_EQ=galacticToEquatorial(0,0);
+function drawMilkyWay(ctx,width,height,dt) {
+  if(!milkyWayEnabled) return;
+  const lat=camPos.lat,lon=camPos.lon;
+  // Las coordenadas ecuatoriales se precalculan una sola vez; cada fotograma
+  // solo actualiza la conversión horizontal para fecha, hora y ubicación.
+  const project=eq=>{
+    const h=raDecToHorizontal(dt,eq.ra,eq.dec,lat,lon);
+    return angularProject(h.az,h.el,width,height);
+  };
+  ctx.save();
+  for(const band of MILKY_WAY_BANDS){
+    const upper=band.upper.map(project),lower=band.lower.map(project);
+    // Se dibujan solo tramos dentro del hemisferio frontal; el relieve se pinta
+    // después y tapa físicamente la banda cuando queda detrás de montañas.
+    let run=[];
+    const flush=()=>{
+      if(run.length>=4){
+        ctx.beginPath();ctx.moveTo(run[0].x,run[0].y);
+        for(let i=1;i<run.length;i++)ctx.lineTo(run[i].x,run[i].y);
+        for(let i=run.length-1;i>=0;i--)ctx.lineTo(run[i].lx,run[i].ly);
+        ctx.closePath();ctx.fillStyle=band.c;ctx.globalAlpha=band.a;ctx.fill();
+      }
+      run=[];
+    };
+    for(let i=0;i<upper.length;i++){
+      const u=upper[i],d=lower[i];
+      if(u&&d&&u.x>-width*.15&&u.x<width*1.15&&d.x>-width*.15&&d.x<width*1.15){run.push({x:u.x,y:u.y,lx:d.x,ly:d.y});}
+      else flush();
+    }
+    flush();
+  }
+  // Núcleo galáctico: posición real del centro de la Vía Láctea (l=0°, b=0°).
+  const gh=raDecToHorizontal(dt,GALACTIC_CENTER_EQ.ra,GALACTIC_CENTER_EQ.dec,lat,lon);
+  if(gh.el>getVRHorizonAltitude(gh.az)){
+    const q=angularProject(gh.az,gh.el,width,height);
+    if(q&&q.x>=0&&q.x<=width&&q.y>=0&&q.y<=height){
+      const glow=ctx.createRadialGradient(q.x,q.y,1,q.x,q.y,Math.max(14,width*.055));
+      glow.addColorStop(0,'rgba(255,226,180,.28)');glow.addColorStop(1,'rgba(255,226,180,0)');
+      ctx.globalAlpha=1;ctx.fillStyle=glow;ctx.fillRect(q.x-width*.06,q.y-width*.06,width*.12,width*.12);
+      ctx.fillStyle='rgba(255,238,205,.95)';ctx.font='600 10px system-ui';ctx.textAlign='left';
+      ctx.fillText('CENTRO GALÁCTICO',q.x+7,q.y-7);
+    }
+  }
+  ctx.restore();
+}
+
 function drawVRGroundHorizon(ctx,width,height) {
-  drawPhotographicSky(ctx,width,height,getActiveDateTime());
+  const activeDate=getActiveDateTime();
+  drawPhotographicSky(ctx,width,height,activeDate);
   buildVRHorizonProfile();
+  if(vrHorizonProfile.length>1) drawMilkyWay(ctx,width,height,activeDate);
   if(vrHorizonProfile.length<2) {
     ctx.save();ctx.fillStyle='rgba(255,255,255,.78)';ctx.font='600 11px system-ui';ctx.textAlign='center';
     ctx.fillText('CARGANDO RELIEVE DEL TERRENO…',width/2,height-18);ctx.restore();
