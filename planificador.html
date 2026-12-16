@@ -2284,8 +2284,8 @@ function updatePhotographyPanel(force=false) {
     body.append(tr);
   }
 }
-function formatSignedMetres(value) { return `${value > 0 ? '+' : ''}${value.toFixed(1)} m`; }
-function formatDistanceMetres(value) { return `${value.toFixed(1)} m`; }
+function formatSignedMetres(value) { return `${value > 0 ? '+' : ''}${Math.round(value)} m`; }
+function formatDistanceMetres(value) { return `${Math.round(value)} m`; }
 function formatAstronomicalVerticalMetres(value) {
   const sign = value < 0 ? '−' : '+';
   const magnitude = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 }).format(Math.round(Math.abs(value)));
