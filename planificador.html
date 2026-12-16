@@ -147,13 +147,18 @@
   <button class="drawer-btn" onclick="closeMapContextMenu()"><span>Cerrar menú</span></button>
 </div>
 <div id="polygon-mini-panel">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><strong style="color:var(--gold);font-size:.84rem;">⬟ Polígono / obstáculo</strong><button class="pin-btn" onclick="closePolygonMiniPanel()">✕</button></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><strong style="color:var(--gold);font-size:.84rem;">⬟ Hito</strong><button class="pin-btn" onclick="closePolygonMiniPanel()">✕</button></div>
   <label class="poly-help">Polígono guardado</label><select id="poly-existing" onchange="loadPolygonForEdit(this.value)"><option value="">— Nuevo polígono —</option></select>
-  <label class="poly-help">Nombre</label><input id="poly-name" type="text" value="Obstáculo 1" maxlength="50">
-  <div class="poly-grid"><div><label class="poly-help">Anchura en el mapa (m)</label><input id="poly-width" type="number" min="0.5" step="0.5" value="12"></div><div><label class="poly-help">Altura del obstáculo (m)</label><input id="poly-height" type="number" min="0" step="0.5" value="6"></div><div><label class="poly-help">Color</label><input id="poly-color" type="color" value="#f59e0b" style="height:32px;padding:2px;"></div></div>
-  <input id="poly-depth" type="hidden" value="12"><input id="poly-shape" type="hidden" value="rectangle"><input id="poly-show-name" type="checkbox" checked style="display:none">
+  <label class="poly-help">Nombre</label><input id="poly-name" type="text" value="Hito 1" maxlength="50">
+  <div class="poly-grid"><div><label class="poly-help">Anchura en el mapa (m)</label><input id="poly-width" type="number" min="0.5" step="0.5" value="12"></div><div><label class="poly-help">Altura del hito (m)</label><input id="poly-height" type="number" min="0" step="0.5" value="6"></div><div><label class="poly-help">Color</label><input id="poly-color" type="color" value="#f59e0b" style="height:32px;padding:2px;"></div></div>
+  <input id="poly-depth" type="hidden" value="12"><input id="poly-shape" type="hidden" value="rectangle">
+  <div style="display:grid;gap:5px;margin:2px 0 4px;">
+    <label class="poly-help"><input id="poly-show-name-map" type="checkbox" checked> Mostrar nombre en el mapa</label>
+    <label class="poly-help"><input id="poly-show-marker-vr" type="checkbox" checked> Mostrar marcador en el visor</label>
+    <label class="poly-help"><input id="poly-show-name-vr" type="checkbox" checked> Mostrar nombre en el visor</label>
+  </div>
   <div class="poly-actions"><button class="pin-btn" onclick="activatePolygonEdit()">✎ Editar</button><button class="pin-btn" onclick="saveCurrentPolygon()">💾 Guardar</button><button class="pin-btn" onclick="deleteCurrentPolygon()" style="color:#fda4af;">🗑 Borrar</button><button class="pin-btn" onclick="closePolygonMiniPanel()">Cancelar</button></div>
-  <div id="poly-status" class="poly-help">Toca el mapa para elegir el centro del nuevo obstáculo. Ajusta sus medidas y guarda.</div>
+  <div id="poly-status" class="poly-help">Toca el mapa para elegir el centro del nuevo hito. Ajusta sus medidas y guarda.</div>
 </div>
 
 <div class="geo-strip">
@@ -351,7 +356,7 @@ function initUnifiedScene() {
     map.addLayer({ id: 'planning-astro-extension-layer', type: 'line', source: 'planning-astro-extension',
       layout: { 'line-cap': 'round', 'line-join': 'round', 'visibility': 'none' },
       paint: { 'line-color': ['get','color'], 'line-width': 3.2, 'line-dasharray': [1.4, 1.8], 'line-opacity': ['coalesce',['get','opacity'],0.95] } });
-    // Obstáculos del usuario: se añaden después de cargar el estilo base para aislarlos de la cartografía.
+    // Hitos del usuario: se añaden después de cargar el estilo base para aislarlos de la cartografía.
     if (!map.getSource('user-obstacles')) map.addSource('user-obstacles',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
     if (!map.getSource('user-obstacle-labels')) map.addSource('user-obstacle-labels',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
     if (!map.getLayer('user-obstacles-fill')) map.addLayer({id:'user-obstacles-fill',type:'fill',source:'user-obstacles',paint:{'fill-color':['get','color'],'fill-opacity':0.24}});
@@ -639,7 +644,7 @@ function openPolygonMiniPanel(){
     polygonEditId=null; polygonDraftShape='rectangle'; polygonToolActive=false;
     const w=Math.max(.5,Number(document.getElementById('poly-width').value)||12);
     polygonDraft=makeRectangleCoordinates(contextTapLngLat.lat,contextTapLngLat.lon,w,w);
-    refreshUserPolygonLayers(); setPolygonStatus('Nuevo obstáculo situado en el mapa. Ajusta anchura y altura y pulsa Guardar.');
+    refreshUserPolygonLayers(); setPolygonStatus('Nuevo hito situado en el mapa. Ajusta anchura y altura y pulsa Guardar.');
   }
 }
 function closePolygonMiniPanel(){const p=document.getElementById('polygon-mini-panel');if(p)p.classList.remove('open');cancelPolygonDrawing();}
@@ -669,11 +674,11 @@ function refreshUserPolygonLayers() {
     const ring=coords.map(c=>[c[0],c[1]]); if(ring.length && (ring[0][0]!==ring[ring.length-1][0]||ring[0][1]!==ring[ring.length-1][1])) ring.push(ring[0]);
     const base=Number.isFinite(map.queryTerrainElevation?.(ring[0],{exaggerated:false}))?map.queryTerrainElevation(ring[0],{exaggerated:false}):0;
     features.push({type:'Feature',properties:{id:p.id,name:p.name||'',color:p.color||'#f59e0b',b:base,h:base+Math.max(0,Number(p.height)||0)},geometry:{type:'Polygon',coordinates:[ring]}});
-    if(p.showName && p.name) { const pts=ring.slice(0,-1); const center=pts.reduce((a,c)=>[a[0]+c[0]/pts.length,a[1]+c[1]/pts.length],[0,0]); labels.push({type:'Feature',properties:{name:p.name},geometry:{type:'Point',coordinates:center}}); }
+    if((p.showNameMap ?? p.showName) && p.name) { const pts=ring.slice(0,-1); const center=pts.reduce((a,c)=>[a[0]+c[0]/pts.length,a[1]+c[1]/pts.length],[0,0]); labels.push({type:'Feature',properties:{name:p.name},geometry:{type:'Point',coordinates:center}}); }
   });
   if(polygonDraft && polygonDraft.length>=4 && !userPolygons.some(p=>p.id===polygonEditId)) {
     const ring=polygonDraft.map(c=>[c[0],c[1]]); if(ring.length && (ring[0][0]!==ring[ring.length-1][0]||ring[0][1]!==ring[ring.length-1][1])) ring.push(ring[0]);
-    const d=(()=>{try{return polygonFormData()}catch(e){return {name:'Nuevo obstáculo',color:'#f59e0b',height:6}}})();
+    const d=(()=>{try{return polygonFormData()}catch(e){return {name:'Nuevo hito',color:'#f59e0b',height:6}}})();
     const base=Number.isFinite(map.queryTerrainElevation?.(ring[0],{exaggerated:false}))?map.queryTerrainElevation(ring[0],{exaggerated:false}):0;
     features.push({type:'Feature',properties:{id:'draft',name:d.name,color:d.color,b:base,h:base+Math.max(0,d.height||0)},geometry:{type:'Polygon',coordinates:[ring]}});
   }
@@ -695,7 +700,7 @@ function resizePolygonCoordinates(coords, shape, width, depth) {
   scaled.push([...scaled[0]]); return scaled;
 }
 function polygonFormData() {
-  return {name:document.getElementById('poly-name').value.trim()||'Obstáculo',width:Math.max(.5,Number(document.getElementById('poly-width').value)||12),depth:Math.max(.5,Number(document.getElementById('poly-width').value)||12),height:Math.max(0,Number(document.getElementById('poly-height').value)||0),color:document.getElementById('poly-color').value||'#f59e0b',showName:false};
+  return {name:document.getElementById('poly-name').value.trim()||'Hito',width:Math.max(.5,Number(document.getElementById('poly-width').value)||12),depth:Math.max(.5,Number(document.getElementById('poly-width').value)||12),height:Math.max(0,Number(document.getElementById('poly-height').value)||0),color:document.getElementById('poly-color').value||'#f59e0b',showNameMap:document.getElementById('poly-show-name-map').checked,showMarkerVR:document.getElementById('poly-show-marker-vr').checked,showNameVR:document.getElementById('poly-show-name-vr').checked};
 }
 function activatePolygonEdit() { const id=document.getElementById('poly-existing').value; if(!id){setPolygonStatus('Selecciona un polígono guardado para editarlo.');return;} loadPolygonForEdit(id); setPolygonStatus('Edición activada. Cambia nombre, medidas o altura y guarda. Para cambiar el contorno, vuelve a dibujarlo.'); }
 function startPolygonDrawing() {
@@ -743,7 +748,7 @@ function saveCurrentPolygon() {
 function loadPolygonForEdit(id) {
   const p=userPolygons.find(x=>x.id===id); polygonEditId=p?p.id:null;
   if(!p) { polygonDraft=[]; setPolygonStatus('Nuevo polígono: elige tipo y pulsa Dibujar / colocar.'); return; }
-  document.getElementById('poly-name').value=p.name||''; document.getElementById('poly-width').value=p.width||p.depth||12; document.getElementById('poly-depth').value=p.width||p.depth||12; document.getElementById('poly-height').value=p.height||0; document.getElementById('poly-color').value=p.color||'#f59e0b'; document.getElementById('poly-show-name').checked=false; document.getElementById('poly-shape').value='rectangle';
+  document.getElementById('poly-name').value=p.name||''; document.getElementById('poly-width').value=p.width||p.depth||12; document.getElementById('poly-depth').value=p.width||p.depth||12; document.getElementById('poly-height').value=p.height||0; document.getElementById('poly-color').value=p.color||'#f59e0b'; document.getElementById('poly-show-name-map').checked=p.showNameMap ?? p.showName ?? true; document.getElementById('poly-show-marker-vr').checked=p.showMarkerVR ?? true; document.getElementById('poly-show-name-vr').checked=p.showNameVR ?? true; document.getElementById('poly-shape').value='rectangle';
   polygonDraft=p.coordinates.map(c=>[...c]); polygonDraftShape=p.shape||'free'; setPolygonStatus('Polígono cargado. Cambia sus datos y guarda; para cambiar su forma, vuelve a dibujarlo.');
 }
 function deleteCurrentPolygon() {
@@ -1713,6 +1718,43 @@ function drawSceneAimMarker(ctx,width,height) {
   ctx.beginPath();ctx.arc(q.x,q.y,7.2,0,Math.PI*2);ctx.stroke();
   ctx.restore();
 }
+function drawUserPolygonsInVR(ctx,width,height) {
+  if(!Array.isArray(userPolygons)||!userPolygons.length||!camPos) return;
+  const cameraGround=Number.isFinite(vrHorizonEyeElevation)?vrHorizonEyeElevation-1.7:0;
+  const toRgba=(hex,a)=>{const h=String(hex||'#f59e0b').replace('#','');const n=parseInt(h.length===3?h.split('').map(x=>x+x).join(''):h,16);return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;};
+  userPolygons.forEach(item=>{
+    const ring=item.coordinates;
+    if(!Array.isArray(ring)||ring.length<4) return;
+    const projected=[];
+    for(let i=0;i<ring.length-1;i++) {
+      const lon=Number(ring[i][0]),lat=Number(ring[i][1]);
+      if(!Number.isFinite(lat)||!Number.isFinite(lon)) continue;
+      const g=getGeodesicInfo(camPos.lat,camPos.lon,lat,lon);
+      if(g.distM<0.5) continue;
+      let ground=0;
+      try { const z=map?.queryTerrainElevation?.([lon,lat],{exaggerated:false}); if(Number.isFinite(z)) ground=z; } catch(e) {}
+      const topAlt=Math.atan2(ground+Number(item.height)-cameraGround,g.distM)*180/Math.PI;
+      const q=angularProject(g.az,topAlt,width,height);
+      if(q) projected.push(q);
+    }
+    if(projected.length<3) return;
+    const color=item.color||'#f59e0b';
+    ctx.save();ctx.beginPath();ctx.moveTo(projected[0].x,projected[0].y);
+    for(let i=1;i<projected.length;i++)ctx.lineTo(projected[i].x,projected[i].y);
+    ctx.closePath();ctx.fillStyle=toRgba(color,.58);ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=1.6;ctx.stroke();
+    const pts=ring.slice(0,-1);const center=pts.reduce((a,c)=>[a[0]+Number(c[0])/pts.length,a[1]+Number(c[1])/pts.length],[0,0]);
+    const cg=getGeodesicInfo(camPos.lat,camPos.lon,center[1],center[0]);
+    if(cg.distM>0.5) {
+      let base=0;try{const z=map?.queryTerrainElevation?.([center[0],center[1]],{exaggerated:false});if(Number.isFinite(z))base=z;}catch(e){}
+      const alt=Math.atan2(base+Number(item.height)-cameraGround,cg.distM)*180/Math.PI;
+      const marker=angularProject(cg.az,alt,width,height);
+      if(marker&&marker.inside&&item.showMarkerVR!==false){ctx.fillStyle=color;ctx.strokeStyle='rgba(0,0,0,.9)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(marker.x,marker.y,4.5,0,Math.PI*2);ctx.fill();ctx.stroke();}
+      if(marker&&marker.inside&&item.showNameVR!==false&&item.name){ctx.font='600 11px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.85)';ctx.strokeText(item.name,marker.x,marker.y-9);ctx.fillStyle='#fff';ctx.fillText(item.name,marker.x,marker.y-9);}
+    }
+    ctx.restore();
+  });
+}
+
 function drawVRSkyOverlay() {
   const cv=document.getElementById('overlayCanvas');
   if(!cv||mapMode!=='vr') return;
@@ -1724,6 +1766,7 @@ function drawVRSkyOverlay() {
   ctx.clearRect(0,0,width,height);
   const horizonReady=drawVRGroundHorizon(ctx,width,height);
   const dt=getActiveDateTime();
+  drawUserPolygonsInVR(ctx,width,height);
   drawSceneAimMarker(ctx,width,height);
   ctx.save();
   // Las trayectorias y los discos aplican el perfil del horizonte punto a punto.
