@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#050811">
-<title>AstroPhoto Suite · visor full frame y DEM mejorado</title>
+<title>AstroPhoto Suite · visor full frame y punto de escena</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <script>
 !function(){"use strict";var w=Math.PI,i=Math.sin,c=Math.cos,o=Math.tan,a=Math.asin,d=Math.atan2,s=Math.acos,p=w/180,e=864e5,n=2440588,r=2451545;function m(t){return new Date((t+.5-n)*e)}function D(t){return t.valueOf()/e-.5+n-r}var u=23.4397*p;function f(t,n){return d(i(t)*c(u)-o(n)*i(u),c(t))}function P(t,n){return a(i(n)*c(u)+c(n)*i(u)*i(t))}function l(t,n,e){return d(i(t),c(t)*i(n)-o(e)*c(n))}function h(t,n,e){return a(i(n)*i(e)+c(n)*c(e)*c(t))}function M(t,n){return p*(280.16+360.9856235*t)-n}function y(t){return p*(357.5291+.98560028*t)}function b(t){return t+p*(1.9148*i(t)+.02*i(2*t)+3e-4*i(3*t))+102.9372*p+w}function g(t){t=b(y(t));return{dec:P(t,0),ra:f(t,0)}}function L(t,n,e){return 2451545+.0009+(t+e)/360+n+.0053*i(y(n))-.0069*i(2*b(y(n)))}var H={getPosition:function(t,n,e){var a=p*-e,e=p*n,n=D(t),t=g(n),a=M(n,a)-t.ra;return{azimuth:l(a,e,t.dec),altitude:h(a,e,t.dec)}},getTimes:function(date,lat,lon){
@@ -44,11 +44,11 @@
   #overlayCanvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 12; pointer-events: none; }
   /* Visor fotográfico con proporción de sensor full frame: 36 × 24 mm (3:2). */
   body.vr-active #mainMap { opacity: 0; }
-  body.vr-active #overlayCanvas { inset: 58px auto auto 50%; transform: translateX(-50%); width: min(calc(100vw - 20px), calc((100vh - 230px) * 1.5)); height: auto; aspect-ratio: 3 / 2; border: 1px solid rgba(255,255,255,.42); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.42); background: #101b2c; }
+  body.vr-active #overlayCanvas { inset: 68px auto auto 50%; transform: translateX(-50%); width: min(calc(100vw - 20px), calc((100vh - 230px) * 1.5)); height: auto; aspect-ratio: 3 / 2; border: 1px solid rgba(255,255,255,.42); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.42); background: #101b2c; }
   body.vr-active .geo-strip { display: none; }
   body.vr-active .hud-bottom { bottom: 6px; left: 8px; right: 8px; }
   body.vr-active .bar-card { padding: 6px 8px; }
-  @media (max-height: 480px) { body.vr-active #overlayCanvas { top: 54px; width: min(calc(100vw - 20px), calc((100vh - 185px) * 1.5)); height: auto; aspect-ratio: 3 / 2; } body.vr-active .hud-bottom { transform: scale(.88); transform-origin: bottom center; } }
+  @media (max-height: 480px) { body.vr-active #overlayCanvas { top: 64px; width: min(calc(100vw - 20px), calc((100vh - 185px) * 1.5)); height: auto; aspect-ratio: 3 / 2; } body.vr-active .side-box { top: calc(64px + min(calc((100vw - 20px) / 1.5), calc(100vh - 185px)) - 40px); } body.vr-active .hud-bottom { transform: scale(.88); transform-origin: bottom center; } }
   #mainMap.vr-touch .maplibregl-canvas { touch-action: none; }
 
   .user-gps-dot { width: 16px; height: 16px; background: #2563eb; border: 2.5px solid #ffffff; border-radius: 50%; box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.45), 0 0 12px #3b82f6; animation: gpsPulse 2s infinite; }
@@ -66,9 +66,10 @@
 
   .geo-strip { position: fixed; top: 46px; left: 8px; right: 8px; z-index: 25; background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(6px); border-radius: 11px; padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 0.69rem; }
 
-  .side-box { display: none; position: fixed; left: 50%; bottom: 132px; top: auto; transform: translateX(-50%); z-index: 31; background: rgba(5,10,22,.58); border: 1px solid rgba(255,255,255,.20); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); width: auto; height: 34px; flex-direction: row; justify-content: center; align-items: center; gap: 12px; padding: 3px 8px; border-radius: 999px; }
+  .side-box { display: none; position: fixed; left: 50%; top: calc(68px + min(calc((100vw - 20px) / 1.5), calc(100vh - 230px)) - 42px); bottom: auto; transform: translateX(-50%); z-index: 31; background: transparent; border: 0; width: auto; height: 32px; flex-direction: row; justify-content: center; align-items: center; gap: 18px; padding: 0; border-radius: 0; pointer-events: none; }
   .side-box.visible { display: flex; }
-  .lateral-nudge { width: 27px; height: 27px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,.25); border-radius: 50%; background: rgba(255,255,255,.12); color: #fff; font-size: 1rem; line-height: 1; font-weight: 800; touch-action: manipulation; }
+  .lateral-nudge { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 0; background: transparent; color: #fff; text-shadow: 0 1px 5px #000, 0 0 8px #000; font-size: 1.65rem; line-height: 1; font-weight: 800; touch-action: manipulation; pointer-events: auto; padding: 0; }
+  body.vr-active #lat-shift-val { display: none; }
   #lat-shift-val { min-width: 34px; text-align: center; color: rgba(255,255,255,.88); font-size: .65rem; font-weight: 700; font-variant-numeric: tabular-nums; }
   .hud-bottom { position: fixed; bottom: 8px; left: 8px; right: 8px; z-index: 30; display: flex; flex-direction: column; gap: 6px; }
   .bar-card { background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-radius: 13px; padding: 7px 10px; }
@@ -131,7 +132,7 @@
 </div>
 
 <div id="tools-drawer">
-  <div style="font-size:0.65rem; color:var(--gold); text-align:center; padding-bottom:2px;">v12.0 · Mantén pulsado: 📸 · Doble toque: 🎯</div>
+  <div style="font-size:0.65rem; color:var(--gold); text-align:center; padding-bottom:2px;">v13.0 · Mantén pulsado: 📸 · Doble toque: 🎯</div>
   <button class="drawer-btn" onclick="bringCamToBlueDot()"><span>📸 Traer Cámara a mi GPS</span><span>🔵</span></button>
   <button class="drawer-btn" onclick="swapPins()"><span>⇄ Invertir Cámara y Escena</span><span>🔄</span></button>
   <button id="btn-raymode" class="drawer-btn" onclick="toggleConeMode()"><span>📐 Cono Óptico Real (0.53°)</span><span id="cone-state">OFF</span></button>
@@ -161,8 +162,8 @@
 </div>
 
 <div id="left-trim-wrap" class="side-box" aria-label="Desplazar lateralmente el pin de cámara">
-  <button class="lateral-nudge" type="button" onclick="nudgeLateralShift(-1)" aria-label="Mover cámara un metro a la izquierda">‹</button>
   <span id="lat-shift-val">0 m</span>
+  <button class="lateral-nudge" type="button" onclick="nudgeLateralShift(-1)" aria-label="Mover cámara un metro a la izquierda">‹</button>
   <button class="lateral-nudge" type="button" onclick="nudgeLateralShift(1)" aria-label="Mover cámara un metro a la derecha">›</button>
 </div>
 
@@ -1668,6 +1669,27 @@ function drawAstroBody(ctx, az, alt, isMoon, angularDiameterDeg, width, height, 
   }
   ctx.restore();
 }
+function drawSceneAimMarker(ctx,width,height) {
+  // Punto amarillo en la posición angular real del pin de escena visto desde la cámara.
+  // La elevación usa las cotas DEM de ambos pines y la altura de los ojos (1,7 m).
+  if(!map || !Number.isFinite(camPos.lat) || !Number.isFinite(targetPos.lat)) return;
+  const geo=getGeodesicInfo(camPos.lat,camPos.lon,targetPos.lat,targetPos.lon);
+  if(!Number.isFinite(geo.az) || !Number.isFinite(geo.distM) || geo.distM<0.5) return;
+  const camGround=map.queryTerrainElevation?.([camPos.lon,camPos.lat],{exaggerated:false});
+  const targetGround=map.queryTerrainElevation?.([targetPos.lon,targetPos.lat],{exaggerated:false});
+  if(!Number.isFinite(camGround) || !Number.isFinite(targetGround)) return;
+  const apparentAlt=Math.atan2(targetGround-(camGround+1.7),Math.max(0.5,geo.distM))*180/Math.PI;
+  const az=((geo.az%360)+360)%360;
+  const q=angularProject(az,apparentAlt,width,height);
+  if(!q || !q.inside) return;
+  ctx.save();
+  ctx.shadowColor='#facc15';ctx.shadowBlur=9;
+  ctx.fillStyle='#facc15';ctx.strokeStyle='rgba(20,20,10,.9)';ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.arc(q.x,q.y,4.2,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.shadowBlur=0;ctx.strokeStyle='rgba(250,204,21,.9)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.arc(q.x,q.y,7.2,0,Math.PI*2);ctx.stroke();
+  ctx.restore();
+}
 function drawVRSkyOverlay() {
   const cv=document.getElementById('overlayCanvas');
   if(!cv||mapMode!=='vr') return;
@@ -1679,6 +1701,7 @@ function drawVRSkyOverlay() {
   ctx.clearRect(0,0,width,height);
   const horizonReady=drawVRGroundHorizon(ctx,width,height);
   const dt=getActiveDateTime();
+  drawSceneAimMarker(ctx,width,height);
   ctx.save();
   // Las trayectorias y los discos aplican el perfil del horizonte punto a punto.
   // Evitamos un clip poligonal discontinuo que podía ocultar todo el cielo con FOV estrecho.
