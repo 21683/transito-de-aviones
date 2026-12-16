@@ -253,7 +253,9 @@ let lastSightlineCheck = 0, sightlineStatus = '⛰️ Visibilidad: esperando rel
 
 function initTimeTapeTouch() {
   const wrap = document.getElementById('timeTapeWrap');
-  let dragging = false, lastX = 0, startX = 0, longPressTimer = null, longPressFired = false;
+  if (!wrap || wrap.dataset.inputReady === '1') return;
+  wrap.dataset.inputReady = '1';
+  let pointerDown = false, lastX = 0, startX = 0, longPressTimer = null, longPressFired = false;
   let ultraSlow = false;
   const clearLongPress = () => { if (longPressTimer) clearTimeout(longPressTimer); longPressTimer = null; };
   const toggleSpeed = () => {
@@ -262,34 +264,38 @@ function initTimeTapeTouch() {
     const badge = document.getElementById('timeTapeSpeedBadge');
     if (badge) badge.textContent = ultraSlow ? 'ULTRA LENTO' : '';
   };
-  const onStart = x => {
-    dragging = true; lastX = x; startX = x; longPressFired = false;
+  const finish = () => { pointerDown = false; clearLongPress(); };
+  wrap.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    pointerDown = true; lastX = startX = e.clientX; longPressFired = false;
     clearLongPress();
     const rect = wrap.getBoundingClientRect();
-    // La pulsación larga solo se reconoce junto al cursor central que marca la hora seleccionada.
-    if (Math.abs(x - (rect.left + rect.width / 2)) <= 22) {
+    // El cursor fijo está en el centro exacto del visor temporal.
+    if (Math.abs(e.clientX - (rect.left + rect.width / 2)) <= 34) {
       longPressTimer = setTimeout(() => {
-        if (!dragging) return;
-        longPressFired = true; dragging = false; toggleSpeed(); clearLongPress();
-      }, 600);
+        if (!pointerDown) return;
+        longPressFired = true;
+        toggleSpeed();
+        clearLongPress();
+      }, 650);
     }
-  };
-  const onMove = x => {
-    if (!dragging) return;
-    if (Math.abs(x - startX) > 8) clearLongPress();
-    const dx = x - lastX; lastX = x;
-    const minutesPerPixel = ultraSlow ? 0.05 : 2;
-    currentTimeMs -= dx * minutesPerPixel * 60000;
-    updatePlannerAll();
-  };
-  const onEnd = () => { dragging = false; clearLongPress(); };
-  wrap.addEventListener('touchstart', e => { if (e.touches.length) onStart(e.touches[0].clientX); }, { passive: true });
-  wrap.addEventListener('touchmove', e => { if (e.touches.length) onMove(e.touches[0].clientX); }, { passive: true });
-  wrap.addEventListener('touchend', onEnd);
-  wrap.addEventListener('touchcancel', onEnd);
-  wrap.addEventListener('mousedown', e => onStart(e.clientX));
-  window.addEventListener('mousemove', e => onMove(e.clientX));
-  window.addEventListener('mouseup', onEnd);
+    try { wrap.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  wrap.addEventListener('pointermove', e => {
+    if (!pointerDown || longPressFired) return;
+    if (Math.abs(e.clientX - startX) > 8) clearLongPress();
+    const dx = e.clientX - lastX; lastX = e.clientX;
+    if (dx) {
+      const minutesPerPixel = ultraSlow ? 0.05 : 2;
+      currentTimeMs -= dx * minutesPerPixel * 60000;
+      updatePlannerAll();
+    }
+  });
+  wrap.addEventListener('pointerup', finish);
+  wrap.addEventListener('pointercancel', finish);
+  wrap.addEventListener('lostpointercapture', finish);
+  // Evita que el navegador convierta la pulsación larga central en selección/contextual.
+  wrap.addEventListener('contextmenu', e => e.preventDefault());
 }
 
 function getActiveDateTime() { return new Date(currentTimeMs); }
