@@ -59,6 +59,17 @@
   .pill.active-btn { background: rgba(251, 191, 36, 0.85); color: #000; border-color: #fff; }
   #placeSearch { flex: 1; min-width: 55px; background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(8px); color: #fff; padding: 7px 9px; border-radius: 11px; font-size: 0.75rem; outline: none; -webkit-user-select: text; user-select: text; }
 
+  #top-info-panel { position:fixed; z-index:32; top:51px; left:8px; right:8px; max-width:560px; margin:0 auto; padding:7px 9px; border:1px solid rgba(251,191,36,.48); border-radius:11px; background:rgba(5,10,22,.86); color:var(--text); box-shadow:0 5px 16px rgba(0,0,0,.28); backdrop-filter:blur(9px); -webkit-backdrop-filter:blur(9px); pointer-events:none; }
+  .top-info-heading { color:var(--gold); font-size:.62rem; font-weight:850; letter-spacing:.06em; margin-bottom:5px; text-align:center; }
+  .top-info-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 7px; }
+  .top-info-item { min-width:0; display:flex; align-items:center; justify-content:space-between; gap:5px; padding:3px 5px; border-radius:6px; background:rgba(255,255,255,.055); }
+  .top-info-item span { color:var(--muted); font-size:.59rem; line-height:1.2; }
+  .top-info-item strong { color:#fff; font-size:.68rem; font-weight:850; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .top-info-item.sun strong { color:#fde68a; } .top-info-item.moon strong { color:#bae6fd; }
+  .top-info-item.wide { grid-column:1 / -1; }
+  body.vr-active #top-info-panel { display:none; }
+  @media (max-width:380px) { #top-info-panel { left:5px; right:5px; top:49px; padding:5px 6px; } .top-info-item span { font-size:.55rem; } .top-info-item strong { font-size:.63rem; } }
+
   #tools-drawer { display: none; position: fixed; top: 48px; right: 8px; z-index: 80; width: min(320px, calc(100vw - 16px)); max-height: calc(100dvh - 60px); overflow-y: auto; overscroll-behavior: contain; background: var(--glass-strong); border: 1px solid var(--border); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-radius: 15px; padding: 10px; flex-direction: column; gap: 6px; box-shadow: 0 10px 28px rgba(0,0,0,0.6); }
   #tools-drawer.open { display: flex; }
   /* ÚNICA zona de trabajo: siempre visible debajo del visor cuando VR está activo. */
@@ -151,6 +162,17 @@
   <button id="btn-vr" class="pill" onclick="toggleGroundVR()">👁️ VR</button>
   <button id="btn-drawer" class="pill" onclick="toggleSuiteNavigation()">☰</button>
 </div>
+
+<section id="top-info-panel" aria-label="Información astronómica y entre pines">
+  <div class="top-info-heading">📍 INFORMACIÓN DE ESCENA</div>
+  <div class="top-info-grid">
+    <div class="top-info-item"><span>Distancia entre pines</span><strong id="topinfo-distance">Calculando…</strong></div>
+    <div class="top-info-item"><span>Desnivel Cámara → Escena</span><strong id="topinfo-height-delta">Calculando…</strong></div>
+    <div class="top-info-item sun"><span>☀ Altitud del Sol</span><strong id="topinfo-sun-altitude">Calculando…</strong></div>
+    <div class="top-info-item moon"><span>☾ Altitud de la Luna</span><strong id="topinfo-moon-altitude">Calculando…</strong></div>
+    <div class="top-info-item moon wide"><span>Fase lunar</span><strong id="topinfo-moon-phase">Calculando…</strong></div>
+  </div>
+</section>
 
 <div id="map3d-controller" aria-label="Controles de navegación 3D">
   <div class="map3d-pad">
@@ -2171,6 +2193,7 @@ function renderSuiteModule() {
     makeCard('Desnivel desde Cámara hacia Escena','pins-height-delta');
     makeCard('Altura del Sol desde el pin de Escena','pins-sun-altitude');
     makeCard('Altura de la Luna desde el pin de Escena','pins-moon-altitude');
+    makeCard('Fase lunar e iluminación','pins-moon-phase',true);
     frame.append(grid);
     const note=document.createElement('p');note.className='pins-data-note';note.textContent='El desnivel toma siempre como referencia la altitud del terreno bajo el pin de Cámara: positivo si Escena está más alta y negativo si está más baja. Las alturas de los astros son angulares, respecto al horizonte local en el pin de Escena y para la fecha y hora seleccionadas.';frame.append(note);
   } else {
@@ -2186,19 +2209,17 @@ function formatSignedMetres(value) { return `${value > 0 ? '+' : ''}${value.toFi
 function formatDistanceMetres(value) { return value >= 1000 ? `${(value/1000).toFixed(3)} km` : `${value.toFixed(1)} m`; }
 function formatAltitudeDegrees(value) { return `${value >= 0 ? '+' : ''}${value.toFixed(2)}°`; }
 function updatePinsPanel(force=false) {
-  if (suiteActiveModuleIndex !== 0) return;
-  const dock=document.getElementById('suite-module-dock');
-  if (!dock || !document.body.classList.contains('vr-active')) return;
   const now=Date.now();
   if (!force && now-(updatePinsPanel.lastRun||0)<700) return;
   updatePinsPanel.lastRun=now;
-  const distanceEl=document.getElementById('pins-distance');
-  const deltaEl=document.getElementById('pins-height-delta');
-  const sunEl=document.getElementById('pins-sun-altitude');
-  const moonEl=document.getElementById('pins-moon-altitude');
-  if (!distanceEl || !deltaEl || !sunEl || !moonEl) return;
+  const distanceEls=[document.getElementById('pins-distance'),document.getElementById('topinfo-distance')].filter(Boolean);
+  const deltaEls=[document.getElementById('pins-height-delta'),document.getElementById('topinfo-height-delta')].filter(Boolean);
+  const sunEls=[document.getElementById('pins-sun-altitude'),document.getElementById('topinfo-sun-altitude')].filter(Boolean);
+  const moonEls=[document.getElementById('pins-moon-altitude'),document.getElementById('topinfo-moon-altitude')].filter(Boolean);
+  const phaseEls=[document.getElementById('pins-moon-phase'),document.getElementById('topinfo-moon-phase')].filter(Boolean);
+  if (!distanceEls.length && !deltaEls.length && !sunEls.length && !moonEls.length && !phaseEls.length) return;
   const relation=getGeodesicInfo(camPos.lat,camPos.lon,targetPos.lat,targetPos.lon);
-  distanceEl.textContent=formatDistanceMetres(relation.distM);
+  distanceEls.forEach(el=>el.textContent=formatDistanceMetres(relation.distM));
   let cameraGround=null, sceneGround=null;
   if (map && typeof map.queryTerrainElevation==='function') {
     try { cameraGround=map.queryTerrainElevation([camPos.lon,camPos.lat],{exaggerated:false}); } catch(_) {}
@@ -2206,16 +2227,28 @@ function updatePinsPanel(force=false) {
   }
   if (Number.isFinite(cameraGround) && Number.isFinite(sceneGround)) {
     const delta=sceneGround-cameraGround;
-    deltaEl.textContent=formatSignedMetres(delta);
-    deltaEl.style.color=delta>0.05?'#86efac':delta< -0.05?'#fca5a5':'#fff';
-  } else { deltaEl.textContent='Cargando elevación…'; deltaEl.style.color='#fff'; }
+    deltaEls.forEach(el=>{el.textContent=formatSignedMetres(delta);el.style.color=delta>0.05?'#86efac':delta< -0.05?'#fca5a5':'#fff';});
+  } else { deltaEls.forEach(el=>{el.textContent='Cargando elevación…';el.style.color='#fff';}); }
   const dt=getActiveDateTime();
   const sun=SunCalc.getPosition(dt,targetPos.lat,targetPos.lon);
   const moon=SunCalc.getMoonPosition(dt,targetPos.lat,targetPos.lon);
-  sunEl.textContent=formatAltitudeDegrees(sun.altitude*180/Math.PI);
-  moonEl.textContent=formatAltitudeDegrees(moon.altitude*180/Math.PI);
-  sunEl.style.color=sun.altitude>=0?'#fde68a':'#cbd5e1';
-  moonEl.style.color=moon.altitude>=0?'#bae6fd':'#cbd5e1';
+  const sunText=formatAltitudeDegrees(sun.altitude*180/Math.PI);
+  const moonText=formatAltitudeDegrees(moon.altitude*180/Math.PI);
+  sunEls.forEach(el=>{el.textContent=sunText;el.style.color=sun.altitude>=0?'#fde68a':'#cbd5e1';});
+  moonEls.forEach(el=>{el.textContent=moonText;el.style.color=moon.altitude>=0?'#bae6fd':'#cbd5e1';});
+  const illumination=SunCalc.getMoonIllumination(dt);
+  const phase=((illumination.phase%1)+1)%1;
+  let phaseName;
+  if (phase<0.03 || phase>=0.97) phaseName='Luna nueva';
+  else if (phase<0.22) phaseName='Luna creciente';
+  else if (phase<0.28) phaseName='Cuarto creciente';
+  else if (phase<0.47) phaseName='Gibosa creciente';
+  else if (phase<0.53) phaseName='Luna llena';
+  else if (phase<0.72) phaseName='Gibosa menguante';
+  else if (phase<0.78) phaseName='Cuarto menguante';
+  else phaseName='Luna menguante';
+  const phaseText=`${phaseName} · ${(illumination.fraction*100).toFixed(1)}% iluminada`;
+  phaseEls.forEach(el=>el.textContent=phaseText);
 }
 function showSuiteDock() {
   const dock=document.getElementById('suite-module-dock'); if(!dock) return;
