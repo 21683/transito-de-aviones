@@ -456,6 +456,8 @@ function initUnifiedScene() {
   updateFocalReadout();
 
   map.on('load', () => {
+    // Mantener disponible el DEM también en vista 2D para calcular el desnivel real entre pines.
+    if (map.setTerrain) map.setTerrain({ source: 'dem', exaggeration: 1.0 });
     // Las líneas de planificación se dibujan como capas geográficas de MapLibre,
     // no en un canvas superpuesto: así siguen exactamente la proyección del mapa.
     map.addSource('planning-rays', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -1066,7 +1068,7 @@ function toggleTilt2D3D() {
     document.getElementById('btn-2d3d').classList.remove('active-btn');
     document.getElementById('btn-vr').classList.remove('active-btn');
     document.getElementById('left-trim-wrap').classList.remove('visible');
-    if (map.setTerrain) map.setTerrain(null);
+    if (map.setTerrain) map.setTerrain({ source: 'dem', exaggeration: 1.0 });
     setPlanningLayersVisibility(true);
     map.easeTo({ pitch: 0, bearing: 0, duration: 500 });
   } else {
@@ -1375,7 +1377,7 @@ function toggleGroundVR() {
     setVRInteraction(false);
     if (map.setMaxPitch) map.setMaxPitch(85);
     setPlanningLayersVisibility(true);
-    if (map.setTerrain) map.setTerrain(null);
+    if (map.setTerrain) map.setTerrain({ source: 'dem', exaggeration: 1.0 });
     map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
     map.easeTo({ pitch: 0, bearing: 0, zoom: 15.5, duration: 450 });
     recoverMapAfterVRExit();
@@ -2227,8 +2229,13 @@ function updatePinsPanel(force=false) {
   }
   if (Number.isFinite(cameraGround) && Number.isFinite(sceneGround)) {
     const delta=sceneGround-cameraGround;
+    updatePinsPanel.demWaitSince=0;
     deltaEls.forEach(el=>{el.textContent=formatSignedMetres(delta);el.style.color=delta>0.05?'#86efac':delta< -0.05?'#fca5a5':'#fff';});
-  } else { deltaEls.forEach(el=>{el.textContent='Cargando elevación…';el.style.color='#fff';}); }
+  } else {
+    if (!updatePinsPanel.demWaitSince) updatePinsPanel.demWaitSince=now;
+    const waitingTooLong=now-updatePinsPanel.demWaitSince>20000;
+    deltaEls.forEach(el=>{el.textContent=waitingTooLong?'Elevación no disponible':'Cargando elevación…';el.style.color='#fff';});
+  }
   const dt=getActiveDateTime();
   const sun=SunCalc.getPosition(dt,targetPos.lat,targetPos.lon);
   const moon=SunCalc.getMoonPosition(dt,targetPos.lat,targetPos.lon);
