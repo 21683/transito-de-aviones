@@ -44,12 +44,12 @@
   #overlayCanvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 12; pointer-events: none; }
   /* Visor fotográfico con proporción de sensor full frame: 36 × 24 mm (3:2). */
   body.vr-active #mainMap { opacity: 0; }
-  body.vr-active #overlayCanvas { inset: 68px auto auto 50%; transform: translateX(-50%); width: min(calc(100vw - 20px), calc((100vh - 230px) * 1.5)); height: auto; aspect-ratio: 3 / 2; border: 1px solid rgba(255,255,255,.42); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.42); background: #101b2c; }
+  body.vr-active #overlayCanvas { inset: 68px auto auto 50%; transform: translateX(-50%); width: min(calc(100vw - 20px), calc((100vh - 350px) * 1.5)); height: auto; aspect-ratio: 3 / 2; border: 1px solid rgba(255,255,255,.42); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.42); background: #101b2c; }
   body.vr-active .geo-strip { display: none; }
   body.vr-active #map-context-menu, body.vr-active #polygon-mini-panel { display:none !important; }
   body.vr-active .hud-bottom { bottom: 6px; left: 8px; right: 8px; }
   body.vr-active .bar-card { padding: 6px 8px; }
-  @media (max-height: 480px) { body.vr-active #overlayCanvas { top: 64px; width: min(calc(100vw - 20px), calc((100vh - 185px) * 1.5)); height: auto; aspect-ratio: 3 / 2; } body.vr-active .side-box { top: calc(64px + min(calc((100vw - 20px) / 1.5), calc(100vh - 185px)) - 40px); } body.vr-active .hud-bottom { transform: scale(.88); transform-origin: bottom center; } }
+  @media (max-height: 480px) { body.vr-active #overlayCanvas { top: 64px; width: min(calc(100vw - 20px), calc((100vh - 300px) * 1.5)); height: auto; aspect-ratio: 3 / 2; } body.vr-active .side-box { top: calc(64px + min(calc((100vw - 20px) / 1.5), calc(100vh - 300px)) - 40px); } }
   #mainMap.vr-touch .maplibregl-canvas { touch-action: none; }
 
   .user-gps-dot { width: 16px; height: 16px; background: #2563eb; border: 2.5px solid #ffffff; border-radius: 50%; box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.45), 0 0 12px #3b82f6; animation: gpsPulse 2s infinite; }
@@ -62,26 +62,46 @@
 
   #tools-drawer { display: none; position: fixed; top: 48px; right: 8px; z-index: 80; width: min(320px, calc(100vw - 16px)); max-height: calc(100dvh - 60px); overflow-y: auto; overscroll-behavior: contain; background: var(--glass-strong); border: 1px solid var(--border); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-radius: 15px; padding: 10px; flex-direction: column; gap: 6px; box-shadow: 0 10px 28px rgba(0,0,0,0.6); }
   #tools-drawer.open { display: flex; }
-  /* Un solo carrusel ocupa toda la franja inferior del visor VR. */
-  #suite-module-dock { display:none; position:fixed; z-index:82; left:8px; right:8px; top:calc(68px + min(calc((100vw - 20px) / 1.5), calc(100vh - 230px)) + 12px); bottom:8px; box-sizing:border-box; overflow:hidden; padding:8px 10px 6px; border:1px solid rgba(255,255,255,.28); border-radius:14px; background:rgba(5,10,22,.95); color:var(--text); box-shadow:0 10px 28px rgba(0,0,0,.58); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); flex-direction:column; }
-  body.vr-active #suite-module-dock.open { display:flex; }
-  body.vr-active.suite-dock-open .hud-bottom { display:none; }
-  .suite-carousel-top { flex:0 0 auto; display:flex; align-items:center; justify-content:center; min-height:26px; position:relative; border-bottom:1px solid rgba(255,255,255,.12); }
-  .suite-dock-heading { color:var(--gold); font-size:.73rem; font-weight:800; text-align:center; }
-  .suite-carousel-close { position:absolute; right:0; top:0; width:27px; height:25px; border:1px solid var(--border); border-radius:8px; background:rgba(255,255,255,.1); color:white; }
-  .suite-carousel-nav { flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; height:34px; padding:0 3px; color:var(--muted); font-size:.7rem; font-weight:700; }
-  .suite-carousel-arrow { width:42px; height:30px; border:1px solid var(--border); border-radius:9px; color:#fff; background:rgba(255,255,255,.1); font-size:1.35rem; line-height:1; }
-  .suite-carousel-content { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y; padding:8px 5px 12px; }
-  .suite-carousel-content h2 { font-size:1rem; color:var(--gold); margin:0 0 10px; }
-  .suite-carousel-content p { color:var(--muted); font-size:.78rem; line-height:1.45; margin:7px 0; }
-  .suite-carousel-hint { flex:0 0 auto; text-align:center; color:rgba(220,230,245,.62); font-size:.59rem; padding:4px 0 0; }
+  /* ÚNICA zona de trabajo: siempre visible debajo del visor cuando VR está activo. */
+  #suite-module-dock { display:none; position:fixed; z-index:82; left:0; right:0; top:calc(68px + min(calc((100vw - 20px) / 1.5), calc(100vh - 350px)) + 116px); bottom:0; box-sizing:border-box; overflow:hidden; padding:8px 12px max(10px, env(safe-area-inset-bottom)); border:1px solid rgba(251,191,36,.58); border-radius:10px 10px 0 0; background:rgba(5,10,22,.97); color:var(--text); box-shadow:0 -8px 24px rgba(0,0,0,.4); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); flex-direction:column; touch-action:pan-y; }
+  body.vr-active #suite-module-dock { display:flex; }
+  body.vr-active #btn-drawer { display:none; }
+  body.vr-active #tools-drawer { display:none !important; }
+  body.vr-active .hud-bottom { display:flex; top:calc(68px + min(calc((100vw - 20px) / 1.5), calc(100vh - 350px)) + 7px); bottom:auto; left:8px; right:8px; z-index:84; gap:4px; }
+  body.vr-active .bar-card { padding:4px 7px; border-radius:9px; }
+  body.vr-active .bar-card .row-flex { gap:4px; font-size:.64rem; }
+  body.vr-active #timeTapeWrap { height:30px; }
+  body.vr-active #planDateTime { max-width:190px; font-size:.64rem !important; }
+  @media (max-height:480px) {
+    body.vr-active .hud-bottom { top:calc(64px + min(calc((100vw - 20px) / 1.5), calc(100vh - 300px)) + 7px); }
+    body.vr-active #suite-module-dock { top:calc(64px + min(calc((100vw - 20px) / 1.5), calc(100vh - 300px)) + 112px); }
+    body.vr-active .bar-card { padding:3px 5px; }
+    body.vr-active #timeTapeWrap { height:26px; }
+  }
+  .suite-carousel-top { flex:0 0 auto; display:flex; align-items:center; justify-content:center; min-height:30px; position:relative; border-bottom:1px solid rgba(255,255,255,.12); }
+  .suite-dock-heading { color:var(--gold); font-size:.78rem; font-weight:800; text-align:center; }
+  .suite-carousel-close { display:none; }
+  .suite-carousel-nav { flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; height:40px; padding:0 3px; color:var(--muted); font-size:.76rem; font-weight:700; }
+  .suite-carousel-arrow { width:44px; height:34px; border:1px solid var(--border); border-radius:9px; color:#fff; background:rgba(255,255,255,.1); font-size:1.4rem; line-height:1; }
+  .suite-carousel-content { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y; padding:10px 6px 14px; }
+  .suite-panel-frame { box-sizing:border-box; min-height:100%; border:1px solid rgba(251,191,36,.58); border-radius:10px; padding:12px; background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012)); box-shadow:inset 0 0 0 1px rgba(255,255,255,.035); }
+  .suite-panel-frame h2 { margin:0 0 12px; color:var(--gold); font-size:1rem; }
+  .pins-data-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+  .pins-data-card { min-width:0; border:1px solid rgba(255,255,255,.15); border-radius:9px; padding:10px; background:rgba(255,255,255,.055); }
+  .pins-data-card.wide { grid-column:1 / -1; }
+  .pins-data-label { display:block; color:var(--muted); font-size:.7rem; line-height:1.35; margin-bottom:5px; }
+  .pins-data-value { display:block; color:#fff; font-size:1.12rem; font-weight:800; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .pins-data-note { margin:10px 0 0!important; font-size:.7rem!important; color:var(--muted)!important; line-height:1.4!important; }
+  .suite-carousel-content h2 { font-size:1.1rem; color:var(--gold); margin:0 0 12px; }
+  .suite-carousel-content p { color:var(--muted); font-size:.88rem; line-height:1.5; margin:8px 0; }
+  .suite-carousel-hint { flex:0 0 auto; text-align:center; color:rgba(220,230,245,.62); font-size:.65rem; padding:5px 0 0; }
   @media (max-height:480px) { body.vr-active #suite-module-dock { top:calc(64px + min(calc((100vw - 20px) / 1.5), calc(100vh - 185px)) + 10px); } }
   .drawer-btn { width: 100%; background: rgba(255,255,255,0.08); border: 1px solid var(--border); color: var(--text); padding: 8px 10px; border-radius: 10px; font-size: 0.74rem; font-weight: 700; text-align: left; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
   .drawer-btn.on { border-color: var(--gold); background: rgba(251, 191, 36, 0.22); color: var(--gold); }
 
   .geo-strip { position: fixed; top: 46px; left: 8px; right: 8px; z-index: 25; background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(6px); border-radius: 11px; padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 0.69rem; }
 
-  .side-box { display: none; position: fixed; left: 50%; top: calc(68px + min(calc((100vw - 20px) / 1.5), calc(100vh - 230px)) - 42px); bottom: auto; transform: translateX(-50%); z-index: 31; background: transparent; border: 0; width: auto; height: 32px; flex-direction: row; justify-content: center; align-items: center; gap: 18px; padding: 0; border-radius: 0; pointer-events: none; }
+  .side-box { display: none; position: fixed; left: 50%; top: calc(68px + min(calc((100vw - 20px) / 1.5), calc(100vh - 350px)) - 42px); bottom: auto; transform: translateX(-50%); z-index: 31; background: transparent; border: 0; width: auto; height: 32px; flex-direction: row; justify-content: center; align-items: center; gap: 18px; padding: 0; border-radius: 0; pointer-events: none; }
   .side-box.visible { display: flex; }
   .lateral-nudge { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 0; background: transparent; color: #fff; text-shadow: 0 1px 5px #000, 0 0 8px #000; font-size: 1.65rem; line-height: 1; font-weight: 800; touch-action: manipulation; pointer-events: auto; padding: 0; }
   body.vr-active #lat-shift-val { display: none; }
@@ -160,7 +180,7 @@
 </div>
 
 <section id="suite-module-dock" aria-label="Menú horizontal de trabajo AstroPhoto Suite" aria-live="polite">
-  <div class="suite-carousel-top"><span class="suite-dock-heading">ASTROPHOTO SUITE · ÁREA DE TRABAJO</span><button type="button" class="suite-carousel-close" onclick="closeSuitePanel()" aria-label="Cerrar menú">✕</button></div>
+  <div class="suite-carousel-top"><span class="suite-dock-heading">ASTROPHOTO SUITE · ÁREA DE TRABAJO</span></div>
   <div class="suite-carousel-nav"><button type="button" class="suite-carousel-arrow" onclick="stepSuiteModule(-1)" aria-label="Menú anterior">‹</button><span id="suite-carousel-counter">1 / 10</span><button type="button" class="suite-carousel-arrow" onclick="stepSuiteModule(1)" aria-label="Menú siguiente">›</button></div>
   <div id="suite-carousel-content" class="suite-carousel-content" tabindex="0"></div>
   <div class="suite-carousel-hint">Desliza a izquierda o derecha para cambiar de apartado</div>
@@ -234,7 +254,7 @@ let lateralOffsetMeters = 0;
 let currentTimeMs = Date.now();
 let mapMode = '2d';
 let vrDragState = null, vrDragHandlersInstalled = false;
-let vrBearing = 0, vrPitch = 0, vrPitchMin = 0, vrPitchMax = 0, vrGroundRetryQueued = false;
+let vrBearing = 0, vrPitch = 0, vrPitchMin = 0, vrPitchMax = 0, vrGroundRetryQueued = false, vrAutoAimPending = false, vrAimIdleQueued = false;
 let vrHorizonProfile = [], vrHorizonCacheKey = '', vrHorizonLastCalc = 0, vrHorizonEyeElevation = null;
 let vrHorizonBuildState = null, vrLastCanvasRect = '', vrHorizonRetryAt = 0;
 let vrSkyPathCacheKey='', vrSkyPathCache={sun:[],moon:[]};
@@ -1266,7 +1286,10 @@ function toggleGroundVR() {
     recoverMapAfterVRExit();
   } else {
     mapMode = 'vr';
-    document.body.classList.add('vr-active');
+    document.body.classList.add('vr-active','suite-dock-open');
+    const suiteDock = document.getElementById('suite-module-dock');
+    if (suiteDock) { suiteDock.classList.add('open'); renderSuiteModule(); }
+    const oldToolsDrawer = document.getElementById('tools-drawer'); if (oldToolsDrawer) oldToolsDrawer.classList.remove('open');
     document.getElementById('map3d-controller')?.classList.remove('visible');
     document.getElementById('btn-vr').classList.add('active-btn');
     document.getElementById('btn-2d3d').classList.remove('active-btn');
@@ -1276,8 +1299,9 @@ function toggleGroundVR() {
     setPlanningLayersVisibility(false);
     if (map.setTerrain) map.setTerrain({ source: 'dem', exaggeration: 1.0 });
     vrHorizonProfile=[]; vrHorizonCacheKey=''; vrHorizonLastCalc=0; vrHorizonBuildState=null; vrSkyPathCacheKey='';
+    syncPinsFromMarkers();
     aimCameraAtTarget();
-    requestAnimationFrame(() => { if (map && mapMode === 'vr') { map.resize(); drawVRSkyOverlay(); } });
+    requestAnimationFrame(() => { if (map && mapMode === 'vr') { map.resize(); syncPinsFromMarkers(); aimCameraAtTarget(); drawVRSkyOverlay(); } });
   }
 }
 
@@ -1290,21 +1314,84 @@ function setPlanningLayersVisibility(visible) {
   if (map.getLayer('planning-astro-extension-layer')) map.setLayoutProperty('planning-astro-extension-layer','visibility', visible && extendAstroDirections ? 'visible' : 'none');
 }
 
+function updateVRAimPitchFromScene() {
+  if (!map || mapMode !== 'vr') return false;
+  let cameraGround=null, sceneGround=null;
+  try {
+    cameraGround=map.queryTerrainElevation?.([camPos.lon,camPos.lat],{exaggerated:false});
+    sceneGround=map.queryTerrainElevation?.([targetPos.lon,targetPos.lat],{exaggerated:false});
+  } catch (_) {}
+  if (!Number.isFinite(cameraGround) || !Number.isFinite(sceneGround)) {
+    vrAutoAimPending=true;
+    return false;
+  }
+  const geo=getGeodesicInfo(camPos.lat,camPos.lon,targetPos.lat,targetPos.lon);
+  const apparentAlt=Math.atan2(sceneGround-(cameraGround+1.7),Math.max(0.5,geo.distM))*180/Math.PI;
+  const profileReady=vrHorizonProfile.length>1;
+  const horizonReference=profileReady?getVRViewElevation():0;
+  // Referencia provisional mientras termina de cargarse el perfil DEM; se corrige
+  // automáticamente en cuanto el horizonte real está disponible.
+  vrPitch=apparentAlt-horizonReference;
+  vrPitchMin=vrPitch; vrPitchMax=vrPitch;
+  vrAutoAimPending=!profileReady;
+  return profileReady;
+}
+
+function syncPinsFromMarkers() {
+  // Los marcadores visibles son la referencia final: al entrar en VR se leen
+  // sus coordenadas actuales para no reutilizar las coordenadas iniciales.
+  try {
+    if (camMarker) {
+      const p=camMarker.getLngLat();
+      if (Number.isFinite(p.lat) && Number.isFinite(p.lng)) {
+        camPos={lat:p.lat,lon:p.lng};
+        baseCamPos={lat:p.lat,lon:p.lng};
+      }
+    }
+    if (targetMarker) {
+      const p=targetMarker.getLngLat();
+      if (Number.isFinite(p.lat) && Number.isFinite(p.lng)) targetPos={lat:p.lat,lon:p.lng};
+    }
+  } catch (_) {}
+}
+
 function aimCameraAtTarget() {
   if (!map) return;
+  if (mapMode === 'vr') syncPinsFromMarkers();
   const geo = getGeodesicInfo(camPos.lat, camPos.lon, targetPos.lat, targetPos.lon);
   if (mapMode === 'vr') {
     setVRInteraction(true);
     if (map.setMaxPitch) map.setMaxPitch(85);
+    // El rumbo se calcula SIEMPRE desde las coordenadas actuales de cámara a escena.
     vrBearing = geo.az;
-    // El eje óptico queda nivelado; el perfil del terreno define el horizonte visible.
-    vrPitch = 0; vrPitchMin = 0; vrPitchMax = 0;
-    // El perfil DEM se conserva al mover el encuadre lateralmente: está anclado
-    // al pin base y no necesita recalcularse por cada toque de las flechas.
+    vrSkyPathCacheKey='';
+    // Apuntar también en vertical al pin de escena, usando cotas DEM y altura ocular.
+    // Si las teselas aún no han llegado, se reintentará cuando el perfil de horizonte esté listo.
+    vrAutoAimPending = true;
+    updateVRAimPitchFromScene();
     setPlanningLayersVisibility(false);
     if (map.setTerrain) map.setTerrain({source:'dem', exaggeration:1.0});
     buildingsCacheKey = '';
     applyVRFreeCamera();
+    // MapLibre puede conservar durante un instante teselas del centro anterior.
+    // Al quedar el mapa inactivo, reafirmamos el rumbo y el perfil del nuevo origen.
+    if (!vrAimIdleQueued) {
+      vrAimIdleQueued=true;
+      map.once('idle', () => {
+        vrAimIdleQueued=false;
+        if (mapMode!=='vr') return;
+        const beforeKey=vrHorizonCacheKey;
+        const expectedKey=[baseCamPos.lat.toFixed(5),baseCamPos.lon.toFixed(5)].join('|');
+        if (beforeKey!==expectedKey) {
+          vrHorizonProfile=[]; vrHorizonCacheKey=''; vrHorizonLastCalc=0; vrHorizonBuildState=null;
+        }
+        const current=getGeodesicInfo(camPos.lat,camPos.lon,targetPos.lat,targetPos.lon);
+        vrBearing=current.az;
+        vrAutoAimPending=true;
+        updateVRAimPitchFromScene();
+        drawVRSkyOverlay();
+      });
+    }
   } else {
     const zoomEq = Math.max(14, Math.min(18.8, 16.6 + Math.log2(54 / getHorizontalFOVDeg(currentFocal))));
     map.easeTo({center:[camPos.lon,camPos.lat],bearing:geo.az,pitch:0,zoom:zoomEq,duration:350});
@@ -1514,6 +1601,7 @@ function drawTimeTape() {
 }
 
 function updatePlannerAll() {
+  updatePinsPanel(true);
   const dt = getActiveDateTime();
   const yyyy = dt.getFullYear(), mm = String(dt.getMonth() + 1).padStart(2, '0'), dd = String(dt.getDate()).padStart(2, '0');
   const hh = String(dt.getHours()).padStart(2, '0'), mi = String(dt.getMinutes()).padStart(2, '0');
@@ -1645,7 +1733,7 @@ function refreshPlanningLines(force = false) {
 function angularProject(azDeg, altDeg, width, height) {
   const yaw=((azDeg-vrBearing+540)%360)-180;
   const viewEl=getVRViewElevation(); // Referencia auto-nivelada a la mediana del horizonte visible.
-  const pitch=altDeg-viewEl;
+  const pitch=altDeg-viewEl-vrPitch;
   const hfov=getHorizontalFOVDeg(currentFocal)*Math.PI/180;
   const vfov=getVerticalFOVDeg(currentFocal)*Math.PI/180;
   const fx=(width/2)/Math.tan(hfov/2), fy=(height/2)/Math.tan(vfov/2);
@@ -1879,6 +1967,7 @@ function drawVRSkyOverlay() {
   const width=rect.width,height=rect.height;
   ctx.clearRect(0,0,width,height);
   const horizonReady=drawVRGroundHorizon(ctx,width,height);
+  if(vrAutoAimPending) updateVRAimPitchFromScene();
   const dt=getActiveDateTime();
   drawUserPolygonsInVR(ctx,width,height);
   drawSceneAimMarker(ctx,width,height);
@@ -1919,6 +2008,7 @@ function drawVRSkyOverlay() {
 }
 function renderUnifiedOverlayLoop() {
   requestAnimationFrame(renderUnifiedOverlayLoop);
+  updatePinsPanel(false);
   const cv=document.getElementById('overlayCanvas');
   if(cv){
     cv.style.display=mapMode==='vr'?'block':'none';
@@ -1955,12 +2045,60 @@ function renderSuiteModule() {
   const counter = document.getElementById('suite-carousel-counter');
   if (!module || !content) return;
   content.replaceChildren();
-  const heading=document.createElement('h2'); heading.textContent=module.title;
-  const description=document.createElement('p'); description.textContent=module.text;
-  const status=document.createElement('p'); status.textContent='Este es el espacio de trabajo de este apartado. Su desarrollo se realizará aquí, de forma independiente de los demás.';
-  content.append(heading,description,status); content.scrollTop=0;
+  const frame=document.createElement('section'); frame.className='suite-panel-frame';
+  const heading=document.createElement('h2'); heading.textContent=module.title; frame.append(heading);
+  if (key === 'panel_pines') {
+    const grid=document.createElement('div'); grid.className='pins-data-grid';
+    const makeCard=(label,id,wide=false)=>{const card=document.createElement('div');card.className='pins-data-card'+(wide?' wide':'');const l=document.createElement('span');l.className='pins-data-label';l.textContent=label;const v=document.createElement('strong');v.className='pins-data-value';v.id=id;v.textContent='Calculando…';card.append(l,v);grid.append(card);};
+    makeCard('Distancia horizontal entre Cámara y Escena','pins-distance');
+    makeCard('Desnivel desde Cámara hacia Escena','pins-height-delta');
+    makeCard('Altura del Sol desde el pin de Escena','pins-sun-altitude');
+    makeCard('Altura de la Luna desde el pin de Escena','pins-moon-altitude');
+    frame.append(grid);
+    const note=document.createElement('p');note.className='pins-data-note';note.textContent='El desnivel toma siempre como referencia la altitud del terreno bajo el pin de Cámara: positivo si Escena está más alta y negativo si está más baja. Las alturas de los astros son angulares, respecto al horizonte local en el pin de Escena y para la fecha y hora seleccionadas.';frame.append(note);
+  } else {
+    const description=document.createElement('p'); description.textContent=module.text; frame.append(description);
+    const status=document.createElement('p'); status.textContent='Este es el espacio de trabajo de este apartado. Su desarrollo se realizará aquí, de forma independiente de los demás.'; frame.append(status);
+  }
+  content.append(frame); content.scrollTop=0;
   if(counter) counter.textContent=`${suiteActiveModuleIndex+1} / ${SUITE_MODULE_ORDER.length}`;
   const dock=document.getElementById('suite-module-dock'); if(dock) dock.dataset.activeModule=key;
+  updatePinsPanel(true);
+}
+function formatSignedMetres(value) { return `${value > 0 ? '+' : ''}${value.toFixed(1)} m`; }
+function formatDistanceMetres(value) { return value >= 1000 ? `${(value/1000).toFixed(3)} km` : `${value.toFixed(1)} m`; }
+function formatAltitudeDegrees(value) { return `${value >= 0 ? '+' : ''}${value.toFixed(2)}°`; }
+function updatePinsPanel(force=false) {
+  if (suiteActiveModuleIndex !== 0) return;
+  const dock=document.getElementById('suite-module-dock');
+  if (!dock || !document.body.classList.contains('vr-active')) return;
+  const now=Date.now();
+  if (!force && now-(updatePinsPanel.lastRun||0)<700) return;
+  updatePinsPanel.lastRun=now;
+  const distanceEl=document.getElementById('pins-distance');
+  const deltaEl=document.getElementById('pins-height-delta');
+  const sunEl=document.getElementById('pins-sun-altitude');
+  const moonEl=document.getElementById('pins-moon-altitude');
+  if (!distanceEl || !deltaEl || !sunEl || !moonEl) return;
+  const relation=getGeodesicInfo(camPos.lat,camPos.lon,targetPos.lat,targetPos.lon);
+  distanceEl.textContent=formatDistanceMetres(relation.distM);
+  let cameraGround=null, sceneGround=null;
+  if (map && typeof map.queryTerrainElevation==='function') {
+    try { cameraGround=map.queryTerrainElevation([camPos.lon,camPos.lat],{exaggerated:false}); } catch(_) {}
+    try { sceneGround=map.queryTerrainElevation([targetPos.lon,targetPos.lat],{exaggerated:false}); } catch(_) {}
+  }
+  if (Number.isFinite(cameraGround) && Number.isFinite(sceneGround)) {
+    const delta=sceneGround-cameraGround;
+    deltaEl.textContent=formatSignedMetres(delta);
+    deltaEl.style.color=delta>0.05?'#86efac':delta< -0.05?'#fca5a5':'#fff';
+  } else { deltaEl.textContent='Cargando elevación…'; deltaEl.style.color='#fff'; }
+  const dt=getActiveDateTime();
+  const sun=SunCalc.getPosition(dt,targetPos.lat,targetPos.lon);
+  const moon=SunCalc.getMoonPosition(dt,targetPos.lat,targetPos.lon);
+  sunEl.textContent=formatAltitudeDegrees(sun.altitude*180/Math.PI);
+  moonEl.textContent=formatAltitudeDegrees(moon.altitude*180/Math.PI);
+  sunEl.style.color=sun.altitude>=0?'#fde68a':'#cbd5e1';
+  moonEl.style.color=moon.altitude>=0?'#bae6fd':'#cbd5e1';
 }
 function showSuiteDock() {
   const dock=document.getElementById('suite-module-dock'); if(!dock) return;
@@ -1972,10 +2110,9 @@ function openGeneralToolsFromDock() {
   document.body.classList.remove('suite-dock-open'); toggleToolsDrawer();
 }
 function toggleSuiteNavigation() {
-  if(!document.body.classList.contains('vr-active')) { toggleToolsDrawer(); return; }
-  const dock=document.getElementById('suite-module-dock'); if(!dock) return;
-  if(dock.classList.contains('open')) { dock.classList.remove('open'); document.body.classList.remove('suite-dock-open'); }
-  else showSuiteDock();
+  // En el mapa abre las herramientas generales; en VR la zona de trabajo
+  // permanece fija y visible debajo del visor, sin desplegables adicionales.
+  if(!document.body.classList.contains('vr-active')) toggleToolsDrawer();
 }
 function openSuitePanel(moduleId) {
   const index=SUITE_MODULE_ORDER.indexOf(moduleId); if(index<0) return;
@@ -1986,11 +2123,11 @@ function stepSuiteModule(direction) {
   renderSuiteModule();
 }
 function closeSuitePanel() {
-  const dock=document.getElementById('suite-module-dock'); if(dock) dock.classList.remove('open');
-  document.body.classList.remove('suite-dock-open');
+  // La zona inferior es parte fija del visor VR y no se cierra.
+  if (mapMode === 'vr') { showSuiteDock(); }
 }
 (function installSuiteHorizontalSwipe() {
-  const content=document.getElementById('suite-carousel-content'); if(!content) return;
+  const content=document.getElementById('suite-module-dock'); if(!content) return;
   let sx=0,sy=0,tracking=false;
   content.addEventListener('pointerdown',e=>{ if(e.pointerType==='mouse'&&e.button!==0)return; sx=e.clientX; sy=e.clientY; tracking=true; },{passive:true});
   content.addEventListener('pointerup',e=>{ if(!tracking)return; tracking=false; const dx=e.clientX-sx,dy=e.clientY-sy; if(Math.abs(dx)>=55&&Math.abs(dx)>Math.abs(dy)*1.25)stepSuiteModule(dx<0?1:-1); },{passive:true});
