@@ -62,6 +62,19 @@
 
   #tools-drawer { display: none; position: fixed; top: 48px; right: 8px; z-index: 40; width: 255px; background: var(--glass-strong); border: 1px solid var(--border); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-radius: 15px; padding: 10px; flex-direction: column; gap: 6px; box-shadow: 0 10px 28px rgba(0,0,0,0.6); }
   #tools-drawer.open { display: flex; }
+  #tools-drawer { max-height:calc(100vh - 60px); overflow-y:auto; overscroll-behavior:contain; }
+  .module-nav-title { margin:7px 2px 3px; padding-top:8px; border-top:1px solid var(--border); color:var(--gold); font-size:.66rem; font-weight:800; letter-spacing:.04em; }
+  .module-nav-btn { width:100%; min-height:36px; display:flex; align-items:center; gap:8px; padding:7px 9px; border:1px solid var(--border); border-radius:9px; background:rgba(255,255,255,.065); color:var(--text); text-align:left; font-size:.72rem; font-weight:700; cursor:pointer; }
+  .module-nav-btn:active { background:rgba(251,191,36,.18); }
+  .suite-module-panel { display:none; position:fixed; z-index:52; top:54px; right:8px; width:min(330px,calc(100vw - 16px)); max-height:calc(100vh - 68px); overflow-y:auto; overscroll-behavior:contain; padding:12px; border:1px solid var(--border); border-radius:14px; background:var(--glass-strong); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); box-shadow:0 12px 32px rgba(0,0,0,.62); color:var(--text); }
+  .suite-module-panel.open { display:block; }
+  .suite-module-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:9px; }
+  .suite-module-head strong { color:var(--gold); font-size:.88rem; }
+  .suite-module-close { border:1px solid var(--border); border-radius:8px; padding:4px 8px; background:rgba(255,255,255,.1); color:#fff; font-weight:800; }
+  .suite-module-copy { color:var(--muted); font-size:.7rem; line-height:1.45; }
+  .suite-module-option { display:flex; align-items:center; gap:8px; padding:7px 0; border-top:1px solid rgba(255,255,255,.09); font-size:.73rem; }
+  .suite-module-option input { accent-color:var(--gold); }
+  .suite-module-status { margin-top:8px; padding:8px; border-radius:8px; background:rgba(255,255,255,.06); color:#cbd5e1; font-size:.68rem; line-height:1.4; }
   .drawer-btn { width: 100%; background: rgba(255,255,255,0.08); border: 1px solid var(--border); color: var(--text); padding: 8px 10px; border-radius: 10px; font-size: 0.74rem; font-weight: 700; text-align: left; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
   .drawer-btn.on { border-color: var(--gold); background: rgba(251, 191, 36, 0.22); color: var(--gold); }
 
@@ -141,10 +154,58 @@
   <button id="btn-raymode" class="drawer-btn" onclick="toggleConeMode()"><span>📐 Cono Óptico Real (0.53°)</span><span id="cone-state">OFF</span></button>
   <button class="drawer-btn" onclick="aimCameraAtTarget()"><span>🎯 Apuntar VR a Escena</span><span>🧭</span></button>
   <button id="btn-astro-extension" class="drawer-btn" onclick="toggleAstroExtensions()"><span>☀️🌙 Extender rayos discontinuos (hora elegida)</span><span id="astro-extension-state">OFF</span></button>
-  <button id="btn-milky-way" class="drawer-btn" onclick="toggleMilkyWay()"><span>🌌 Mostrar Vía Láctea en VR</span><span id="milky-way-state">OFF</span></button>
+  <div class="module-nav-title">PANELES DE PLANIFICACIÓN · MÓDULOS INDEPENDIENTES</div>
+  <button class="module-nav-btn" onclick="openSuiteModule('pines')">📍 1. Información entre pines</button>
+  <button class="module-nav-btn" onclick="openSuiteModule('fotografia')">🌅 2. Horas fotográficas</button>
+  <button class="module-nav-btn" onclick="openSuiteModule('solyluna')">☀️🌙 3. Buscador Sol y Luna</button>
+  <button class="module-nav-btn" onclick="openSuiteModule('vialactea')">🌌 4. Vía Láctea y Polar</button>
+  <button class="module-nav-btn" onclick="openSuiteModule('objetos')">🔭 5. Objetos celestes</button>
+  <button class="module-nav-btn" onclick="openSuiteModule('meteoros')">☄️ 6. Lluvias de meteoros</button>
+  <button class="module-nav-btn" onclick="openSuiteModule('eclipses')">🌘 7. Eclipses solares y lunares</button>
+  <div class="suite-module-copy">Cada panel tiene su propio contenedor, controles y estado. Se desarrollan y mantienen por separado.</div>
 </div>
 
-<div id="map-context-menu">
+
+
+<div id="suite-panel-pines" class="suite-module-panel" data-suite-module="pines">
+  <div class="suite-module-head"><strong>📍 Información entre pines</strong><button class="suite-module-close" onclick="closeSuiteModule('pines')">✕</button></div>
+  <div class="suite-module-copy">Módulo independiente 1. Aquí reuniremos distancia, desnivel, azimuts y alturas aparentes entre Cámara y Escena. Se conectará mediante lectura de los datos compartidos, sin modificar la lógica de los pines.</div>
+  <div class="suite-module-status">Pendiente de implementación funcional.</div>
+</div>
+<div id="suite-panel-fotografia" class="suite-module-panel" data-suite-module="fotografia">
+  <div class="suite-module-head"><strong>🌅 Horas fotográficas</strong><button class="suite-module-close" onclick="closeSuiteModule('fotografia')">✕</button></div>
+  <div class="suite-module-copy">Módulo independiente 2. Contendrá hora dorada, hora azul, amanecer, ocaso y crepúsculos civil, náutico y astronómico para la fecha y ubicación elegidas.</div>
+  <div class="suite-module-status">Pendiente de implementación funcional.</div>
+</div>
+<div id="suite-panel-solyluna" class="suite-module-panel" data-suite-module="solyluna">
+  <div class="suite-module-head"><strong>☀️🌙 Buscador Sol y Luna</strong><button class="suite-module-close" onclick="closeSuiteModule('solyluna')">✕</button></div>
+  <div class="suite-module-copy">Módulo independiente 3. Buscador de fecha, hora, azimut, altura y alineaciones del Sol y la Luna con la escena y los hitos.</div>
+  <div class="suite-module-status">Pendiente de implementación funcional.</div>
+</div>
+<div id="suite-panel-vialactea" class="suite-module-panel" data-suite-module="vialactea">
+  <div class="suite-module-head"><strong>🌌 Vía Láctea y Polar</strong><button class="suite-module-close" onclick="closeSuiteModule('vialactea')">✕</button></div>
+  <div class="suite-module-copy">Representación celeste calculada para la fecha, hora y posición de la cámara. Al activar este panel, la banda galáctica y Polaris se proyectan en el visor VR y quedan ocultas por el horizonte del terreno.</div>
+  <label class="suite-module-option"><input id="mw-show-band" type="checkbox" checked onchange="setMilkyWayOption('band',this.checked)"> Mostrar banda de la Vía Láctea</label>
+  <label class="suite-module-option"><input id="mw-show-center" type="checkbox" checked onchange="setMilkyWayOption('center',this.checked)"> Marcar centro galáctico</label>
+  <label class="suite-module-option"><input id="mw-show-polaris" type="checkbox" checked onchange="setMilkyWayOption('polaris',this.checked)"> Mostrar estrella Polar</label>
+  <div id="mw-panel-status" class="suite-module-status">Selecciona este panel y activa el visor VR para ver la representación sobre el horizonte real del DEM.</div>
+</div>
+<div id="suite-panel-objetos" class="suite-module-panel" data-suite-module="objetos">
+  <div class="suite-module-head"><strong>🔭 Objetos celestes</strong><button class="suite-module-close" onclick="closeSuiteModule('objetos')">✕</button></div>
+  <div class="suite-module-copy">Módulo independiente 5. Buscador de estrellas, planetas, nebulosas, galaxias, cúmulos y cometas con efemérides y posiciones horizontales.</div>
+  <div class="suite-module-status">Pendiente de implementación funcional.</div>
+</div>
+<div id="suite-panel-meteoros" class="suite-module-panel" data-suite-module="meteoros">
+  <div class="suite-module-head"><strong>☄️ Lluvias de meteoros</strong><button class="suite-module-close" onclick="closeSuiteModule('meteoros')">✕</button></div>
+  <div class="suite-module-copy">Módulo independiente 6. Planificador de lluvias, actividad, máximo, radiante y condiciones de observación.</div>
+  <div class="suite-module-status">Pendiente de implementación funcional.</div>
+</div>
+<div id="suite-panel-eclipses" class="suite-module-panel" data-suite-module="eclipses">
+  <div class="suite-module-head"><strong>🌘 Eclipses solares y lunares</strong><button class="suite-module-close" onclick="closeSuiteModule('eclipses')">✕</button></div>
+  <div class="suite-module-copy">Módulo independiente 7. Búsqueda de eclipses, circunstancias locales, horarios y alineación con el paisaje.</div>
+  <div class="suite-module-status">Pendiente de implementación funcional.</div>
+</div>
+\n<div id="map-context-menu">
   <button class="drawer-btn" onclick="placeScenePinFromMenu()"><span>🎯 Colocar pin de escena aquí</span><span>＋</span></button>
   <button class="drawer-btn" onclick="openPolygonMiniPanel()"><span>⬟ Crear / gestionar polígono</span><span>＋</span></button>
   <button class="drawer-btn" onclick="closeMapContextMenu()"><span>Cerrar menú</span></button>
@@ -1120,82 +1181,9 @@ function drawPhotographicSky(ctx,width,height,dt) {
   ctx.fillText(`${palette.name} · SOL ${altitude>=0?'+':''}${altitude.toFixed(1)}°`,10,16);ctx.restore();
 }
 
-let milkyWayEnabled = false;
-function toggleMilkyWay() {
-  milkyWayEnabled = !milkyWayEnabled;
-  const btn=document.getElementById('btn-milky-way');
-  const state=document.getElementById('milky-way-state');
-  if(btn) btn.classList.toggle('on',milkyWayEnabled);
-  if(state) state.textContent=milkyWayEnabled?'ON':'OFF';
-  if(map && map.triggerRepaint) map.triggerRepaint();
-}
-
-// Rotación ICRS/J2000: coordenadas galácticas -> ecuatoriales.
-function galacticToEquatorial(lDeg,bDeg) {
-  const r=Math.PI/180,l=lDeg*r,b=bDeg*r;
-  const xg=Math.cos(b)*Math.cos(l), yg=Math.cos(b)*Math.sin(l), zg=Math.sin(b);
-  // Transpuesta de la matriz ICRS -> Galactic (IAU).
-  const x=-0.0548755604*xg+0.4941094279*yg-0.8676661490*zg;
-  const y=-0.8734370902*xg-0.4448296300*yg-0.1980763734*zg;
-  const z=-0.4838350155*xg+0.7469822445*yg+0.4559837762*zg;
-  return {ra:((Math.atan2(y,x)*180/Math.PI+360)%360)/15,dec:Math.asin(Math.max(-1,Math.min(1,z)))*180/Math.PI};
-}
-const MILKY_WAY_BANDS=[{b:7.5,a:.075,c:'#91a9d8'},{b:4.2,a:.13,c:'#b7c8e8'},{b:1.7,a:.20,c:'#e0e8f7'}].map(band=>({
-  ...band, upper:Array.from({length:121},(_,i)=>galacticToEquatorial(i*3,band.b)),
-  lower:Array.from({length:121},(_,i)=>galacticToEquatorial(i*3,-band.b))
-}));
-const GALACTIC_CENTER_EQ=galacticToEquatorial(0,0);
-function drawMilkyWay(ctx,width,height,dt) {
-  if(!milkyWayEnabled) return;
-  const lat=camPos.lat,lon=camPos.lon;
-  // Las coordenadas ecuatoriales se precalculan una sola vez; cada fotograma
-  // solo actualiza la conversión horizontal para fecha, hora y ubicación.
-  const project=eq=>{
-    const h=raDecToHorizontal(dt,eq.ra,eq.dec,lat,lon);
-    return angularProject(h.az,h.el,width,height);
-  };
-  ctx.save();
-  for(const band of MILKY_WAY_BANDS){
-    const upper=band.upper.map(project),lower=band.lower.map(project);
-    // Se dibujan solo tramos dentro del hemisferio frontal; el relieve se pinta
-    // después y tapa físicamente la banda cuando queda detrás de montañas.
-    let run=[];
-    const flush=()=>{
-      if(run.length>=4){
-        ctx.beginPath();ctx.moveTo(run[0].x,run[0].y);
-        for(let i=1;i<run.length;i++)ctx.lineTo(run[i].x,run[i].y);
-        for(let i=run.length-1;i>=0;i--)ctx.lineTo(run[i].lx,run[i].ly);
-        ctx.closePath();ctx.fillStyle=band.c;ctx.globalAlpha=band.a;ctx.fill();
-      }
-      run=[];
-    };
-    for(let i=0;i<upper.length;i++){
-      const u=upper[i],d=lower[i];
-      if(u&&d&&u.x>-width*.15&&u.x<width*1.15&&d.x>-width*.15&&d.x<width*1.15){run.push({x:u.x,y:u.y,lx:d.x,ly:d.y});}
-      else flush();
-    }
-    flush();
-  }
-  // Núcleo galáctico: posición real del centro de la Vía Láctea (l=0°, b=0°).
-  const gh=raDecToHorizontal(dt,GALACTIC_CENTER_EQ.ra,GALACTIC_CENTER_EQ.dec,lat,lon);
-  if(gh.el>getVRHorizonAltitude(gh.az)){
-    const q=angularProject(gh.az,gh.el,width,height);
-    if(q&&q.x>=0&&q.x<=width&&q.y>=0&&q.y<=height){
-      const glow=ctx.createRadialGradient(q.x,q.y,1,q.x,q.y,Math.max(14,width*.055));
-      glow.addColorStop(0,'rgba(255,226,180,.28)');glow.addColorStop(1,'rgba(255,226,180,0)');
-      ctx.globalAlpha=1;ctx.fillStyle=glow;ctx.fillRect(q.x-width*.06,q.y-width*.06,width*.12,width*.12);
-      ctx.fillStyle='rgba(255,238,205,.95)';ctx.font='600 10px system-ui';ctx.textAlign='left';
-      ctx.fillText('CENTRO GALÁCTICO',q.x+7,q.y-7);
-    }
-  }
-  ctx.restore();
-}
-
 function drawVRGroundHorizon(ctx,width,height) {
-  const activeDate=getActiveDateTime();
-  drawPhotographicSky(ctx,width,height,activeDate);
+  drawPhotographicSky(ctx,width,height,getActiveDateTime());
   buildVRHorizonProfile();
-  if(vrHorizonProfile.length>1) drawMilkyWay(ctx,width,height,activeDate);
   if(vrHorizonProfile.length<2) {
     ctx.save();ctx.fillStyle='rgba(255,255,255,.78)';ctx.font='600 11px system-ui';ctx.textAlign='center';
     ctx.fillText('CARGANDO RELIEVE DEL TERRENO…',width/2,height-18);ctx.restore();
@@ -1929,6 +1917,9 @@ function drawVRSkyOverlay() {
   ctx.clearRect(0,0,width,height);
   const horizonReady=drawVRGroundHorizon(ctx,width,height);
   const dt=getActiveDateTime();
+  // Módulo aislado: la Vía Láctea se dibuja sobre el cielo ya pintado,
+  // recortada por el perfil DEM; después se dibujan hitos y astros existentes.
+  if (typeof drawSuiteMilkyWayVR === 'function') drawSuiteMilkyWayVR(ctx,width,height,dt);
   drawUserPolygonsInVR(ctx,width,height);
   drawSceneAimMarker(ctx,width,height);
   ctx.save();
@@ -1983,5 +1974,151 @@ function renderUnifiedOverlayLoop() {
 }
 
 </script>
+
+<script>
+/* ============================================================
+   ASTROPHOTO SUITE · MÓDULOS INDEPENDIENTES
+   Este bloque solo administra los paneles nuevos. No reemplaza
+   ni redefine los controladores de mapa, pines, DEM o astros.
+   ============================================================ */
+const suiteModuleState = {
+  active: null,
+  vialactea: { active:false, band:true, center:true, polaris:true }
+};
+
+function openSuiteModule(name) {
+  const valid = ['pines','fotografia','solyluna','vialactea','objetos','meteoros','eclipses'];
+  if (!valid.includes(name)) return;
+  document.querySelectorAll('.suite-module-panel').forEach(el => el.classList.remove('open'));
+  document.getElementById('tools-drawer')?.classList.remove('open');
+  suiteModuleState.active = name;
+  if (name === 'vialactea') {
+    suiteModuleState.vialactea.active = true;
+    const band=document.getElementById('mw-show-band');
+    const center=document.getElementById('mw-show-center');
+    const polaris=document.getElementById('mw-show-polaris');
+    if(band) band.checked=suiteModuleState.vialactea.band;
+    if(center) center.checked=suiteModuleState.vialactea.center;
+    if(polaris) polaris.checked=suiteModuleState.vialactea.polaris;
+    const status=document.getElementById('mw-panel-status');
+    if(status) status.textContent = mapMode === 'vr'
+      ? 'Vía Láctea activada en el visor VR. Su posición sigue la fecha, hora, cámara y orientación.'
+      : 'Vía Láctea activada. Entra en VR para verla proyectada sobre el horizonte DEM.';
+  } else {
+    suiteModuleState.vialactea.active = false;
+  }
+  document.getElementById('suite-panel-'+name)?.classList.add('open');
+  if (map && map.triggerRepaint) map.triggerRepaint();
+}
+function closeSuiteModule(name) {
+  document.getElementById('suite-panel-'+name)?.classList.remove('open');
+  if (suiteModuleState.active === name) suiteModuleState.active = null;
+  if (name === 'vialactea') suiteModuleState.vialactea.active = false;
+  if (map && map.triggerRepaint) map.triggerRepaint();
+}
+function setMilkyWayOption(option, enabled) {
+  if (!['band','center','polaris'].includes(option)) return;
+  suiteModuleState.vialactea[option] = !!enabled;
+  if (map && map.triggerRepaint) map.triggerRepaint();
+}
+
+/* Transformación ICRS/J2000 desde coordenadas galácticas.
+   Matriz ICRS -> Galactic de la definición astronómica estándar,
+   aplicada transpuesta para obtener Galactic -> ICRS. */
+const suiteGalToIcrs = [
+  [-0.0548755604,  0.4941094279, -0.8676661490],
+  [-0.8734370902, -0.4448296300, -0.1980763734],
+  [-0.4838350155,  0.7469822445,  0.4559837762]
+];
+function suiteGalacticToEquatorial(lDeg,bDeg) {
+  const r=Math.PI/180, l=lDeg*r, b=bDeg*r;
+  const gx=Math.cos(b)*Math.cos(l), gy=Math.cos(b)*Math.sin(l), gz=Math.sin(b);
+  const x=suiteGalToIcrs[0][0]*gx+suiteGalToIcrs[0][1]*gy+suiteGalToIcrs[0][2]*gz;
+  const y=suiteGalToIcrs[1][0]*gx+suiteGalToIcrs[1][1]*gy+suiteGalToIcrs[1][2]*gz;
+  const z=suiteGalToIcrs[2][0]*gx+suiteGalToIcrs[2][1]*gy+suiteGalToIcrs[2][2]*gz;
+  return {ra:((Math.atan2(y,x)/r)+360)%360/15, dec:Math.asin(Math.max(-1,Math.min(1,z)))/r};
+}
+const suiteMilkyWayTracks = [-5,0,5].map(b => {
+  const pts=[];
+  for(let l=0;l<=360;l+=4) pts.push(suiteGalacticToEquatorial(l,b));
+  return {b,pts};
+});
+const suiteGalacticCenter = {ra:17.7611,dec:-28.9362};
+const suitePolaris = {ra:2.5303,dec:89.2641};
+
+function suiteDrawSkyClip(ctx,width,height) {
+  const hfov=getHorizontalFOVDeg(currentFocal)*Math.PI/180;
+  const fx=(width/2)/Math.tan(hfov/2);
+  const step=Math.max(1.5,Math.min(3,width/500));
+  const points=[];
+  for(let x=0;x<=width;x+=step) {
+    const yaw=Math.atan((x-width/2)/fx)*180/Math.PI;
+    const az=(vrBearing+yaw+360)%360;
+    const alt=getVRHorizonAltitude(az);
+    const q=angularProject(az,alt,width,height);
+    if(q && Number.isFinite(q.y)) points.push({x,y:q.y});
+  }
+  if(points.length<2) return false;
+  ctx.beginPath();
+  ctx.moveTo(0,0);ctx.lineTo(width,0);
+  for(let i=points.length-1;i>=0;i--) ctx.lineTo(points[i].x,points[i].y);
+  ctx.lineTo(0,0);ctx.closePath();
+  ctx.clip();
+  return true;
+}
+function suiteDrawGalacticTrack(ctx,track,date,width,height,alpha,stroke,widthPx) {
+  ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle=stroke;ctx.lineWidth=widthPx;
+  ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();
+  let active=false,lastX=null;
+  for(const eq of track.pts) {
+    const hor=raDecToHorizontal(date,eq.ra,eq.dec,camPos.lat,camPos.lon);
+    const q=angularProject(hor.az,hor.el,width,height);
+    const valid=q && q.x>=-width*.5 && q.x<=width*1.5 && q.y>=-height*1.5 && q.y<=height*1.5;
+    if(!valid || (active && Math.abs(q.x-lastX)>width*.65)) {
+      if(active) ctx.stroke();
+      ctx.beginPath();active=false;lastX=null;
+      if(!valid) continue;
+    }
+    if(!active){ctx.moveTo(q.x,q.y);active=true;} else ctx.lineTo(q.x,q.y);
+    lastX=q.x;
+  }
+  if(active)ctx.stroke();
+  ctx.restore();
+}
+function suiteDrawGalacticMarker(ctx,date,coord,label,color,width,height) {
+  const p=raDecToHorizontal(date,coord.ra,coord.dec,camPos.lat,camPos.lon);
+  if(p.el<=getVRHorizonAltitude(p.az)) return;
+  const q=angularProject(p.az,p.el,width,height);
+  if(!q||!q.inside) return;
+  ctx.save();
+  ctx.shadowColor=color;ctx.shadowBlur=12;ctx.fillStyle=color;
+  ctx.beginPath();ctx.arc(q.x,q.y,3.3,0,Math.PI*2);ctx.fill();
+  ctx.shadowBlur=0;ctx.strokeStyle=color;ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(q.x-8,q.y);ctx.lineTo(q.x+8,q.y);ctx.moveTo(q.x,q.y-8);ctx.lineTo(q.x,q.y+8);ctx.stroke();
+  ctx.font='700 10px system-ui';ctx.textAlign='left';ctx.fillStyle='#fff';
+  ctx.shadowColor='rgba(0,0,0,.95)';ctx.shadowBlur=4;ctx.fillText(label,q.x+10,q.y-7);
+  ctx.restore();
+}
+function drawSuiteMilkyWayVR(ctx,width,height,date) {
+  const state=suiteModuleState.vialactea;
+  if(!state.active || mapMode!=='vr' || !camPos || !Number.isFinite(camPos.lat) || !Number.isFinite(camPos.lon)) return;
+  ctx.save();
+  if(!suiteDrawSkyClip(ctx,width,height)){ctx.restore();return;}
+  if(state.band) {
+    const vfov=getVerticalFOVDeg(currentFocal);
+    const bandPx=Math.max(8,Math.min(height*.48,height*10/vfov));
+    // Difusión exterior y estructura central. Las tres curvas siguen el plano
+    // galáctico real; el DEM ya está pintado y el clip impide atravesar montañas.
+    suiteDrawGalacticTrack(ctx,suiteMilkyWayTracks[1],date,width,height,.16,'#9bb8d7',bandPx*1.65);
+    suiteDrawGalacticTrack(ctx,suiteMilkyWayTracks[0],date,width,height,.22,'#c4d5e8',bandPx*.58);
+    suiteDrawGalacticTrack(ctx,suiteMilkyWayTracks[2],date,width,height,.22,'#c4d5e8',bandPx*.58);
+    suiteDrawGalacticTrack(ctx,suiteMilkyWayTracks[1],date,width,height,.28,'#e1e9f4',Math.max(2,bandPx*.18));
+  }
+  ctx.restore();
+  if(state.center) suiteDrawGalacticMarker(ctx,date,suiteGalacticCenter,'CENTRO GALÁCTICO','#fbbf24',width,height);
+  if(state.polaris) suiteDrawGalacticMarker(ctx,date,suitePolaris,'POLARIS','#bfdbfe',width,height);
+}
+</script>
+
 </body>
 </html>
