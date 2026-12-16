@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#050811">
-<title>AstroPhoto Suite · visor full frame y punto de escena</title>
+<title>AstroPhoto Suite · hitos anclados al terreno</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <script>
 !function(){"use strict";var w=Math.PI,i=Math.sin,c=Math.cos,o=Math.tan,a=Math.asin,d=Math.atan2,s=Math.acos,p=w/180,e=864e5,n=2440588,r=2451545;function m(t){return new Date((t+.5-n)*e)}function D(t){return t.valueOf()/e-.5+n-r}var u=23.4397*p;function f(t,n){return d(i(t)*c(u)-o(n)*i(u),c(t))}function P(t,n){return a(i(n)*c(u)+c(n)*i(u)*i(t))}function l(t,n,e){return d(i(t),c(t)*i(n)-o(e)*c(n))}function h(t,n,e){return a(i(n)*i(e)+c(n)*c(e)*c(t))}function M(t,n){return p*(280.16+360.9856235*t)-n}function y(t){return p*(357.5291+.98560028*t)}function b(t){return t+p*(1.9148*i(t)+.02*i(2*t)+3e-4*i(3*t))+102.9372*p+w}function g(t){t=b(y(t));return{dec:P(t,0),ra:f(t,0)}}function L(t,n,e){return 2451545+.0009+(t+e)/360+n+.0053*i(y(n))-.0069*i(2*b(y(n)))}var H={getPosition:function(t,n,e){var a=p*-e,e=p*n,n=D(t),t=g(n),a=M(n,a)-t.ra;return{azimuth:l(a,e,t.dec),altitude:h(a,e,t.dec)}},getTimes:function(date,lat,lon){
@@ -133,7 +133,7 @@
 </div>
 
 <div id="tools-drawer">
-  <div style="font-size:0.65rem; color:var(--gold); text-align:center; padding-bottom:2px;">v15.0 · Mantén pulsado: 📸 · Doble toque: 🎯</div>
+  <div style="font-size:0.65rem; color:var(--gold); text-align:center; padding-bottom:2px;">v17.0 · Mantén pulsado: 📸 · Doble toque: 🎯</div>
   <button class="drawer-btn" onclick="bringCamToBlueDot()"><span>📸 Traer Cámara a mi GPS</span><span>🔵</span></button>
   <button class="drawer-btn" onclick="swapPins()"><span>⇄ Invertir Cámara y Escena</span><span>🔄</span></button>
   <button id="btn-raymode" class="drawer-btn" onclick="toggleConeMode()"><span>📐 Cono Óptico Real (0.53°)</span><span id="cone-state">OFF</span></button>
@@ -1719,42 +1719,81 @@ function drawSceneAimMarker(ctx,width,height) {
   ctx.restore();
 }
 function drawUserPolygonsInVR(ctx,width,height) {
-  if(!Array.isArray(userPolygons)||!userPolygons.length||!camPos) return;
-  const cameraGround=Number.isFinite(vrHorizonEyeElevation)?vrHorizonEyeElevation-1.7:0;
+  if(!Array.isArray(userPolygons)||!userPolygons.length||!camPos||!map) return;
+  // Usar la misma referencia topográfica que el pin de escena: terreno bajo
+  // la cámara + 1,7 m de altura ocular. No sustituir cotas DEM ausentes por 0.
+  let cameraGround=map.queryTerrainElevation?.([camPos.lon,camPos.lat],{exaggerated:false});
+  if(!Number.isFinite(cameraGround) && Number.isFinite(vrHorizonEyeElevation)) cameraGround=vrHorizonEyeElevation-1.7;
+  if(!Number.isFinite(cameraGround)) return;
+  const eyeElevation=cameraGround+1.7;
   const toRgba=(hex,a)=>{const h=String(hex||'#f59e0b').replace('#','');const n=parseInt(h.length===3?h.split('').map(x=>x+x).join(''):h,16);return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;};
   userPolygons.forEach(item=>{
     const ring=item.coordinates;
     if(!Array.isArray(ring)||ring.length<4) return;
-    const projected=[];
+    const basePts=[],topPts=[];
     for(let i=0;i<ring.length-1;i++) {
       const lon=Number(ring[i][0]),lat=Number(ring[i][1]);
-      if(!Number.isFinite(lat)||!Number.isFinite(lon)) continue;
+      if(!Number.isFinite(lat)||!Number.isFinite(lon)) return;
       const g=getGeodesicInfo(camPos.lat,camPos.lon,lat,lon);
-      if(g.distM<0.5) continue;
-      let ground=0;
-      try { const z=map?.queryTerrainElevation?.([lon,lat],{exaggerated:false}); if(Number.isFinite(z)) ground=z; } catch(e) {}
-      const topAlt=Math.atan2(ground+Number(item.height)-cameraGround,g.distM)*180/Math.PI;
-      const q=angularProject(g.az,topAlt,width,height);
-      if(q) projected.push(q);
+      if(!Number.isFinite(g.distM)||g.distM<0.5) return;
+      let ground;
+      try { ground=map.queryTerrainElevation([lon,lat],{exaggerated:false}); } catch(e) { ground=NaN; }
+      // Si falta la tesela de elevación, no dibujar un hito ficticio flotando.
+      if(!Number.isFinite(ground)) return;
+      const baseAlt=Math.atan2(ground-eyeElevation,g.distM)*180/Math.PI;
+      const topAlt=Math.atan2(ground+Math.max(0,Number(item.height)||0)-eyeElevation,g.distM)*180/Math.PI;
+      const b=angularProject(g.az,baseAlt,width,height),t=angularProject(g.az,topAlt,width,height);
+      if(!b||!t) return;
+      basePts.push(b);topPts.push(t);
     }
-    if(projected.length<3) return;
+    if(basePts.length<3) return;
     const color=item.color||'#f59e0b';
-    ctx.save();ctx.beginPath();ctx.moveTo(projected[0].x,projected[0].y);
-    for(let i=1;i<projected.length;i++)ctx.lineTo(projected[i].x,projected[i].y);
-    ctx.closePath();ctx.fillStyle=toRgba(color,.58);ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=1.6;ctx.stroke();
-    const pts=ring.slice(0,-1);const center=pts.reduce((a,c)=>[a[0]+Number(c[0])/pts.length,a[1]+Number(c[1])/pts.length],[0,0]);
+    ctx.save();
+    // Cada lado es una pared vertical entre la cota real del suelo y la altura
+    // configurada. La cara superior no se proyecta como una lámina en el cielo.
+    for(let i=0;i<basePts.length;i++) {
+      const j=(i+1)%basePts.length;
+      ctx.beginPath();ctx.moveTo(basePts[i].x,basePts[i].y);
+      ctx.lineTo(basePts[j].x,basePts[j].y);
+      ctx.lineTo(topPts[j].x,topPts[j].y);
+      ctx.lineTo(topPts[i].x,topPts[i].y);ctx.closePath();
+      ctx.fillStyle=toRgba(color,.48);ctx.fill();
+      ctx.strokeStyle=color;ctx.lineWidth=1.35;ctx.stroke();
+    }
+    // Contorno de coronación y base para que se lea la anchura real del hito.
+    ctx.beginPath();ctx.moveTo(topPts[0].x,topPts[0].y);
+    for(let i=1;i<topPts.length;i++)ctx.lineTo(topPts[i].x,topPts[i].y);
+    ctx.closePath();ctx.strokeStyle=color;ctx.lineWidth=1.7;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(basePts[0].x,basePts[0].y);
+    for(let i=1;i<basePts.length;i++)ctx.lineTo(basePts[i].x,basePts[i].y);
+    ctx.closePath();ctx.strokeStyle=toRgba(color,.9);ctx.lineWidth=1.1;ctx.stroke();
+
+    // El marcador del hito se ancla al suelo en su centro, con la MISMA
+    // ecuación de altura aparente que drawSceneAimMarker(). Así coincide con
+    // el pin de escena cuando ambos ocupan la misma coordenada.
+    const pts=ring.slice(0,-1);
+    const center=pts.reduce((a,c)=>[a[0]+Number(c[0])/pts.length,a[1]+Number(c[1])/pts.length],[0,0]);
     const cg=getGeodesicInfo(camPos.lat,camPos.lon,center[1],center[0]);
-    if(cg.distM>0.5) {
-      let base=0;try{const z=map?.queryTerrainElevation?.([center[0],center[1]],{exaggerated:false});if(Number.isFinite(z))base=z;}catch(e){}
-      const alt=Math.atan2(base+Number(item.height)-cameraGround,cg.distM)*180/Math.PI;
-      const marker=angularProject(cg.az,alt,width,height);
-      if(marker&&marker.inside&&item.showMarkerVR!==false){ctx.fillStyle=color;ctx.strokeStyle='rgba(0,0,0,.9)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(marker.x,marker.y,4.5,0,Math.PI*2);ctx.fill();ctx.stroke();}
-      if(marker&&marker.inside&&item.showNameVR!==false&&item.name){ctx.font='600 11px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.85)';ctx.strokeText(item.name,marker.x,marker.y-9);ctx.fillStyle='#fff';ctx.fillText(item.name,marker.x,marker.y-9);}
+    let centerGround;
+    try { centerGround=map.queryTerrainElevation([center[0],center[1]],{exaggerated:false}); } catch(e) { centerGround=NaN; }
+    if(Number.isFinite(centerGround)&&cg.distM>0.5) {
+      const groundAlt=Math.atan2(centerGround-eyeElevation,cg.distM)*180/Math.PI;
+      const baseMarker=angularProject(cg.az,groundAlt,width,height);
+      const topAlt=Math.atan2(centerGround+Math.max(0,Number(item.height)||0)-eyeElevation,cg.distM)*180/Math.PI;
+      const topMarker=angularProject(cg.az,topAlt,width,height);
+      if(baseMarker&&baseMarker.inside&&item.showMarkerVR!==false){
+        ctx.fillStyle=color;ctx.strokeStyle='rgba(0,0,0,.92)';ctx.lineWidth=2;
+        ctx.beginPath();ctx.arc(baseMarker.x,baseMarker.y,4.2,0,Math.PI*2);ctx.fill();ctx.stroke();
+      }
+      if(topMarker&&topMarker.inside&&item.showNameVR!==false&&item.name){
+        ctx.font='600 11px system-ui';ctx.textAlign='center';ctx.lineWidth=3;
+        ctx.strokeStyle='rgba(0,0,0,.88)';ctx.strokeText(item.name,topMarker.x,topMarker.y-8);
+        ctx.fillStyle='#fff';ctx.fillText(item.name,topMarker.x,topMarker.y-8);
+      }
     }
     ctx.restore();
   });
 }
-
 function drawVRSkyOverlay() {
   const cv=document.getElementById('overlayCanvas');
   if(!cv||mapMode!=='vr') return;
