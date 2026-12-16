@@ -45,7 +45,6 @@
   /* Visor fotográfico con proporción de sensor full frame: 36 × 24 mm (3:2). */
   body.vr-active #mainMap { opacity: 0; }
   body.vr-active #overlayCanvas { inset: 68px auto auto 50%; transform: translateX(-50%); width: min(calc(100vw - 20px), calc((100vh - 350px) * 1.5)); height: auto; aspect-ratio: 3 / 2; border: 1px solid rgba(255,255,255,.42); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.42); background: #101b2c; }
-  body.vr-active .geo-strip { display: none; }
   body.vr-active #map-context-menu, body.vr-active #polygon-mini-panel { display:none !important; }
   body.vr-active .hud-bottom { bottom: 6px; left: 8px; right: 8px; }
   body.vr-active .bar-card { padding: 6px 8px; }
@@ -99,7 +98,6 @@
   .drawer-btn { width: 100%; background: rgba(255,255,255,0.08); border: 1px solid var(--border); color: var(--text); padding: 8px 10px; border-radius: 10px; font-size: 0.74rem; font-weight: 700; text-align: left; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
   .drawer-btn.on { border-color: var(--gold); background: rgba(251, 191, 36, 0.22); color: var(--gold); }
 
-  .geo-strip { position: fixed; top: 46px; left: 8px; right: 8px; z-index: 25; background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(6px); border-radius: 11px; padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 0.69rem; }
 
   .side-box { display: none; position: fixed; left: 50%; top: calc(68px + min(calc((100vw - 20px) / 1.5), calc(100vh - 350px)) - 42px); bottom: auto; transform: translateX(-50%); z-index: 31; background: transparent; border: 0; width: auto; height: 32px; flex-direction: row; justify-content: center; align-items: center; gap: 18px; padding: 0; border-radius: 0; pointer-events: none; }
   .side-box.visible { display: flex; }
@@ -211,10 +209,7 @@
   <div id="poly-status" class="poly-help">Toca el mapa para elegir el centro del nuevo hito. Ajusta sus medidas y guarda.</div>
 </div>
 
-<div class="geo-strip">
-  <span>📏 <strong id="geo-dist">-- m</strong> · Az <strong id="geo-az">--°</strong> · Disco <strong id="geo-disc" style="color:var(--gold);">-- m</strong></span>
-  <span id="astro-quick" style="color:var(--accent); font-weight:700;">☀️ --° · 🌙 --%</span><button id="btn-astro-quick" class="pin-btn" onclick="toggleAstroExtensions()" title="Mostrar/ocultar prolongaciones discontinuas del Sol y la Luna para la hora elegida">☀️🌙 ↗</button><span id="sightline-status" style="color:var(--muted);font-size:0.62rem;">⛰️ Visibilidad: calculando…</span>
-</div>
+
 
 <div id="left-trim-wrap" class="side-box" aria-label="Desplazar lateralmente el pin de cámara">
   <span id="lat-shift-val">0 m</span>
@@ -256,6 +251,28 @@ let baseCamPos = { lat: 37.3620, lon: -4.8490 };
 let camPos = { lat: 37.3620, lon: -4.8490 };
 let targetPos = { lat: 37.3665, lon: -4.8435 };
 let lateralOffsetMeters = 0;
+let savedMapView = null;
+const ASTRO_WORK_STATE_KEY = 'astrophoto_last_work_state_v1';
+(function restoreLastWorkState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ASTRO_WORK_STATE_KEY) || 'null');
+    const validPoint = p => p && Number.isFinite(p.lat) && Number.isFinite(p.lon) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
+    if (saved && validPoint(saved.camPos) && validPoint(saved.targetPos)) {
+      camPos = { lat:saved.camPos.lat, lon:saved.camPos.lon }; baseCamPos = { ...camPos };
+      targetPos = { lat:saved.targetPos.lat, lon:saved.targetPos.lon };
+      lateralOffsetMeters = Number.isFinite(saved.lateralOffsetMeters) ? saved.lateralOffsetMeters : 0;
+    }
+    if (saved && saved.mapView && Number.isFinite(saved.mapView.lat) && Number.isFinite(saved.mapView.lon)) savedMapView = saved.mapView;
+  } catch (e) { console.warn('No se pudo recuperar la última sesión de AstroPhoto:', e); }
+})();
+function saveLastWorkState() {
+  try {
+    const center = map && typeof map.getCenter === 'function' ? map.getCenter() : null;
+    const view = center ? { lat:center.lat, lon:center.lng, zoom:map.getZoom(), bearing:map.getBearing(), pitch:map.getPitch() } : savedMapView;
+    const state = { camPos:{...camPos}, targetPos:{...targetPos}, lateralOffsetMeters, mapView:view, savedAt:Date.now() };
+    localStorage.setItem(ASTRO_WORK_STATE_KEY, JSON.stringify(state)); if (view) savedMapView = view;
+  } catch (e) { console.warn('No se pudo guardar la última sesión de AstroPhoto:', e); }
+}
 let currentTimeMs = Date.now();
 let mapMode = '2d';
 let vrDragState = null, vrDragHandlersInstalled = false;
@@ -361,8 +378,8 @@ function initUnifiedScene() {
   const hLbl = ["services.arcgisonline", "com"].join(".");
   const hDem = ["s3.amazonaws", "com"].join(".");
 
-  const startLat = myBlueGps ? myBlueGps.lat : camPos.lat;
-  const startLon = myBlueGps ? myBlueGps.lon : camPos.lon;
+  const startLat = savedMapView ? savedMapView.lat : (camPos.lat + targetPos.lat) / 2;
+  const startLon = savedMapView ? savedMapView.lon : (camPos.lon + targetPos.lon) / 2;
 
   map = new maplibregl.Map({
     container: 'mainMap',
@@ -401,10 +418,14 @@ function initUnifiedScene() {
       )
     },
     center: new Array(startLon, startLat),
-    zoom: 15.5, pitch: 0, bearing: 0, maxPitch: 85, antialias: true, doubleClickZoom: false
+    zoom: savedMapView && Number.isFinite(savedMapView.zoom) ? savedMapView.zoom : 15.5,
+    pitch: savedMapView && Number.isFinite(savedMapView.pitch) ? savedMapView.pitch : 0,
+    bearing: savedMapView && Number.isFinite(savedMapView.bearing) ? savedMapView.bearing : 0,
+    maxPitch: 85, antialias: true, doubleClickZoom: false
   });
 
   map.on('error', e => console.warn('MapLibre:', e && e.error ? e.error : e));
+  map.on('moveend', saveLastWorkState);
 
   // Se crean al instante sin bloquearse esperando eventos externos
   createSceneMarkers(startLat, startLon);
@@ -453,6 +474,7 @@ function initUnifiedScene() {
     refreshPlanningLines(true);
     refreshOpticalCone();
     loadSavedPolygons();
+    saveLastWorkState();
     if (pendingVRRequest) { pendingVRRequest = false; toggleGroundVR(); }
     if (map.setSky) map.setSky({ 'sky-color': '#030712', 'sky-horizon-blend': 0.25, 'horizon-color': '#1e293b', 'horizon-fog-blend': 0.4, 'fog-color': '#050811', 'fog-ground-blend': 0.08 });
   });
@@ -520,6 +542,7 @@ function setCameraPinLatLng(lat, lon) {
   updatePlannerAll();
   refreshPlanningLines(true);
   refreshOpticalCone();
+  saveLastWorkState();
 }
 
 function setTargetPinLatLng(lat, lon) {
@@ -531,6 +554,7 @@ function setTargetPinLatLng(lat, lon) {
   updatePlannerAll();
   refreshPlanningLines(true);
   refreshOpticalCone();
+  saveLastWorkState();
 }
 
 let activePinPopup = null;
@@ -571,11 +595,9 @@ function togglePinInfo(kind) {
 
 function startBlueDotGPS() {
   if (!("geolocation" in navigator)) return;
-  let centeredOnce = false;
   const applyFix = p => {
     myBlueGps = { lat: p.coords.latitude, lon: p.coords.longitude };
     if (blueDotMarker) blueDotMarker.setLngLat(new Array(myBlueGps.lon, myBlueGps.lat));
-    if (!centeredOnce && map) { centeredOnce = true; map.flyTo({ center: new Array(myBlueGps.lon, myBlueGps.lat), zoom: 16 }); }
   };
   navigator.geolocation.getCurrentPosition(applyFix, () => {}, { enableHighAccuracy: true, timeout: 6000 });
   navigator.geolocation.watchPosition(applyFix, () => {}, { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 });
@@ -1457,6 +1479,7 @@ function applyLateralOffset() {
   const shifted = destPoint(baseCamPos.lat, baseCamPos.lon, (geo.az + 90) % 360, lateralOffsetMeters / 1000);
   camPos = { lat: shifted.at(0), lon: shifted.at(1) };
   if (camMarker) camMarker.setLngLat(new Array(camPos.lon, camPos.lat));
+  saveLastWorkState();
 }
 
 function onLateralShift(val) {
@@ -1515,6 +1538,7 @@ function swapPins() {
   document.getElementById('tools-drawer').classList.remove('open'); updatePlannerAll();
   if (mapMode === 'vr') aimCameraAtTarget();
   refreshPlanningLines(true);
+  saveLastWorkState();
 }
 
 async function searchLocationPlan() {
@@ -1660,14 +1684,10 @@ function updatePlannerAll() {
   drawTimeTape();
 
   const geo = getGeodesicInfo(camPos.lat, camPos.lon, targetPos.lat, targetPos.lon);
-  document.getElementById('geo-dist').innerText = geo.distM >= 1000 ? `${(geo.distM / 1000).toFixed(2)} km` : `${Math.round(geo.distM)} m`;
-  document.getElementById('geo-az').innerText = `${geo.az.toFixed(1)}°`;
-  document.getElementById('geo-disc').innerText = `${(geo.distM * Math.tan(0.53 * Math.PI / 180)).toFixed(1)} m`;
 
   const sun = SunCalc.getPosition(dt, camPos.lat, camPos.lon);
   const sunAz = ((sun.azimuth * 180 / Math.PI) + 180 + 360) % 360, sunEl = sun.altitude * 180 / Math.PI;
   const illum = SunCalc.getMoonIllumination(dt), times = SunCalc.getTimes(dt, camPos.lat, camPos.lon);
-  document.getElementById('astro-quick').innerText = `☀️ ${sunAz.toFixed(0)}°/${sunEl.toFixed(0)}° · 🌙 ${Math.round(illum.fraction * 100)}%`;
   document.getElementById('sun-times-mini').innerText = `🌅 ${fmtTime(times.sunrise)} · 🌇 ${fmtTime(times.sunset)} · 🌌 ${fmtTime(times.night)}`;
   refreshPlanningLines(true);
   refreshOpticalCone();
