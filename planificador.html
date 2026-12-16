@@ -177,8 +177,8 @@
   <div class="top-info-grid">
     <div class="top-info-item"><span>Distancia entre pines</span><strong id="topinfo-distance">Calculando…</strong></div>
     <div class="top-info-item"><span>Desnivel Cámara → Escena</span><strong id="topinfo-height-delta">Calculando…</strong></div>
-    <div class="top-info-item sun"><span>☀ Sol: altitud · altura vertical</span><strong id="topinfo-sun-altitude">Calculando…</strong></div>
-    <div class="top-info-item moon"><span>☾ Luna: altitud · altura vertical</span><strong id="topinfo-moon-altitude">Calculando…</strong></div>
+    <div class="top-info-item sun"><span>☀ Sol: altitud desde cámara · altura en escena</span><strong id="topinfo-sun-altitude">Calculando…</strong></div>
+    <div class="top-info-item moon"><span>☾ Luna: altitud desde cámara · altura en escena</span><strong id="topinfo-moon-altitude">Calculando…</strong></div>
     <div class="top-info-item moon wide"><span>Fase lunar</span><strong id="topinfo-moon-phase">Calculando…</strong></div>
   </div>
 </section>
@@ -2203,11 +2203,11 @@ function renderSuiteModule() {
     const makeCard=(label,id,wide=false)=>{const card=document.createElement('div');card.className='pins-data-card'+(wide?' wide':'');const l=document.createElement('span');l.className='pins-data-label';l.textContent=label;const v=document.createElement('strong');v.className='pins-data-value';v.id=id;v.textContent='Calculando…';card.append(l,v);grid.append(card);};
     makeCard('Distancia horizontal entre Cámara y Escena','pins-distance');
     makeCard('Desnivel desde Cámara hacia Escena','pins-height-delta');
-    makeCard('Sol: altitud angular y altura vertical real desde Escena','pins-sun-altitude');
-    makeCard('Luna: altitud angular y altura vertical real desde Escena','pins-moon-altitude');
+    makeCard('Sol: altitud desde Cámara · altura en plano de Escena','pins-sun-altitude');
+    makeCard('Luna: altitud desde Cámara · altura en plano de Escena','pins-moon-altitude');
     makeCard('Fase lunar e iluminación','pins-moon-phase',true);
     frame.append(grid);
-    const note=document.createElement('p');note.className='pins-data-note';note.textContent='El desnivel toma siempre como referencia la altitud del terreno bajo el pin de Cámara: positivo si Escena está más alta y negativo si está más baja. En Sol y Luna se muestra la altitud angular y, junto a ella, su componente vertical real en metros respecto al plano horizontal local que pasa por el pin de Escena. El signo es positivo sobre el horizonte y negativo bajo él; se actualiza con la fecha y hora seleccionadas.';frame.append(note);
+    const note=document.createElement('p');note.className='pins-data-note';note.textContent='El desnivel toma como referencia el terreno bajo cada pin. En Sol y Luna se muestra la altitud angular observada desde la Cámara y la altura en metros donde su visual corta el plano vertical de la Escena, tomando el terreno de Escena como cero. El cálculo depende de la distancia, el rumbo y las cotas de ambos pines; se actualiza al mover la Cámara o la Escena y al cambiar fecha u hora. La altura de observación de la cámara se fija en 1,7 m sobre el terreno.';frame.append(note);
   } else if (key === 'panel_fotografia') {
     const intro=document.createElement('p'); intro.className='photo-date-line'; intro.id='photo-panel-meta'; intro.textContent='Calculando horas solares para la fecha y el pin de escena…'; frame.append(intro);
     const table=document.createElement('table'); table.className='photo-times-table';
@@ -2286,17 +2286,19 @@ function updatePhotographyPanel(force=false) {
 }
 function formatSignedMetres(value) { return `${value > 0 ? '+' : ''}${Math.round(value)} m`; }
 function formatDistanceMetres(value) { return `${Math.round(value)} m`; }
-function formatAstronomicalVerticalMetres(value) {
-  const sign = value < 0 ? '−' : '+';
-  const magnitude = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 }).format(Math.round(Math.abs(value)));
-  return `${sign}${magnitude} m`;
+function formatAltitudeDegrees(value) { return `${value >= 0 ? '+' : ''}${Math.round(value)}°`; }
+function normalizeAngle180(value) { return ((value + 540) % 360) - 180; }
+function getAstroHeightAtScenePlane(altitudeRad, azimuthRad, cameraGround, sceneGround, horizontalDistanceM, sceneBearingDeg) {
+  if (![cameraGround,sceneGround,horizontalDistanceM,altitudeRad,azimuthRad,sceneBearingDeg].every(Number.isFinite)) return null;
+  const astroAzimuthDeg=(azimuthRad*180/Math.PI+180+360)%360;
+  const azimuthOffset=normalizeAngle180(astroAzimuthDeg-sceneBearingDeg);
+  const alongSceneAxis=horizontalDistanceM*Math.cos(azimuthOffset*Math.PI/180);
+  if (alongSceneAxis<=0) return null;
+  // Intersección de la visual topocéntrica con el plano vertical de la escena,
+  // perpendicular al eje horizontal Cámara→Escena. Altura sobre la base del pin.
+  const cameraEyeHeight=cameraGround+1.7;
+  return cameraEyeHeight+alongSceneAxis*Math.tan(altitudeRad)-sceneGround;
 }
-function getSunDistanceKm(date) {
-  const days=(date.getTime()/86400000)+2440587.5-2451545.0;
-  const meanAnomaly=(357.5291+0.98560028*days)*Math.PI/180;
-  return 149597870.7*(1-0.0167*Math.cos(meanAnomaly));
-}
-function formatAltitudeDegrees(value) { return `${value >= 0 ? '+' : ''}${value.toFixed(2)}°`; }
 function updatePinsPanel(force=false) {
   const now=Date.now();
   if (!force && now-(updatePinsPanel.lastRun||0)<700) return;
@@ -2324,16 +2326,17 @@ function updatePinsPanel(force=false) {
     deltaEls.forEach(el=>{el.textContent=waitingTooLong?'Elevación no disponible':'Cargando elevación…';el.style.color='#fff';});
   }
   const dt=getActiveDateTime();
-  const sun=SunCalc.getPosition(dt,targetPos.lat,targetPos.lon);
-  const moon=SunCalc.getMoonPosition(dt,targetPos.lat,targetPos.lon);
+  // La dirección del astro se calcula desde la cámara real, no desde el pin de escena.
+  const sun=SunCalc.getPosition(dt,camPos.lat,camPos.lon);
+  const moon=SunCalc.getMoonPosition(dt,camPos.lat,camPos.lon);
   const sunAltitudeDeg=sun.altitude*180/Math.PI;
   const moonAltitudeDeg=moon.altitude*180/Math.PI;
-  // Componente vertical topocéntrica real respecto al plano horizontal local
-  // que pasa por el pin de escena: distancia al astro × seno de su altitud.
-  const sunVerticalMetres=getSunDistanceKm(dt)*1000*Math.sin(sun.altitude);
-  const moonVerticalMetres=moon.distance*1000*Math.sin(moon.altitude);
-  const sunText=`${formatAltitudeDegrees(sunAltitudeDeg)} · ${formatAstronomicalVerticalMetres(sunVerticalMetres)}`;
-  const moonText=`${formatAltitudeDegrees(moonAltitudeDeg)} · ${formatAstronomicalVerticalMetres(moonVerticalMetres)}`;
+  const sunSceneHeight=Number.isFinite(cameraGround)&&Number.isFinite(sceneGround)
+    ? getAstroHeightAtScenePlane(sun.altitude,sun.azimuth,cameraGround,sceneGround,relation.distM,relation.az) : null;
+  const moonSceneHeight=Number.isFinite(cameraGround)&&Number.isFinite(sceneGround)
+    ? getAstroHeightAtScenePlane(moon.altitude,moon.azimuth,cameraGround,sceneGround,relation.distM,relation.az) : null;
+  const sunText=`${formatAltitudeDegrees(sunAltitudeDeg)} · ${sunSceneHeight===null?'Plano no intersectado':formatSignedMetres(sunSceneHeight)}`;
+  const moonText=`${formatAltitudeDegrees(moonAltitudeDeg)} · ${moonSceneHeight===null?'Plano no intersectado':formatSignedMetres(moonSceneHeight)}`;
   sunEls.forEach(el=>{el.textContent=sunText;el.style.color=sun.altitude>=0?'#fde68a':'#cbd5e1';});
   moonEls.forEach(el=>{el.textContent=moonText;el.style.color=moon.altitude>=0?'#bae6fd':'#cbd5e1';});
   const illumination=SunCalc.getMoonIllumination(dt);
