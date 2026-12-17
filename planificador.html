@@ -59,16 +59,30 @@
   .pill.active-btn { background: rgba(251, 191, 36, 0.85); color: #000; border-color: #fff; }
   #placeSearch { flex: 1; min-width: 55px; background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(8px); color: #fff; padding: 7px 9px; border-radius: 11px; font-size: 0.75rem; outline: none; -webkit-user-select: text; user-select: text; }
 
-  #top-info-panel { position:fixed; z-index:32; top:51px; left:8px; right:8px; max-width:560px; margin:0 auto; padding:7px 9px; border:1px solid rgba(251,191,36,.48); border-radius:11px; background:rgba(5,10,22,.86); color:var(--text); box-shadow:0 5px 16px rgba(0,0,0,.28); backdrop-filter:blur(9px); -webkit-backdrop-filter:blur(9px); pointer-events:none; }
-  .top-info-heading { color:var(--gold); font-size:.62rem; font-weight:850; letter-spacing:.06em; margin-bottom:5px; text-align:center; }
-  .top-info-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 7px; }
-  .top-info-item { min-width:0; display:flex; align-items:center; justify-content:space-between; gap:5px; padding:3px 5px; border-radius:6px; background:rgba(255,255,255,.055); }
-  .top-info-item span { color:var(--muted); font-size:.59rem; line-height:1.2; }
-  .top-info-item strong { color:#fff; font-size:.68rem; font-weight:850; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  #top-info-panel { position:fixed; z-index:32; top:51px; left:8px; right:8px; max-width:650px; margin:0 auto; padding:5px 8px; border:1px solid rgba(251,191,36,.48); border-radius:10px; background:rgba(5,10,22,.86); color:var(--text); box-shadow:0 5px 16px rgba(0,0,0,.28); backdrop-filter:blur(9px); -webkit-backdrop-filter:blur(9px); pointer-events:none; }
+  .top-info-grid { display:grid; grid-template-columns:1fr; gap:3px; }
+  .top-info-item { min-width:0; display:flex; align-items:center; justify-content:flex-start; gap:7px; padding:2px 5px; border-radius:5px; background:rgba(255,255,255,.045); }
+  .top-info-item > span { color:var(--muted); font-size:.61rem; line-height:1.25; flex:0 0 auto; }
+  .top-info-item strong { color:#fff; font-size:.68rem; font-weight:850; white-space:normal; font-variant-numeric:tabular-nums; }
   .top-info-item.sun strong { color:#fde68a; } .top-info-item.moon strong { color:#bae6fd; }
-  .top-info-item.wide { grid-column:1 / -1; }
+  .top-info-item.wide { grid-column:auto; }
   body.vr-active #top-info-panel { display:none; }
-  @media (max-width:380px) { #top-info-panel { left:5px; right:5px; top:49px; padding:5px 6px; } .top-info-item span { font-size:.55rem; } .top-info-item strong { font-size:.63rem; } }
+  @media (max-width:420px) { #top-info-panel { left:5px; right:5px; top:49px; padding:4px 5px; } .top-info-item { gap:5px; } .top-info-item > span { font-size:.55rem; } .top-info-item strong { font-size:.61rem; } }
+  #planning-launcher { position:fixed; left:9px; bottom:112px; z-index:75; display:flex; align-items:center; gap:7px; padding:9px 12px; border:1px solid rgba(251,191,36,.65); border-radius:11px; color:#fff; background:rgba(5,10,22,.9); box-shadow:0 5px 18px rgba(0,0,0,.4); font-size:.76rem; font-weight:800; cursor:pointer; backdrop-filter:blur(10px); }
+  #planning-panel { display:none; position:fixed; left:9px; bottom:158px; z-index:76; width:min(340px,calc(100vw - 18px)); max-height:min(70dvh,560px); overflow:auto; padding:12px; border:1px solid rgba(251,191,36,.58); border-radius:14px; color:var(--text); background:rgba(5,10,22,.96); box-shadow:0 12px 32px rgba(0,0,0,.55); backdrop-filter:blur(14px); }
+  #planning-panel.open { display:block; }
+  .planning-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; color:var(--gold); font-size:.88rem; font-weight:850; }
+  .planning-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+  .planning-action,.planning-secondary { width:100%; min-width:0; padding:10px 9px; border:1px solid var(--border); border-radius:9px; color:#fff; background:rgba(255,255,255,.075); text-align:left; font-size:.75rem; font-weight:750; cursor:pointer; }
+  .planning-action small { display:block; margin-top:3px; color:var(--muted); font-size:.62rem; font-weight:500; }
+  .planning-back { margin-bottom:9px; padding:5px 8px; border:1px solid var(--border); border-radius:7px; color:#fff; background:rgba(255,255,255,.08); font-size:.68rem; }
+  .planning-field { display:block; margin:8px 0; color:var(--muted); font-size:.68rem; }
+  .planning-field input { display:block; width:100%; margin-top:4px; padding:9px; border:1px solid var(--border); border-radius:8px; color:#fff; background:rgba(255,255,255,.09); font-size:.78rem; }
+  .planning-entry { margin:7px 0; padding:9px; border:1px solid rgba(255,255,255,.14); border-radius:9px; background:rgba(255,255,255,.05); }
+  .planning-entry strong { display:block; font-size:.76rem; }
+  .planning-entry small { display:block; margin:4px 0 7px; color:var(--muted); font-size:.64rem; }
+  .planning-entry button { margin:2px 4px 0 0; padding:5px 7px; border:1px solid var(--border); border-radius:6px; color:#fff; background:rgba(255,255,255,.08); font-size:.65rem; }
+  body.vr-active #planning-launcher, body.vr-active #planning-panel { display:none !important; }
 
   #tools-drawer { display: none; position: fixed; top: 48px; right: 8px; z-index: 80; width: min(320px, calc(100vw - 16px)); max-height: calc(100dvh - 60px); overflow-y: auto; overscroll-behavior: contain; background: var(--glass-strong); border: 1px solid var(--border); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-radius: 15px; padding: 10px; flex-direction: column; gap: 6px; box-shadow: 0 10px 28px rgba(0,0,0,0.6); }
   #tools-drawer.open { display: flex; }
@@ -172,16 +186,15 @@
   <button id="btn-drawer" class="pill" onclick="toggleSuiteNavigation()">☰</button>
 </div>
 
-<section id="top-info-panel" aria-label="Información astronómica y entre pines">
-  <div class="top-info-heading">📍 INFORMACIÓN DE ESCENA</div>
+<section id="top-info-panel" aria-label="Información de escena">
   <div class="top-info-grid">
-    <div class="top-info-item"><span>Distancia entre pines</span><strong id="topinfo-distance">Calculando…</strong></div>
-    <div class="top-info-item"><span>Desnivel Cámara → Escena</span><strong id="topinfo-height-delta">Calculando…</strong></div>
-    <div class="top-info-item sun"><span>☀ Sol: altitud desde cámara · altura en escena</span><strong id="topinfo-sun-altitude">Calculando…</strong></div>
-    <div class="top-info-item moon"><span>☾ Luna: altitud desde cámara · altura en escena</span><strong id="topinfo-moon-altitude">Calculando…</strong></div>
-    <div class="top-info-item moon wide"><span>Fase lunar</span><strong id="topinfo-moon-phase">Calculando…</strong></div>
+    <div class="top-info-item"><span>📍 Distancia · Desnivel</span><strong><span id="topinfo-distance">Calculando…</span> · <span id="topinfo-height-delta">Calculando…</span></strong></div>
+    <div class="top-info-item sun"><span>☀ Sol</span><strong id="topinfo-sun-altitude">Calculando…</strong><span class="top-info-item moon" style="padding:0;background:none;">☾ Luna</span><strong id="topinfo-moon-altitude">Calculando…</strong></div>
+    <div class="top-info-item moon"><span>🌙 Fase lunar</span><strong id="topinfo-moon-phase">Calculando…</strong></div>
   </div>
 </section>
+<button id="planning-launcher" type="button" onclick="togglePlanningPanel()">☰ <span>Planificador</span></button>
+<section id="planning-panel" aria-label="Gestión de planificaciones" aria-live="polite"></section>
 
 <div id="map3d-controller" aria-label="Controles de navegación 3D">
   <div class="map3d-pad">
@@ -2201,15 +2214,7 @@ function renderSuiteModule() {
   const frame=document.createElement('section'); frame.className='suite-panel-frame';
   const heading=document.createElement('h2'); heading.textContent=module.title; frame.append(heading);
   if (key === 'panel_pines') {
-    const grid=document.createElement('div'); grid.className='pins-data-grid';
-    const makeCard=(label,id,wide=false)=>{const card=document.createElement('div');card.className='pins-data-card'+(wide?' wide':'');const l=document.createElement('span');l.className='pins-data-label';l.textContent=label;const v=document.createElement('strong');v.className='pins-data-value';v.id=id;v.textContent='Calculando…';card.append(l,v);grid.append(card);};
-    makeCard('Distancia horizontal entre Cámara y Escena','pins-distance');
-    makeCard('Desnivel desde Cámara hacia Escena','pins-height-delta');
-    makeCard('Sol: altitud desde Cámara · altura en plano de Escena','pins-sun-altitude');
-    makeCard('Luna: altitud desde Cámara · altura en plano de Escena','pins-moon-altitude');
-    makeCard('Fase lunar e iluminación','pins-moon-phase',true);
-    frame.append(grid);
-    const note=document.createElement('p');note.className='pins-data-note';note.textContent='El desnivel toma como referencia el terreno bajo cada pin. En Sol y Luna se muestra la altitud angular observada desde la Cámara y la altura en metros donde su visual corta el plano vertical de la Escena, tomando el terreno de Escena como cero. El cálculo depende de la distancia, el rumbo y las cotas de ambos pines; se actualiza al mover la Cámara o la Escena y al cambiar fecha u hora. La altura de observación de la cámara se fija en 1,7 m sobre el terreno. Las cotas DEM de ambos pines se muestrean siempre al mismo nivel de resolución, independientemente del zoom del mapa o de VR.';frame.append(note);
+    const note=document.createElement('p');note.className='pins-data-note';note.textContent='Resumen de la información entre pines visible permanentemente en la parte superior del mapa. La altura de los astros se calcula desde la Cámara hasta el plano vertical de la Escena, con una altura ocular de 1,7 m y cotas DEM de resolución fija.';frame.append(note);
   } else if (key === 'panel_fotografia') {
     const intro=document.createElement('p'); intro.className='photo-date-line'; intro.id='photo-panel-meta'; intro.textContent='Calculando horas solares para la fecha y el pin de escena…'; frame.append(intro);
     const table=document.createElement('table'); table.className='photo-times-table';
@@ -2453,6 +2458,55 @@ function updatePinsPanel(force=false) {
   const phaseText=`${phaseName} · ${(illumination.fraction*100).toFixed(1)}% iluminada`;
   phaseEls.forEach(el=>el.textContent=phaseText);
 }
+const ASTRO_PLANNINGS_KEY='astrophoto_saved_plannings_v1';
+const ASTRO_POI_KEY='astrophoto_points_of_interest_v1';
+let planningView='home';
+function readPlanningStore(){try{const a=JSON.parse(localStorage.getItem(ASTRO_PLANNINGS_KEY)||'[]');return Array.isArray(a)?a:[];}catch(_){return [];}}
+function writePlanningStore(items){try{localStorage.setItem(ASTRO_PLANNINGS_KEY,JSON.stringify(items));return true;}catch(e){console.warn('No se pudieron guardar las planificaciones',e);return false;}}
+function togglePlanningPanel(){const p=document.getElementById('planning-panel');if(!p)return;if(p.classList.contains('open')){p.classList.remove('open');return;}planningView='home';renderPlanningPanel();p.classList.add('open');}
+function closePlanningPanel(){document.getElementById('planning-panel')?.classList.remove('open');}
+function planningPanelHeader(title,back=true){return `<div class="planning-head"><span>${title}</span><button class="pin-btn" onclick="closePlanningPanel()">✕</button></div>${back?'<button class="planning-back" onclick="showPlanningHome()">← Menú principal</button>':''}`;}
+function showPlanningHome(){planningView='home';renderPlanningPanel();}
+function openPlanningSave(){planningView='save';renderPlanningPanel();}
+function openPlanningList(){planningView='list';renderPlanningPanel();}
+function openPlanningPOI(){planningView='poi';renderPlanningPanel();}
+function renderPlanningPanel(){
+ const p=document.getElementById('planning-panel');if(!p)return;
+ if(planningView==='home'){
+  p.innerHTML=planningPanelHeader('ASTROPHOTO · GESTIÓN',false)+`<div class="planning-actions">
+   <button class="planning-action" onclick="openPlanningSave()">💾 Guardar<small>Guardar la planificación actual con nombre</small></button>
+   <button class="planning-action" onclick="openPlanningList()">🗓️ Planificaciones<small>Futuras y sesiones ya pasadas</small></button>
+   <button class="planning-action" onclick="openPlanningPOI()">📍 Puntos de interés<small>Preparado para una próxima fase</small></button>
+   <button class="planning-action" onclick="showPlanningReserved('Biblioteca fotográfica')">📷 Próximamente<small>Espacio reservado</small></button>
+   <button class="planning-action" onclick="showPlanningReserved('Rutas y localizaciones')">🧭 Próximamente<small>Espacio reservado</small></button>
+   <button class="planning-action" onclick="showPlanningReserved('Herramientas futuras')">＋ Próximamente<small>Espacio reservado</small></button>
+  </div>`;
+ }else if(planningView==='save'){
+  p.innerHTML=planningPanelHeader('GUARDAR PLANIFICACIÓN')+`<label class="planning-field">Nombre de la planificación<input id="planning-name-input" type="text" maxlength="70" placeholder="Ej. Vía Láctea sobre el puente"></label><p style="font-size:.66rem;color:var(--muted);line-height:1.4;margin:6px 0 10px;">Se guardarán los dos pines, fecha y hora de disparo, cámara y formato de sensor, y encuadre del mapa.</p><button class="planning-action" onclick="saveCurrentPlanning()">Guardar planificación</button><p id="planning-save-status" style="font-size:.68rem;color:var(--muted);"></p>`;
+ }else if(planningView==='list'){
+  const all=readPlanningStore().sort((a,b)=>(a.shootAt||0)-(b.shootAt||0));const now=Date.now();const future=all.filter(x=>(x.shootAt||0)>=now);const past=all.filter(x=>(x.shootAt||0)<now).sort((a,b)=>(b.shootAt||0)-(a.shootAt||0));
+  const entry=x=>`<article class="planning-entry"><strong>${escapePlanningText(x.name||'Sin nombre')}</strong><small>📅 ${escapePlanningText(new Date(x.shootAt).toLocaleString())}</small><button onclick="loadSavedPlanning('${x.id}')">Abrir</button><button onclick="deleteSavedPlanning('${x.id}')">Eliminar</button></article>`;
+  p.innerHTML=planningPanelHeader('PLANIFICACIONES')+`<h3 style="font-size:.75rem;color:#86efac;margin:7px 0;">Próximas · ordenadas por fecha y hora</h3>${future.length?future.map(entry).join(''):'<p style="font-size:.7rem;color:var(--muted);">No hay planificaciones futuras.</p>'}<details style="margin-top:12px;" ${past.length?'':'open'}><summary style="font-size:.75rem;color:#cbd5e1;font-weight:800;cursor:pointer;">Carpeta de planificaciones pasadas (${past.length})</summary>${past.length?past.map(entry).join(''):'<p style="font-size:.7rem;color:var(--muted);margin-top:7px;">Todavía no hay sesiones pasadas.</p>'}</details>`;
+ }else if(planningView==='poi'){
+  let pois=[];try{pois=JSON.parse(localStorage.getItem(ASTRO_POI_KEY)||'[]');if(!Array.isArray(pois))pois=[];}catch(_){pois=[];}
+  p.innerHTML=planningPanelHeader('PUNTOS DE INTERÉS')+`<p style="font-size:.72rem;color:var(--muted);line-height:1.45;">Este apartado queda reservado para guardar los puntos de interés que creemos en una futura implementación.</p><p style="font-size:.68rem;margin-top:8px;">Puntos almacenados: ${pois.length}</p>`;
+ }else{p.innerHTML=planningPanelHeader(planningView)+`<p style="font-size:.72rem;color:var(--muted);">Este espacio queda reservado para futuras herramientas de AstroPhoto Suite.</p>`;}
+}
+function showPlanningReserved(title){planningView=title;renderPlanningPanel();}
+function escapePlanningText(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function saveCurrentPlanning(){
+ const name=(document.getElementById('planning-name-input')?.value||'').trim();const status=document.getElementById('planning-save-status');if(!name){if(status)status.textContent='Escribe un nombre antes de guardar.';return;}
+ const dt=getActiveDateTime();const center=map?.getCenter?.();const item={id:'plan_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),name,createdAt:Date.now(),shootAt:dt.getTime(),camPos:{...camPos},targetPos:{...targetPos},lateralOffsetMeters,currentFocal,sensorFormat,mapView:center?{lat:center.lat,lon:center.lng,zoom:map.getZoom(),bearing:map.getBearing(),pitch:map.getPitch()}:savedMapView};
+ const all=readPlanningStore();all.push(item);if(!writePlanningStore(all)){if(status)status.textContent='No se pudo guardar: almacenamiento del navegador no disponible.';return;}if(status)status.textContent='Planificación guardada correctamente.';
+}
+function loadSavedPlanning(id){const item=readPlanningStore().find(x=>x.id===id);if(!item)return;camPos={...item.camPos};baseCamPos={...camPos};targetPos={...item.targetPos};lateralOffsetMeters=Number(item.lateralOffsetMeters)||0;currentFocal=Number(item.currentFocal)||35;sensorFormat=item.sensorFormat||'ff';currentTimeMs=Number(item.shootAt)||Date.now();if(item.mapView)savedMapView=item.mapView;
+ const dt=document.getElementById('planDateTime');if(dt){const d=new Date(currentTimeMs);dt.value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}T${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;}
+ const sensor=document.getElementById('sensorPreset');if(sensor)sensor.value=sensorFormat;const focal=document.getElementById('focalSlider');if(focal)focal.value=String(Math.max(0,Math.min(1000,1000*Math.log(currentFocal/8)/Math.log(600/8))));if(typeof updateFocalReadout==='function')updateFocalReadout();
+ if(map){if(map.getSource('camera-pin')){};if(typeof syncPinsFromMarkers==='function')syncPinsFromMarkers();if(item.mapView)map.jumpTo({center:[item.mapView.lon,item.mapView.lat],zoom:item.mapView.zoom,bearing:item.mapView.bearing,pitch:item.mapView.pitch});}
+ if(typeof setCameraPinLatLng==='function')setCameraPinLatLng(camPos.lat,camPos.lon);if(typeof setTargetPinLatLng==='function')setTargetPinLatLng(targetPos.lat,targetPos.lon);if(typeof onDateTimePickerChange==='function')onDateTimePickerChange();saveLastWorkState();updatePinsPanel(true);closePlanningPanel();
+}
+function deleteSavedPlanning(id){if(!confirm('¿Eliminar esta planificación guardada?'))return;writePlanningStore(readPlanningStore().filter(x=>x.id!==id));renderPlanningPanel();}
+
 function showSuiteDock() {
   const dock=document.getElementById('suite-module-dock'); if(!dock) return;
   renderSuiteModule(); dock.classList.add('open'); document.body.classList.add('suite-dock-open');
