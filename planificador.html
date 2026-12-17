@@ -6,8 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#050811">
-<title>AstroPhoto Suite · motor geoespacial y terreno v49</title>
-<meta name="astrophoto-suite-build" content="v49-motor-geoespacial-terreno">
+<title>AstroPhoto Suite · hitos anclados al terreno</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <script>
 !function(){"use strict";var w=Math.PI,i=Math.sin,c=Math.cos,o=Math.tan,a=Math.asin,d=Math.atan2,s=Math.acos,p=w/180,e=864e5,n=2440588,r=2451545;function m(t){return new Date((t+.5-n)*e)}function D(t){return t.valueOf()/e-.5+n-r}var u=23.4397*p;function f(t,n){return d(i(t)*c(u)-o(n)*i(u),c(t))}function P(t,n){return a(i(n)*c(u)+c(n)*i(u)*i(t))}function l(t,n,e){return d(i(t),c(t)*i(n)-o(e)*c(n))}function h(t,n,e){return a(i(n)*i(e)+c(n)*c(e)*c(t))}function M(t,n){return p*(280.16+360.9856235*t)-n}function y(t){return p*(357.5291+.98560028*t)}function b(t){return t+p*(1.9148*i(t)+.02*i(2*t)+3e-4*i(3*t))+102.9372*p+w}function g(t){t=b(y(t));return{dec:P(t,0),ra:f(t,0)}}function L(t,n,e){return 2451545+.0009+(t+e)/360+n+.0053*i(y(n))-.0069*i(2*b(y(n)))}var H={getPosition:function(t,n,e){var a=p*-e,e=p*n,n=D(t),t=g(n),a=M(n,a)-t.ra;return{azimuth:l(a,e,t.dec),altitude:h(a,e,t.dec)}},getTimes:function(date,lat,lon){
@@ -247,7 +246,7 @@
 </div>
 
 <section id="suite-module-dock" aria-label="Menú horizontal de trabajo AstroPhoto Suite" aria-live="polite">
-  <div class="suite-carousel-top"><span class="suite-dock-heading">ASTROPHOTO SUITE · MOTOR GEOESPACIAL v49</span></div>
+  <div class="suite-carousel-top"><span class="suite-dock-heading">ASTROPHOTO SUITE · ÁREA DE TRABAJO</span></div>
   <div class="suite-carousel-nav"><button type="button" class="suite-carousel-arrow" onclick="stepSuiteModule(-1)" aria-label="Menú anterior">‹</button><span id="suite-carousel-counter">1 / 10</span><button type="button" class="suite-carousel-arrow" onclick="stepSuiteModule(1)" aria-label="Menú siguiente">›</button></div>
   <div id="suite-carousel-content" class="suite-carousel-content" tabindex="0"></div>
   <div class="suite-carousel-hint">Desliza a izquierda o derecha para cambiar de apartado</div>
@@ -357,8 +356,6 @@ let pendingVRRequest = false;
 
 let map = null, camMarker = null, targetMarker = null, blueDotMarker = null;
 let buildingsCacheKey = '';
-// Estado transitorio: evita cálculos DEM/visibilidad pesados durante el arrastre de pines.
-let astroPinsDragging = false;
 let moonRiseSetCacheKey = '', moonRiseSetCache = { rise: null, set: null };
 let lastSightlineCheck = 0, sightlineStatus = '⛰️ Visibilidad: esperando relieve…';
 
@@ -422,7 +419,6 @@ function initTimeTapeTouch() {
     if (dx) {
       const minutesPerPixel = ultraSlow ? 0.05 : 2;
       currentTimeMs -= dx * minutesPerPixel * 60000;
-      AstroGeoEngine.invalidate('cinta temporal modificada');
       updatePlannerAll();
     }
   });
@@ -439,7 +435,7 @@ function onDateTimePickerChange() {
   const val = document.getElementById('planDateTime').value;
   if (!val) return;
   const parsed = new Date(val);
-  if (!isNaN(parsed.getTime())) { currentTimeMs = parsed.getTime(); AstroGeoEngine.invalidate('fecha/hora modificada'); updatePlannerAll(); }
+  if (!isNaN(parsed.getTime())) { currentTimeMs = parsed.getTime(); updatePlannerAll(); }
 }
 function initUnifiedScene() {
   if (map || typeof maplibregl === 'undefined') return;
@@ -564,32 +560,8 @@ function createSceneMarkers(startLat, startLon) {
   tgtEl.innerHTML = '<div style="background:rgba(244,63,94,0.92);color:#fff;border:2px solid #fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 0 10px #f43f5e;">🎯</div>';
   targetMarker = new maplibregl.Marker({ element: tgtEl, anchor: 'center', draggable: true }).setLngLat(new Array(targetPos.lon, targetPos.lat)).addTo(map);
 
-  // Durante el arrastre solo sincronizamos coordenadas en memoria. Los cálculos
-  // y consultas externas se consolidan al soltar el pin (dragend), evitando
-  // lanzar DEM/Overpass repetidamente por cada pequeño movimiento.
-  camMarker.on('dragstart', () => { astroPinsDragging = true; });
-  camMarker.on('drag', () => {
-    const ll = camMarker.getLngLat();
-    camPos = { lat: ll.lat, lon: ll.lng };
-    baseCamPos = { lat: ll.lat, lon: ll.lng };
-    AstroGeoEngine.invalidate('arrastre de cámara');
-  });
-  camMarker.on('dragend', () => {
-    const ll = camMarker.getLngLat();
-    astroPinsDragging = false;
-    setCameraPinLatLng(ll.lat, ll.lng);
-  });
-  targetMarker.on('dragstart', () => { astroPinsDragging = true; });
-  targetMarker.on('drag', () => {
-    const ll = targetMarker.getLngLat();
-    targetPos = { lat: ll.lat, lon: ll.lng };
-    AstroGeoEngine.invalidate('arrastre de escena');
-  });
-  targetMarker.on('dragend', () => {
-    const ll = targetMarker.getLngLat();
-    astroPinsDragging = false;
-    setTargetPinLatLng(ll.lat, ll.lng);
-  });
+  camMarker.on('drag', () => { const ll = camMarker.getLngLat(); setCameraPinLatLng(ll.lat, ll.lng); });
+  targetMarker.on('drag', () => { const ll = targetMarker.getLngLat(); setTargetPinLatLng(ll.lat, ll.lng); });
   camMarker.getElement().addEventListener('click', e => { e.stopPropagation(); togglePinInfo('camera'); });
   targetMarker.getElement().addEventListener('click', e => { e.stopPropagation(); togglePinInfo('scene'); });
 }
@@ -629,24 +601,26 @@ function setupMapGestures() {
 
 function setCameraPinLatLng(lat, lon) {
   baseCamPos = { lat, lon }; camPos = { lat, lon }; lateralOffsetMeters = 0;
-  AstroGeoEngine.invalidate('pin de cámara modificado');
   vrHorizonProfile=[]; vrHorizonCacheKey=''; vrHorizonLastCalc=0; vrHorizonBuildState=null; vrSkyPathCacheKey='';
   document.getElementById('lat-shift-val').innerText = '0 m';
   if (camMarker) camMarker.setLngLat(new Array(lon, lat));
   if (mapMode === 'vr') aimCameraAtTarget();
   if (mapMode !== '2d') fetch3DBuildingsAround();
   updatePlannerAll();
+  refreshPlanningLines(true);
+  refreshOpticalCone();
   saveLastWorkState();
 }
 
 function setTargetPinLatLng(lat, lon) {
   targetPos = { lat, lon };
-  AstroGeoEngine.invalidate('pin de escena modificado');
   if (targetMarker) targetMarker.setLngLat(new Array(lon, lat));
   applyLateralOffset();
   if (mapMode === 'vr') aimCameraAtTarget();
   if (mapMode !== '2d') fetch3DBuildingsAround();
   updatePlannerAll();
+  refreshPlanningLines(true);
+  refreshOpticalCone();
   saveLastWorkState();
 }
 
@@ -1661,52 +1635,6 @@ function getGeodesicInfo(lat1, lon1, lat2, lon2) {
   return { distM: 2 * R * Math.asin(Math.sqrt(a)), az: (Math.atan2(y, x) * 180 / Math.PI + 360) % 360 };
 }
 
-// Motor geoespacial común v49: instantánea coherente de pines, efemérides y DEM de ambos extremos
-// y el instante activo. Se invalida por firma de entradas (coordenadas/fecha),
-// sin peticiones externas ni cambios en el estado persistido de la aplicación.
-const AstroGeoEngine = {
-  revision: 0,
-  snapshot: null,
-  signature: '',
-  invalidate(reason='entrada modificada') {
-    this.revision++;
-    this.snapshot = null;
-    this.signature = '';
-    this.lastInvalidationReason = reason;
-  },
-  getSnapshot() {
-    const dt = getActiveDateTime();
-    const signature = [camPos.lat,camPos.lon,targetPos.lat,targetPos.lon,dt.getTime()].map(v=>Number(v).toFixed(8)).join('|');
-    if (this.snapshot && this.signature === signature) return this.snapshot;
-    const relation = getGeodesicInfo(camPos.lat,camPos.lon,targetPos.lat,targetPos.lon);
-    const sun = SunCalc.getPosition(dt,camPos.lat,camPos.lon);
-    const moon = SunCalc.getMoonPosition(dt,camPos.lat,camPos.lon);
-    const illumination = SunCalc.getMoonIllumination(dt);
-    const solarTimes = SunCalc.getTimes(dt,camPos.lat,camPos.lon);
-    // El estado DEM se obtiene del mismo gestor/cache que ya utiliza el panel.
-    // No se crea una segunda petición ni una segunda fuente de elevaciones.
-    const terrainState = (typeof map !== 'undefined' && map)
-      ? ensureAstroPinsTerrain()
-      : {status:'idle',cameraGround:null,sceneGround:null,requestId:0};
-    const terrain = Object.freeze({
-      status:terrainState.status,
-      cameraGround:Number.isFinite(terrainState.cameraGround)?terrainState.cameraGround:null,
-      sceneGround:Number.isFinite(terrainState.sceneGround)?terrainState.sceneGround:null,
-      requestId:terrainState.requestId
-    });
-    this.signature = signature;
-    this.snapshot = Object.freeze({
-      revision:this.revision, computedAt:Date.now(), dateTimeMs:dt.getTime(),
-      camera:Object.freeze({lat:camPos.lat,lon:camPos.lon}),
-      scene:Object.freeze({lat:targetPos.lat,lon:targetPos.lon}),
-      relation:Object.freeze(relation), sun:Object.freeze(sun), moon:Object.freeze(moon),
-      illumination:Object.freeze(illumination), solarTimes:Object.freeze(solarTimes), terrain
-    });
-    return this.snapshot;
-  }
-};
-function getAstroPlanningSnapshot() { return AstroGeoEngine.getSnapshot(); }
-
 function raDecToHorizontal(date, raHours, decDeg, latDeg, lonDeg) {
   const rad = Math.PI / 180, d = (date.valueOf() / 86400000 + 2440587.5) - 2451545.0;
   let lstHours = ((18.697374558 + 24.06570982441908 * d) % 24 + lonDeg / 15) % 24; if (lstHours < 0) lstHours += 24;
@@ -1817,18 +1745,19 @@ function drawTimeTape() {
 }
 
 function updatePlannerAll() {
-  // Coordinador común: geometría y efemérides salen de la misma instantánea.
-  // Los paneles secundarios conservan sus cachés específicas (p. ej. DEM y
-  // cruces solares en el pin de escena), pero comparten las entradas maestras.
-  const snapshot = getAstroPlanningSnapshot();
-  updatePinsPanel(true, snapshot);
-  updatePhotographyPanel(false);
+  updatePinsPanel(true);
+  if (SUITE_MODULE_ORDER[suiteActiveModuleIndex] === 'panel_fotografia') updatePhotographyPanel(false);
   const dt = getActiveDateTime();
   const yyyy = dt.getFullYear(), mm = String(dt.getMonth() + 1).padStart(2, '0'), dd = String(dt.getDate()).padStart(2, '0');
   const hh = String(dt.getHours()).padStart(2, '0'), mi = String(dt.getMinutes()).padStart(2, '0');
   document.getElementById('planDateTime').value = `${yyyy}-${mm}-${dd}T${hh}:${mi}`;
   drawTimeTape();
-  const times = snapshot.solarTimes;
+
+  const geo = getGeodesicInfo(camPos.lat, camPos.lon, targetPos.lat, targetPos.lon);
+
+  const sun = SunCalc.getPosition(dt, camPos.lat, camPos.lon);
+  const sunAz = ((sun.azimuth * 180 / Math.PI) + 180 + 360) % 360, sunEl = sun.altitude * 180 / Math.PI;
+  const illum = SunCalc.getMoonIllumination(dt), times = SunCalc.getTimes(dt, camPos.lat, camPos.lon);
   document.getElementById('sun-times-mini').innerText = `🌅 ${fmtTime(times.sunrise)} · 🌇 ${fmtTime(times.sunset)} · 🌌 ${fmtTime(times.night)}`;
   refreshPlanningLines(true);
   refreshOpticalCone();
@@ -2266,14 +2195,14 @@ function drawVRSkyOverlay() {
 }
 function renderUnifiedOverlayLoop() {
   requestAnimationFrame(renderUnifiedOverlayLoop);
-  if (!astroPinsDragging) updatePinsPanel(false);
+  updatePinsPanel(false);
   const cv=document.getElementById('overlayCanvas');
   if(cv){
     cv.style.display=mapMode==='vr'?'block':'none';
-    if(mapMode==='vr' && !astroPinsDragging) drawVRSkyOverlay();
+    if(mapMode==='vr') drawVRSkyOverlay();
   }
   if(!map||typeof map.project!=='function') return;
-  if(mapMode!=='vr' && !astroPinsDragging) {
+  if(mapMode!=='vr') {
     refreshPlanningLines(false);
     updateTerrainSightline();
   }
@@ -2291,10 +2220,148 @@ const ASTRO_SUITE_MODULES = Object.freeze({
   panel_objetos: {title:'5 · Buscador de objetos celestes', text:'Panel reservado para estrellas, planetas, nebulosas, galaxias, cúmulos y otros objetos con efemérides.'},
   panel_meteoros: {title:'6 · Lluvias de meteoros', text:'Panel reservado para radiantes, periodos de actividad, máximos y planificación de observación.'},
   panel_eclipses: {title:'7 · Eclipses solares y lunares', text:'Panel reservado para búsqueda de eclipses, circunstancias locales y simulación desde la ubicación elegida.'},
-  panel_futuro8: {title:'8 · Próximamente', text:'Módulo independiente reservado para una futura herramienta.'},
-  panel_futuro9: {title:'9 · Próximamente', text:'Módulo independiente reservado para una futura herramienta.'},
-  panel_futuro10: {title:'10 · Próximamente', text:'Módulo independiente reservado para una futura herramienta.'}
+  panel_meteorologia: {title:'8 · Meteorología fotográfica', text:'Previsión horaria coordinada para la cámara y el hito.'},
+  panel_futuro8: {title:'9 · Próximamente', text:'Módulo independiente reservado para una futura herramienta.'},
+  panel_futuro9: {title:'10 · Próximamente', text:'Módulo independiente reservado para una futura herramienta.'},
+  panel_futuro10: {title:'11 · Próximamente', text:'Módulo independiente reservado para una futura herramienta.'}
 });
+
+/* Meteorología fotográfica: consultas explícitas y cacheadas para cámara e hito. */
+const astroWeatherCache = new Map();
+function weatherLocalDateValue(date) {
+  const d = date instanceof Date ? date : new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function renderWeatherModule(frame) {
+  const intro=document.createElement('p');
+  intro.className='photo-date-line';
+  intro.textContent='Previsión horaria en los dos extremos de la planificación: cámara y hito. La consulta usa sus coordenadas y, si está disponible, la altitud del terreno.';
+  frame.append(intro);
+
+  const controls=document.createElement('div');
+  controls.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:10px 0;';
+  const dateWrap=document.createElement('label');
+  dateWrap.style.cssText='display:grid;gap:4px;font-size:.75rem;color:#cbd5e1;';
+  dateWrap.textContent='Fecha de la sesión';
+  const date=document.createElement('input');
+  date.type='date'; date.id='astro-weather-date'; date.value=weatherLocalDateValue(getActiveDateTime());
+  date.style.cssText='padding:8px;border-radius:7px;border:1px solid #475569;background:#111827;color:#fff;';
+  dateWrap.append(date);
+  const timeWrap=document.createElement('label');
+  timeWrap.style.cssText='display:grid;gap:4px;font-size:.75rem;color:#cbd5e1;';
+  timeWrap.textContent='Hora de la sesión';
+  const timeInput=document.createElement('input');
+  timeInput.type='time'; timeInput.id='astro-weather-time';
+  const activeDate=getActiveDateTime();
+  timeInput.value=`${String(activeDate.getHours()).padStart(2,'0')}:${String(activeDate.getMinutes()).padStart(2,'0')}`;
+  timeInput.style.cssText='padding:8px;border-radius:7px;border:1px solid #475569;background:#111827;color:#fff;';
+  timeWrap.append(timeInput);
+  const btn=document.createElement('button');
+  btn.type='button'; btn.textContent='Consultar previsión';
+  btn.style.cssText='padding:9px 13px;border:1px solid #d6a84b;border-radius:7px;background:#3b2b0d;color:#fde68a;font-weight:800;';
+  btn.onclick=()=>loadAstroWeather();
+  controls.append(dateWrap,timeWrap,btn); frame.append(controls);
+
+  const status=document.createElement('p');
+  status.id='astro-weather-status'; status.style.cssText='font-size:.76rem;color:#cbd5e1;';
+  status.textContent='Pulsa «Consultar previsión» para obtener los datos más recientes.';
+  frame.append(status);
+
+  const cards=document.createElement('div');
+  cards.id='astro-weather-results';
+  cards.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px;';
+  frame.append(cards);
+
+  const note=document.createElement('p');
+  note.style.cssText='font-size:.68rem;line-height:1.45;color:#94a3b8;margin-top:12px;';
+  note.textContent='Fuente: Open-Meteo. Es una previsión, no una observación ni una garantía de visibilidad. El pronóstico horario suele cubrir hasta 16 días; fechas fuera de ese horizonte requieren datos históricos o una nueva consulta de archivo. La nubosidad y el viento del punto no describen por sí solos todo el corredor visual entre cámara e hito.';
+  frame.append(note);
+}
+function astroWeatherCard(title, data, timeLabel, elevation) {
+  const card=document.createElement('article');
+  card.style.cssText='padding:11px;border:1px solid #334155;border-radius:9px;background:rgba(15,23,42,.72);';
+  const h=document.createElement('h3'); h.textContent=title; h.style.cssText='margin:0 0 7px;color:#fbbf24;font-size:.86rem;';
+  card.append(h);
+  const sub=document.createElement('div'); sub.style.cssText='font-size:.68rem;color:#94a3b8;margin-bottom:8px;';
+  sub.textContent=`Hora local: ${timeLabel} · Altitud consultada: ${Number.isFinite(elevation)?Math.round(elevation)+' m':'automática del modelo'}`;
+  card.append(sub);
+  const rows=[
+    ['☁️ Nubosidad', data.cloud_cover, '%'],
+    ['🌬️ Viento', data.wind_speed_10m, ' km/h'],
+    ['💧 Humedad', data.relative_humidity_2m, '%'],
+    ['🌧️ Prob. precipitación', data.precipitation_probability, '%'],
+    ['🌧️ Precipitación', data.precipitation, ' mm'],
+    ['👁️ Visibilidad', data.visibility, ' m'],
+    ['🌡️ Temperatura', data.temperature_2m, ' °C']
+  ];
+  rows.forEach(([label,value,unit])=>{
+    const row=document.createElement('div'); row.style.cssText='display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid rgba(148,163,184,.13);font-size:.75rem;';
+    const a=document.createElement('span'); a.textContent=label;
+    const b=document.createElement('strong'); b.textContent=value==null?'—':`${Math.round(value*10)/10}${unit}`;
+    row.append(a,b); card.append(row);
+  });
+  return card;
+}
+async function fetchAstroWeatherPoint(label, point, date, requestedTime, elevation) {
+  const key=[point.lat.toFixed(4),point.lon.toFixed(4),date,requestedTime,Number.isFinite(elevation)?Math.round(elevation):'auto'].join('|');
+  const cached=astroWeatherCache.get(key);
+  if(cached && Date.now()-cached.at<30*60*1000) return cached.value;
+  const params=new URLSearchParams({
+    latitude:String(point.lat),longitude:String(point.lon),
+    hourly:'temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,cloud_cover,visibility,wind_speed_10m',
+    start_date:date,end_date:date,timezone:'auto',wind_speed_unit:'kmh'
+  });
+  if(Number.isFinite(elevation)) params.set('elevation',String(Math.round(elevation)));
+  const response=await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`);
+  if(!response.ok) throw new Error(`${label}: error HTTP ${response.status}`);
+  const json=await response.json();
+  if(!json.hourly?.time?.length) throw new Error(`${label}: el proveedor no devolvió horas para esa fecha.`);
+  const wantedMinutes=Number(requestedTime.slice(0,2))*60+Number(requestedTime.slice(3,5));
+  let index=0,best=Infinity;
+  json.hourly.time.forEach((t,i)=>{
+    const hour=Number(t.slice(11,13))*60+Number(t.slice(14,16));
+    const delta=Math.abs(hour-wantedMinutes);
+    if(delta<best){best=delta;index=i;}
+  });
+  const value={time:json.hourly.time[index], elevation:json.elevation??elevation, data:{}};
+  ['temperature_2m','relative_humidity_2m','precipitation_probability','precipitation','cloud_cover','visibility','wind_speed_10m'].forEach(k=>value.data[k]=json.hourly[k]?.[index]??null);
+  astroWeatherCache.set(key,{at:Date.now(),value});
+  return value;
+}
+async function loadAstroWeather() {
+  const status=document.getElementById('astro-weather-status');
+  const results=document.getElementById('astro-weather-results');
+  const dateInput=document.getElementById('astro-weather-date');
+  const timeInput=document.getElementById('astro-weather-time');
+  const button=document.querySelector('#suite-carousel-content button');
+  if(!status||!results||!dateInput||!dateInput.value||!timeInput||!timeInput.value) return;
+  const date=dateInput.value, requestedTime=timeInput.value;
+  const camera={...camPos}, scene={...targetPos};
+  const same=Math.abs(camera.lat-scene.lat)<0.000001&&Math.abs(camera.lon-scene.lon)<0.000001;
+  if(button) button.disabled=true;
+  status.textContent='Consultando previsión para cámara e hito…';
+  results.replaceChildren();
+  try {
+    const elevationFn=typeof getAstroPinGroundElevation==='function'?getAstroPinGroundElevation:null;
+    const elevations=elevationFn?await Promise.all([
+      elevationFn(camera.lat,camera.lon).catch(()=>null),
+      same?Promise.resolve(null):elevationFn(scene.lat,scene.lon).catch(()=>null)
+    ]):[null,null];
+    const [cam,sceneData]=await Promise.all([
+      fetchAstroWeatherPoint('Cámara',camera,date,requestedTime,elevations[0]),
+      same?Promise.resolve(null):fetchAstroWeatherPoint('Hito',scene,date,requestedTime,elevations[1])
+    ]);
+    const timeLabel=cam.time.slice(11,16);
+    results.append(astroWeatherCard('📷 Cámara',cam.data,timeLabel,cam.elevation));
+    if(sceneData) results.append(astroWeatherCard('🎯 Hito / escena',sceneData.data,sceneData.time.slice(11,16),sceneData.elevation));
+    status.textContent=`Previsión recibida para ${date}. Hora seleccionada: ${timeLabel}. Coordenadas capturadas al iniciar la consulta.`;
+  } catch(error) {
+    status.textContent=`No se pudo obtener la previsión: ${error.message||error}. Comprueba la conexión o elige otra fecha dentro del horizonte de pronóstico.`;
+  } finally {
+    if(button) button.disabled=false;
+  }
+}
+
 let suiteActiveModuleIndex = 0;
 const SUITE_MODULE_ORDER = Object.keys(ASTRO_SUITE_MODULES);
 function renderSuiteModule() {
@@ -2306,28 +2373,15 @@ function renderSuiteModule() {
   const frame=document.createElement('section'); frame.className='suite-panel-frame';
   const heading=document.createElement('h2'); heading.textContent=module.title; frame.append(heading);
   if (key === 'panel_pines') {
-    const grid=document.createElement('div'); grid.className='pins-data-grid';
-    const cards=[
-      ['📍 Distancia entre pines','pins-distance','wide'],
-      ['⛰️ Desnivel Cámara → Escena','pins-height-delta',''],
-      ['☀️ Sol · altura aparente / plano de escena','pins-sun-altitude',''],
-      ['🌙 Luna · altura aparente / plano de escena','pins-moon-altitude',''],
-      ['🌘 Fase e iluminación lunar','pins-moon-phase','wide']
-    ];
-    cards.forEach(([label,id,extra])=>{
-      const card=document.createElement('div'); card.className='pins-data-card'+(extra?' '+extra:'');
-      const caption=document.createElement('span'); caption.className='pins-data-label'; caption.textContent=label;
-      const value=document.createElement('strong'); value.className='pins-data-value'; value.id=id; value.textContent='Calculando…';
-      card.append(caption,value); grid.append(card);
-    });
-    frame.append(grid);
-    const note=document.createElement('p');note.className='pins-data-note';note.textContent='Datos actualizados automáticamente según la posición de los pines, la fecha y la hora seleccionadas. Las alturas de Sol y Luna incluyen su referencia al plano vertical de la Escena; se usa una altura ocular de 1,7 m y cotas del terreno DEM.';frame.append(note);
+    const note=document.createElement('p');note.className='pins-data-note';note.textContent='Resumen de la información entre pines visible permanentemente en la parte superior del mapa. La altura de los astros se calcula desde la Cámara hasta el plano vertical de la Escena, con una altura ocular de 1,7 m y cotas DEM de resolución fija.';frame.append(note);
   } else if (key === 'panel_fotografia') {
     const intro=document.createElement('p'); intro.className='photo-date-line'; intro.id='photo-panel-meta'; intro.textContent='Calculando horas solares para la fecha y el pin de escena…'; frame.append(intro);
     const table=document.createElement('table'); table.className='photo-times-table';
     table.innerHTML='<thead><tr><th>Periodo</th><th>🌅 Amanecer · inicio → fin</th><th>🌇 Atardecer · inicio → fin</th></tr></thead><tbody id="photo-times-body"></tbody>';
     frame.append(table);
     const note=document.createElement('p'); note.className='photo-times-note'; note.textContent='Hora dorada: Sol entre −0,833° (salida/puesta aparente) y +6°. Hora azul: Sol entre −6° y −4°. Los crepúsculos civil, náutico y astronómico corresponden a −6°, −12° y −18° bajo el horizonte. Horas locales del dispositivo; los intervalos pueden no existir en latitudes o fechas extremas.'; frame.append(note);
+  } else if (key === 'panel_meteorologia') {
+    renderWeatherModule(frame);
   } else {
     const description=document.createElement('p'); description.textContent=module.text; frame.append(description);
     const status=document.createElement('p'); status.textContent='Este es el espacio de trabajo de este apartado. Su desarrollo se realizará aquí, de forma independiente de los demás.'; frame.append(status);
@@ -2490,14 +2544,12 @@ function ensureAstroPinsTerrain() {
       if(astroPinsTerrainState.requestId!==requestId) return;
       if(!Number.isFinite(cameraGround)||!Number.isFinite(sceneGround)) throw new Error('Elevación DEM no válida');
       astroPinsTerrainState={key,status:'ready',cameraGround,sceneGround,requestId};
-      AstroGeoEngine.invalidate('elevaciones DEM de ambos pines actualizadas');
       updatePinsPanel(true);
     })
     .catch(error=>{
       if(astroPinsTerrainState.requestId!==requestId) return;
       console.warn('No se pudo obtener la elevación DEM fija de los pines:',error);
       astroPinsTerrainState={key,status:'error',cameraGround:null,sceneGround:null,requestId,retryAt:Date.now()+10000};
-      AstroGeoEngine.invalidate('fallo de elevación DEM de ambos pines');
       updatePinsPanel(true);
     });
   return astroPinsTerrainState;
@@ -2516,7 +2568,7 @@ function getAstroHeightAtScenePlane(altitudeRad, azimuthRad, cameraGround, scene
   const cameraEyeHeight=cameraGround+1.7;
   return cameraEyeHeight+rayHorizontalDistance*Math.tan(altitudeRad)-sceneGround;
 }
-function updatePinsPanel(force=false, sharedSnapshot=null) {
+function updatePinsPanel(force=false) {
   const now=Date.now();
   if (!force && now-(updatePinsPanel.lastRun||0)<700) return;
   updatePinsPanel.lastRun=now;
@@ -2526,10 +2578,9 @@ function updatePinsPanel(force=false, sharedSnapshot=null) {
   const moonEls=[document.getElementById('pins-moon-altitude'),document.getElementById('topinfo-moon-altitude')].filter(Boolean);
   const phaseEls=[document.getElementById('pins-moon-phase'),document.getElementById('topinfo-moon-phase')].filter(Boolean);
   if (!distanceEls.length && !deltaEls.length && !sunEls.length && !moonEls.length && !phaseEls.length) return;
-  const snapshot=sharedSnapshot||getAstroPlanningSnapshot();
-  const relation=snapshot.relation;
+  const relation=getGeodesicInfo(camPos.lat,camPos.lon,targetPos.lat,targetPos.lon);
   distanceEls.forEach(el=>el.textContent=formatDistanceMetres(relation.distM));
-  const terrainState=snapshot.terrain || {status:'loading',cameraGround:null,sceneGround:null};
+  const terrainState=map ? ensureAstroPinsTerrain() : {status:'loading',cameraGround:null,sceneGround:null};
   const cameraGround=terrainState.cameraGround, sceneGround=terrainState.sceneGround;
   if (terrainState.status==='ready' && Number.isFinite(cameraGround) && Number.isFinite(sceneGround)) {
     const delta=sceneGround-cameraGround;
@@ -2538,9 +2589,10 @@ function updatePinsPanel(force=false, sharedSnapshot=null) {
     const message=terrainState.status==='error'?'Elevación DEM no disponible':'Cargando elevación DEM…';
     deltaEls.forEach(el=>{el.textContent=message;el.style.color='#fff';});
   }
-  // Las direcciones astronómicas proceden de la misma instantánea que la geometría.
-  const sun=snapshot.sun;
-  const moon=snapshot.moon;
+  const dt=getActiveDateTime();
+  // La dirección del astro se calcula desde la cámara real, no desde el pin de escena.
+  const sun=SunCalc.getPosition(dt,camPos.lat,camPos.lon);
+  const moon=SunCalc.getMoonPosition(dt,camPos.lat,camPos.lon);
   const sunAltitudeDeg=sun.altitude*180/Math.PI;
   const moonAltitudeDeg=moon.altitude*180/Math.PI;
   const terrainReady=terrainState.status==='ready'&&Number.isFinite(cameraGround)&&Number.isFinite(sceneGround);
@@ -2553,7 +2605,7 @@ function updatePinsPanel(force=false, sharedSnapshot=null) {
   const moonText=`${formatAltitudeDegrees(moonAltitudeDeg)} · ${!terrainReady?pendingText:moonSceneHeight===null?'Plano no intersectado':formatSignedMetres(moonSceneHeight)}`;
   sunEls.forEach(el=>{el.textContent=sunText;el.style.color=sun.altitude>=0?'#fde68a':'#cbd5e1';});
   moonEls.forEach(el=>{el.textContent=moonText;el.style.color=moon.altitude>=0?'#bae6fd':'#cbd5e1';});
-  const illumination=snapshot.illumination;
+  const illumination=SunCalc.getMoonIllumination(dt);
   const phase=((illumination.phase%1)+1)%1;
   let phaseName;
   if (phase<0.03 || phase>=0.97) phaseName='Luna nueva';
@@ -2773,13 +2825,7 @@ function loadSavedPlanning(id){const item=readPlanningStore().find(x=>x.id===id)
  const dt=document.getElementById('planDateTime');if(dt){const d=new Date(currentTimeMs);dt.value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}T${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;}
  const sensor=document.getElementById('sensorPreset');if(sensor)sensor.value=sensorFormat;const focal=document.getElementById('focalSlider');if(focal)focal.value=String(Math.max(0,Math.min(1000,1000*Math.log(currentFocal/8)/Math.log(600/8))));if(typeof updateFocalReadout==='function')updateFocalReadout();
  if(map){if(map.getSource('camera-pin')){};if(typeof syncPinsFromMarkers==='function')syncPinsFromMarkers();if(item.mapView)map.jumpTo({center:[item.mapView.lon,item.mapView.lat],zoom:item.mapView.zoom,bearing:item.mapView.bearing,pitch:item.mapView.pitch});}
- if(typeof setCameraPinLatLng==='function')setCameraPinLatLng(camPos.lat,camPos.lon);if(typeof setTargetPinLatLng==='function')setTargetPinLatLng(targetPos.lat,targetPos.lon);
- // Los setters reinicializan el desplazamiento al cambiar la cámara; al restaurar
- // una planificación recuperamos explícitamente el ajuste lateral guardado.
- lateralOffsetMeters=Number(item.lateralOffsetMeters)||0;
- applyLateralOffset();
- if(typeof onDateTimePickerChange==='function')onDateTimePickerChange();else updatePlannerAll();
- saveLastWorkState();updatePinsPanel(true);closePlanningPanel();
+ if(typeof setCameraPinLatLng==='function')setCameraPinLatLng(camPos.lat,camPos.lon);if(typeof setTargetPinLatLng==='function')setTargetPinLatLng(targetPos.lat,targetPos.lon);if(typeof onDateTimePickerChange==='function')onDateTimePickerChange();saveLastWorkState();updatePinsPanel(true);closePlanningPanel();
 }
 function deleteSavedPlanning(id){if(!confirm('¿Eliminar esta planificación guardada?'))return;writePlanningStore(readPlanningStore().filter(x=>x.id!==id));renderPlanningPanel();}
 
