@@ -357,6 +357,8 @@ let pendingVRRequest = false;
 
 let map = null, camMarker = null, targetMarker = null, blueDotMarker = null;
 let buildingsCacheKey = '';
+// Estado transitorio: evita cálculos DEM/visibilidad pesados durante el arrastre de pines.
+let astroPinsDragging = false;
 let moonRiseSetCacheKey = '', moonRiseSetCache = { rise: null, set: null };
 let lastSightlineCheck = 0, sightlineStatus = '⛰️ Visibilidad: esperando relieve…';
 
@@ -564,6 +566,7 @@ function createSceneMarkers(startLat, startLon) {
   // Durante el arrastre solo sincronizamos coordenadas en memoria. Los cálculos
   // y consultas externas se consolidan al soltar el pin (dragend), evitando
   // lanzar DEM/Overpass repetidamente por cada pequeño movimiento.
+  camMarker.on('dragstart', () => { astroPinsDragging = true; });
   camMarker.on('drag', () => {
     const ll = camMarker.getLngLat();
     camPos = { lat: ll.lat, lon: ll.lng };
@@ -571,14 +574,17 @@ function createSceneMarkers(startLat, startLon) {
   });
   camMarker.on('dragend', () => {
     const ll = camMarker.getLngLat();
+    astroPinsDragging = false;
     setCameraPinLatLng(ll.lat, ll.lng);
   });
+  targetMarker.on('dragstart', () => { astroPinsDragging = true; });
   targetMarker.on('drag', () => {
     const ll = targetMarker.getLngLat();
     targetPos = { lat: ll.lat, lon: ll.lng };
   });
   targetMarker.on('dragend', () => {
     const ll = targetMarker.getLngLat();
+    astroPinsDragging = false;
     setTargetPinLatLng(ll.lat, ll.lng);
   });
   camMarker.getElement().addEventListener('click', e => { e.stopPropagation(); togglePinInfo('camera'); });
@@ -626,8 +632,6 @@ function setCameraPinLatLng(lat, lon) {
   if (mapMode === 'vr') aimCameraAtTarget();
   if (mapMode !== '2d') fetch3DBuildingsAround();
   updatePlannerAll();
-  refreshPlanningLines(true);
-  refreshOpticalCone();
   saveLastWorkState();
 }
 
@@ -638,8 +642,6 @@ function setTargetPinLatLng(lat, lon) {
   if (mapMode === 'vr') aimCameraAtTarget();
   if (mapMode !== '2d') fetch3DBuildingsAround();
   updatePlannerAll();
-  refreshPlanningLines(true);
-  refreshOpticalCone();
   saveLastWorkState();
 }
 
@@ -2217,14 +2219,14 @@ function drawVRSkyOverlay() {
 }
 function renderUnifiedOverlayLoop() {
   requestAnimationFrame(renderUnifiedOverlayLoop);
-  updatePinsPanel(false);
+  if (!astroPinsDragging) updatePinsPanel(false);
   const cv=document.getElementById('overlayCanvas');
   if(cv){
     cv.style.display=mapMode==='vr'?'block':'none';
-    if(mapMode==='vr') drawVRSkyOverlay();
+    if(mapMode==='vr' && !astroPinsDragging) drawVRSkyOverlay();
   }
   if(!map||typeof map.project!=='function') return;
-  if(mapMode!=='vr') {
+  if(mapMode!=='vr' && !astroPinsDragging) {
     refreshPlanningLines(false);
     updateTerrainSightline();
   }
@@ -2722,7 +2724,13 @@ function loadSavedPlanning(id){const item=readPlanningStore().find(x=>x.id===id)
  const dt=document.getElementById('planDateTime');if(dt){const d=new Date(currentTimeMs);dt.value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}T${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;}
  const sensor=document.getElementById('sensorPreset');if(sensor)sensor.value=sensorFormat;const focal=document.getElementById('focalSlider');if(focal)focal.value=String(Math.max(0,Math.min(1000,1000*Math.log(currentFocal/8)/Math.log(600/8))));if(typeof updateFocalReadout==='function')updateFocalReadout();
  if(map){if(map.getSource('camera-pin')){};if(typeof syncPinsFromMarkers==='function')syncPinsFromMarkers();if(item.mapView)map.jumpTo({center:[item.mapView.lon,item.mapView.lat],zoom:item.mapView.zoom,bearing:item.mapView.bearing,pitch:item.mapView.pitch});}
- if(typeof setCameraPinLatLng==='function')setCameraPinLatLng(camPos.lat,camPos.lon);if(typeof setTargetPinLatLng==='function')setTargetPinLatLng(targetPos.lat,targetPos.lon);if(typeof onDateTimePickerChange==='function')onDateTimePickerChange();saveLastWorkState();updatePinsPanel(true);closePlanningPanel();
+ if(typeof setCameraPinLatLng==='function')setCameraPinLatLng(camPos.lat,camPos.lon);if(typeof setTargetPinLatLng==='function')setTargetPinLatLng(targetPos.lat,targetPos.lon);
+ // Los setters reinicializan el desplazamiento al cambiar la cámara; al restaurar
+ // una planificación recuperamos explícitamente el ajuste lateral guardado.
+ lateralOffsetMeters=Number(item.lateralOffsetMeters)||0;
+ applyLateralOffset();
+ if(typeof onDateTimePickerChange==='function')onDateTimePickerChange();else updatePlannerAll();
+ saveLastWorkState();updatePinsPanel(true);closePlanningPanel();
 }
 function deleteSavedPlanning(id){if(!confirm('¿Eliminar esta planificación guardada?'))return;writePlanningStore(readPlanningStore().filter(x=>x.id!==id));renderPlanningPanel();}
 
