@@ -1113,13 +1113,14 @@ function map3DZoom(delta) {
 
 function applyVRFreeCamera() {
   if (!map || mapMode !== 'vr') return;
-  // En VR el mapa deja de ser la imagen del visor: queda como soporte DEM oculto.
-  // Vista cenital amplia para cargar elevaciones alrededor de la cámara; el horizonte
-  // fotográfico se dibuja aparte, sin inclinar ni deformar el mapa.
+  // En VR el mapa es únicamente el soporte DEM oculto. Mantenerlo anclado
+  // al origen fijo de cámara evita mover/reconsultar teselas al ajustar el
+  // desplazamiento lateral de uno en uno; el visor usa camPos para la óptica.
+  const demOrigin=baseCamPos;
   const c=map.getCenter();
-  if(Math.abs(c.lat-camPos.lat)>0.00001 || Math.abs(c.lng-camPos.lon)>0.00001 ||
+  if(Math.abs(c.lat-demOrigin.lat)>0.00001 || Math.abs(c.lng-demOrigin.lon)>0.00001 ||
      Math.abs(map.getZoom()-11.5)>0.03 || map.getPitch()>0.5 || Math.abs(map.getBearing())>0.5) {
-    map.jumpTo({ center:[camPos.lon,camPos.lat], bearing:0, pitch:0, zoom:11.5 });
+    map.jumpTo({ center:[demOrigin.lon,demOrigin.lat], bearing:0, pitch:0, zoom:11.5 });
   }
 }
 
@@ -1451,7 +1452,8 @@ function syncPinsFromMarkers() {
       const p=camMarker.getLngLat();
       if (Number.isFinite(p.lat) && Number.isFinite(p.lng)) {
         camPos={lat:p.lat,lon:p.lng};
-        baseCamPos={lat:p.lat,lon:p.lng};
+        // baseCamPos es el ancla DEM/origen del perfil; no debe seguir el
+        // ajuste lateral de camPos, o cada pulsación invalidaría el horizonte.
       }
     }
     if (targetMarker) {
