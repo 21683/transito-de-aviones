@@ -71,6 +71,12 @@
   #planning-launcher { position:fixed; left:9px; bottom:156px; z-index:75; display:flex; align-items:center; gap:7px; padding:9px 12px; border:1px solid rgba(251,191,36,.65); border-radius:11px; color:#fff; background:rgba(5,10,22,.9); box-shadow:0 5px 18px rgba(0,0,0,.4); font-size:.76rem; font-weight:800; cursor:pointer; backdrop-filter:blur(10px); }
   #planning-panel { display:none; position:fixed; left:9px; bottom:202px; z-index:76; width:min(340px,calc(100vw - 18px)); max-height:min(70dvh,560px); overflow:auto; padding:12px; border:1px solid rgba(251,191,36,.58); border-radius:14px; color:var(--text); background:rgba(5,10,22,.96); box-shadow:0 12px 32px rgba(0,0,0,.55); backdrop-filter:blur(14px); }
   #planning-panel.open { display:block; }
+  /* En móvil, el HUD inferior y los controles de zoom ocupan más altura.
+     Subimos el acceso al planificador bajo el panel superior para evitar solapes. */
+  @media (max-width:600px) {
+    #planning-launcher { left:9px; top:145px; bottom:auto; }
+    #planning-panel { left:9px; top:191px; bottom:auto; max-height:calc(100dvh - 205px); }
+  }
   .planning-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; color:var(--gold); font-size:.88rem; font-weight:850; }
   .planning-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
   .planning-action,.planning-secondary { width:100%; min-width:0; padding:10px 9px; border:1px solid var(--border); border-radius:9px; color:#fff; background:rgba(255,255,255,.075); text-align:left; font-size:.75rem; font-weight:750; cursor:pointer; }
