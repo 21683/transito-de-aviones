@@ -6,7 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#050811">
-<title>AstroPhoto Suite · hitos anclados al terreno</title>
+<title>AstroPhoto Suite · motor coordinado v46</title>
+<meta name="astrophoto-suite-build" content="v46-motor-coordinado">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <script>
 !function(){"use strict";var w=Math.PI,i=Math.sin,c=Math.cos,o=Math.tan,a=Math.asin,d=Math.atan2,s=Math.acos,p=w/180,e=864e5,n=2440588,r=2451545;function m(t){return new Date((t+.5-n)*e)}function D(t){return t.valueOf()/e-.5+n-r}var u=23.4397*p;function f(t,n){return d(i(t)*c(u)-o(n)*i(u),c(t))}function P(t,n){return a(i(n)*c(u)+c(n)*i(u)*i(t))}function l(t,n,e){return d(i(t),c(t)*i(n)-o(e)*c(n))}function h(t,n,e){return a(i(n)*i(e)+c(n)*c(e)*c(t))}function M(t,n){return p*(280.16+360.9856235*t)-n}function y(t){return p*(357.5291+.98560028*t)}function b(t){return t+p*(1.9148*i(t)+.02*i(2*t)+3e-4*i(3*t))+102.9372*p+w}function g(t){t=b(y(t));return{dec:P(t,0),ra:f(t,0)}}function L(t,n,e){return 2451545+.0009+(t+e)/360+n+.0053*i(y(n))-.0069*i(2*b(y(n)))}var H={getPosition:function(t,n,e){var a=p*-e,e=p*n,n=D(t),t=g(n),a=M(n,a)-t.ra;return{azimuth:l(a,e,t.dec),altitude:h(a,e,t.dec)}},getTimes:function(date,lat,lon){
@@ -560,8 +561,26 @@ function createSceneMarkers(startLat, startLon) {
   tgtEl.innerHTML = '<div style="background:rgba(244,63,94,0.92);color:#fff;border:2px solid #fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 0 10px #f43f5e;">🎯</div>';
   targetMarker = new maplibregl.Marker({ element: tgtEl, anchor: 'center', draggable: true }).setLngLat(new Array(targetPos.lon, targetPos.lat)).addTo(map);
 
-  camMarker.on('drag', () => { const ll = camMarker.getLngLat(); setCameraPinLatLng(ll.lat, ll.lng); });
-  targetMarker.on('drag', () => { const ll = targetMarker.getLngLat(); setTargetPinLatLng(ll.lat, ll.lng); });
+  // Durante el arrastre solo sincronizamos coordenadas en memoria. Los cálculos
+  // y consultas externas se consolidan al soltar el pin (dragend), evitando
+  // lanzar DEM/Overpass repetidamente por cada pequeño movimiento.
+  camMarker.on('drag', () => {
+    const ll = camMarker.getLngLat();
+    camPos = { lat: ll.lat, lon: ll.lng };
+    baseCamPos = { lat: ll.lat, lon: ll.lng };
+  });
+  camMarker.on('dragend', () => {
+    const ll = camMarker.getLngLat();
+    setCameraPinLatLng(ll.lat, ll.lng);
+  });
+  targetMarker.on('drag', () => {
+    const ll = targetMarker.getLngLat();
+    targetPos = { lat: ll.lat, lon: ll.lng };
+  });
+  targetMarker.on('dragend', () => {
+    const ll = targetMarker.getLngLat();
+    setTargetPinLatLng(ll.lat, ll.lng);
+  });
   camMarker.getElement().addEventListener('click', e => { e.stopPropagation(); togglePinInfo('camera'); });
   targetMarker.getElement().addEventListener('click', e => { e.stopPropagation(); togglePinInfo('scene'); });
 }
@@ -1745,8 +1764,11 @@ function drawTimeTape() {
 }
 
 function updatePlannerAll() {
+  // Coordinador común de la planificación: ambos pines y la fecha alimentan
+  // los paneles dependientes. El panel fotográfico usa su propia firma/caché,
+  // por lo que puede mantenerse sincronizado sin repetir cálculos innecesarios.
   updatePinsPanel(true);
-  if (SUITE_MODULE_ORDER[suiteActiveModuleIndex] === 'panel_fotografia') updatePhotographyPanel(false);
+  updatePhotographyPanel(false);
   const dt = getActiveDateTime();
   const yyyy = dt.getFullYear(), mm = String(dt.getMonth() + 1).padStart(2, '0'), dd = String(dt.getDate()).padStart(2, '0');
   const hh = String(dt.getHours()).padStart(2, '0'), mi = String(dt.getMinutes()).padStart(2, '0');
