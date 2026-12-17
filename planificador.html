@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#050811">
-<title>AstroPhoto Suite · motor geoespacial común v48</title>
-<meta name="astrophoto-suite-build" content="v48-motor-geoespacial-comun">
+<title>AstroPhoto Suite · motor geoespacial y terreno v49</title>
+<meta name="astrophoto-suite-build" content="v49-motor-geoespacial-terreno">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <script>
 !function(){"use strict";var w=Math.PI,i=Math.sin,c=Math.cos,o=Math.tan,a=Math.asin,d=Math.atan2,s=Math.acos,p=w/180,e=864e5,n=2440588,r=2451545;function m(t){return new Date((t+.5-n)*e)}function D(t){return t.valueOf()/e-.5+n-r}var u=23.4397*p;function f(t,n){return d(i(t)*c(u)-o(n)*i(u),c(t))}function P(t,n){return a(i(n)*c(u)+c(n)*i(u)*i(t))}function l(t,n,e){return d(i(t),c(t)*i(n)-o(e)*c(n))}function h(t,n,e){return a(i(n)*i(e)+c(n)*c(e)*c(t))}function M(t,n){return p*(280.16+360.9856235*t)-n}function y(t){return p*(357.5291+.98560028*t)}function b(t){return t+p*(1.9148*i(t)+.02*i(2*t)+3e-4*i(3*t))+102.9372*p+w}function g(t){t=b(y(t));return{dec:P(t,0),ra:f(t,0)}}function L(t,n,e){return 2451545+.0009+(t+e)/360+n+.0053*i(y(n))-.0069*i(2*b(y(n)))}var H={getPosition:function(t,n,e){var a=p*-e,e=p*n,n=D(t),t=g(n),a=M(n,a)-t.ra;return{azimuth:l(a,e,t.dec),altitude:h(a,e,t.dec)}},getTimes:function(date,lat,lon){
@@ -247,7 +247,7 @@
 </div>
 
 <section id="suite-module-dock" aria-label="Menú horizontal de trabajo AstroPhoto Suite" aria-live="polite">
-  <div class="suite-carousel-top"><span class="suite-dock-heading">ASTROPHOTO SUITE · MOTOR GEOESPACIAL v48</span></div>
+  <div class="suite-carousel-top"><span class="suite-dock-heading">ASTROPHOTO SUITE · MOTOR GEOESPACIAL v49</span></div>
   <div class="suite-carousel-nav"><button type="button" class="suite-carousel-arrow" onclick="stepSuiteModule(-1)" aria-label="Menú anterior">‹</button><span id="suite-carousel-counter">1 / 10</span><button type="button" class="suite-carousel-arrow" onclick="stepSuiteModule(1)" aria-label="Menú siguiente">›</button></div>
   <div id="suite-carousel-content" class="suite-carousel-content" tabindex="0"></div>
   <div class="suite-carousel-hint">Desliza a izquierda o derecha para cambiar de apartado</div>
@@ -1661,7 +1661,7 @@ function getGeodesicInfo(lat1, lon1, lat2, lon2) {
   return { distM: 2 * R * Math.asin(Math.sqrt(a)), az: (Math.atan2(y, x) * 180 / Math.PI + 360) % 360 };
 }
 
-// Motor geoespacial común v48: una instantánea coherente para los dos pines
+// Motor geoespacial común v49: instantánea coherente de pines, efemérides y DEM de ambos extremos
 // y el instante activo. Se invalida por firma de entradas (coordenadas/fecha),
 // sin peticiones externas ni cambios en el estado persistido de la aplicación.
 const AstroGeoEngine = {
@@ -1683,13 +1683,24 @@ const AstroGeoEngine = {
     const moon = SunCalc.getMoonPosition(dt,camPos.lat,camPos.lon);
     const illumination = SunCalc.getMoonIllumination(dt);
     const solarTimes = SunCalc.getTimes(dt,camPos.lat,camPos.lon);
+    // El estado DEM se obtiene del mismo gestor/cache que ya utiliza el panel.
+    // No se crea una segunda petición ni una segunda fuente de elevaciones.
+    const terrainState = (typeof map !== 'undefined' && map)
+      ? ensureAstroPinsTerrain()
+      : {status:'idle',cameraGround:null,sceneGround:null,requestId:0};
+    const terrain = Object.freeze({
+      status:terrainState.status,
+      cameraGround:Number.isFinite(terrainState.cameraGround)?terrainState.cameraGround:null,
+      sceneGround:Number.isFinite(terrainState.sceneGround)?terrainState.sceneGround:null,
+      requestId:terrainState.requestId
+    });
     this.signature = signature;
     this.snapshot = Object.freeze({
       revision:this.revision, computedAt:Date.now(), dateTimeMs:dt.getTime(),
       camera:Object.freeze({lat:camPos.lat,lon:camPos.lon}),
       scene:Object.freeze({lat:targetPos.lat,lon:targetPos.lon}),
       relation:Object.freeze(relation), sun:Object.freeze(sun), moon:Object.freeze(moon),
-      illumination:Object.freeze(illumination), solarTimes:Object.freeze(solarTimes)
+      illumination:Object.freeze(illumination), solarTimes:Object.freeze(solarTimes), terrain
     });
     return this.snapshot;
   }
@@ -2479,12 +2490,14 @@ function ensureAstroPinsTerrain() {
       if(astroPinsTerrainState.requestId!==requestId) return;
       if(!Number.isFinite(cameraGround)||!Number.isFinite(sceneGround)) throw new Error('Elevación DEM no válida');
       astroPinsTerrainState={key,status:'ready',cameraGround,sceneGround,requestId};
+      AstroGeoEngine.invalidate('elevaciones DEM de ambos pines actualizadas');
       updatePinsPanel(true);
     })
     .catch(error=>{
       if(astroPinsTerrainState.requestId!==requestId) return;
       console.warn('No se pudo obtener la elevación DEM fija de los pines:',error);
       astroPinsTerrainState={key,status:'error',cameraGround:null,sceneGround:null,requestId,retryAt:Date.now()+10000};
+      AstroGeoEngine.invalidate('fallo de elevación DEM de ambos pines');
       updatePinsPanel(true);
     });
   return astroPinsTerrainState;
@@ -2516,7 +2529,7 @@ function updatePinsPanel(force=false, sharedSnapshot=null) {
   const snapshot=sharedSnapshot||getAstroPlanningSnapshot();
   const relation=snapshot.relation;
   distanceEls.forEach(el=>el.textContent=formatDistanceMetres(relation.distM));
-  const terrainState=map ? ensureAstroPinsTerrain() : {status:'loading',cameraGround:null,sceneGround:null};
+  const terrainState=snapshot.terrain || {status:'loading',cameraGround:null,sceneGround:null};
   const cameraGround=terrainState.cameraGround, sceneGround=terrainState.sceneGround;
   if (terrainState.status==='ready' && Number.isFinite(cameraGround) && Number.isFinite(sceneGround)) {
     const delta=sceneGround-cameraGround;
