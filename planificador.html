@@ -2497,6 +2497,7 @@ function renderPlanningPanel(){
   p.innerHTML=planningPanelHeader('ASTROPHOTO · GESTIÓN',false)+`<div class="planning-actions">
    <button class="planning-action" onclick="openPlanningSave()">💾 Guardar<small>Guardar la planificación actual con nombre</small></button>
    <button class="planning-action" onclick="openPlanningList()">🗓️ Planificaciones<small>Futuras y sesiones ya pasadas</small></button>
+   <button class="planning-action" style="grid-column:1 / -1;border-color:rgba(56,189,248,.65);background:rgba(14,116,144,.22);" onclick="openAstroTransitSearch()">☀️🌙 Buscar tránsitos solares y lunares<small>Encontrar pasos del Sol y la Luna sobre el hito</small></button>
    <button class="planning-action" onclick="openPlanningPOI()">📍 Puntos de interés<small>Preparado para una próxima fase</small></button>
    <button class="planning-action" onclick="showPlanningReserved('Biblioteca fotográfica')">📷 Próximamente<small>Espacio reservado</small></button>
    <button class="planning-action" onclick="showPlanningReserved('Rutas y localizaciones')">🧭 Próximamente<small>Espacio reservado</small></button>
