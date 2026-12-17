@@ -88,6 +88,21 @@
   .planning-entry strong { display:block; font-size:.76rem; }
   .planning-entry small { display:block; margin:4px 0 7px; color:var(--muted); font-size:.64rem; }
   .planning-entry button { margin:2px 4px 0 0; padding:5px 7px; border:1px solid var(--border); border-radius:6px; color:#fff; background:rgba(255,255,255,.08); font-size:.65rem; }
+  .transit-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin:9px 0; }
+  .transit-field { min-width:0; display:flex; flex-direction:column; gap:4px; color:var(--muted); font-size:.65rem; }
+  .transit-field.wide { grid-column:1 / -1; }
+  .transit-field input,.transit-field select { width:100%; min-width:0; padding:8px 7px; border:1px solid var(--border); border-radius:8px; color:#fff; background:#101827; font-size:.72rem; }
+  .transit-field select option { color:#111; }
+  .transit-primary { width:100%; padding:10px; border:1px solid rgba(56,189,248,.65); border-radius:9px; color:#e0f2fe; background:rgba(14,116,144,.28); font-size:.76rem; font-weight:850; }
+  .transit-status { margin:8px 0; color:var(--muted); font-size:.67rem; line-height:1.4; }
+  .transit-result { margin:8px 0; padding:9px; border:1px solid rgba(255,255,255,.16); border-radius:9px; background:rgba(255,255,255,.055); }
+  .transit-result strong { display:block; font-size:.74rem; }
+  .transit-result small { display:block; margin:4px 0; color:var(--muted); font-size:.65rem; line-height:1.45; }
+  .transit-result button { padding:5px 8px; border:1px solid rgba(56,189,248,.45); border-radius:7px; color:#bae6fd; background:rgba(14,116,144,.18); font-size:.65rem; }
+  .transit-toolbar { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin:8px 0; }
+  .transit-toolbar label { color:var(--muted); font-size:.63rem; }
+  .transit-toolbar select { display:block; width:100%; margin-top:3px; padding:7px; border:1px solid var(--border); border-radius:7px; color:#fff; background:#101827; font-size:.68rem; }
+  .transit-note { color:var(--muted); font-size:.62rem; line-height:1.4; margin:7px 0; }
   body.vr-active #planning-launcher, body.vr-active #planning-panel { display:none !important; }
 
   #tools-drawer { display: none; position: fixed; top: 48px; right: 8px; z-index: 80; width: min(320px, calc(100vw - 16px)); max-height: calc(100dvh - 60px); overflow-y: auto; overscroll-behavior: contain; background: var(--glass-strong); border: 1px solid var(--border); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-radius: 15px; padding: 10px; flex-direction: column; gap: 6px; box-shadow: 0 10px 28px rgba(0,0,0,0.6); }
@@ -2492,11 +2507,171 @@ function renderPlanningPanel(){
  }else if(planningView==='list'){
   const all=readPlanningStore().sort((a,b)=>(a.shootAt||0)-(b.shootAt||0));const now=Date.now();const future=all.filter(x=>(x.shootAt||0)>=now);const past=all.filter(x=>(x.shootAt||0)<now).sort((a,b)=>(b.shootAt||0)-(a.shootAt||0));
   const entry=x=>`<article class="planning-entry"><strong>${escapePlanningText(x.name||'Sin nombre')}</strong><small>📅 ${escapePlanningText(new Date(x.shootAt).toLocaleString())}</small><button onclick="loadSavedPlanning('${x.id}')">Abrir</button><button onclick="deleteSavedPlanning('${x.id}')">Eliminar</button></article>`;
-  p.innerHTML=planningPanelHeader('PLANIFICACIONES')+`<h3 style="font-size:.75rem;color:#86efac;margin:7px 0;">Próximas · ordenadas por fecha y hora</h3>${future.length?future.map(entry).join(''):'<p style="font-size:.7rem;color:var(--muted);">No hay planificaciones futuras.</p>'}<details style="margin-top:12px;" ${past.length?'':'open'}><summary style="font-size:.75rem;color:#cbd5e1;font-weight:800;cursor:pointer;">Carpeta de planificaciones pasadas (${past.length})</summary>${past.length?past.map(entry).join(''):'<p style="font-size:.7rem;color:var(--muted);margin-top:7px;">Todavía no hay sesiones pasadas.</p>'}</details>`;
+  p.innerHTML=planningPanelHeader('PLANIFICACIONES')+`<button class="transit-primary" onclick="openAstroTransitSearch()">☀️🌙 Buscar tránsitos solares y lunares</button><h3 style="font-size:.75rem;color:#86efac;margin:10px 0 7px;">Próximas · ordenadas por fecha y hora</h3>${future.length?future.map(entry).join(''):'<p style="font-size:.7rem;color:var(--muted);">No hay planificaciones futuras.</p>'}<details style="margin-top:12px;" ${past.length?'':'open'}><summary style="font-size:.75rem;color:#cbd5e1;font-weight:800;cursor:pointer;">Carpeta de planificaciones pasadas (${past.length})</summary>${past.length?past.map(entry).join(''):'<p style="font-size:.7rem;color:var(--muted);margin-top:7px;">Todavía no hay sesiones pasadas.</p>'}</details>`;
+ }else if(planningView==='search'){
+  const localDate=new Date();const yyyy=localDate.getFullYear(),mm=String(localDate.getMonth()+1).padStart(2,'0'),dd=String(localDate.getDate()).padStart(2,'0');
+  p.innerHTML=planningPanelHeader('BUSCADOR SOL · LUNA')+`<p class="transit-note">Busca pasos del astro por el plano vertical del hito. No exige alineación perfecta: admite el desplazamiento lateral que configures para que puedas recolocar la cámara.</p><div class="transit-form">
+   <label class="transit-field wide">Astro<select id="transit-body" onchange="updateTransitPhaseControl()"><option value="moon">🌙 Luna · todas las fases</option><option value="sun">☀️ Sol</option></select></label>
+   <label class="transit-field">Desde<input id="transit-start" type="date" value="${yyyy}-${mm}-${dd}"></label>
+   <label class="transit-field">Días de búsqueda<input id="transit-days" type="number" min="1" max="3650" step="1" value="365"></label>
+   <label class="transit-field">Altura deseada sobre el hito (m)<input id="transit-height" type="number" min="0" step="1" value="20"></label>
+   <label class="transit-field">Margen vertical ± (m)<input id="transit-vertical" type="number" min="1" step="1" value="30"></label>
+   <label class="transit-field wide">Margen lateral de cámara ± (m)<input id="transit-lateral" type="number" min="1" step="1" value="100"></label>
+   <label class="transit-field wide" id="transit-phase-wrap">Filtrar fase lunar<select id="transit-phase"><option value="all">Todas las fases (sin excluir ninguna)</option><option value="Luna nueva">Luna nueva</option><option value="Luna creciente">Luna creciente</option><option value="Cuarto creciente">Cuarto creciente</option><option value="Gibosa creciente">Gibosa creciente</option><option value="Luna llena">Luna llena</option><option value="Gibosa menguante">Gibosa menguante</option><option value="Cuarto menguante">Cuarto menguante</option><option value="Luna menguante">Luna menguante</option></select></label>
+  </div><button id="transit-run" class="transit-primary" onclick="runAstroTransitSearch()">🔎 Buscar oportunidades</button><div id="transit-status" class="transit-status">Los pines actuales serán el punto de observación y el hito. El DEM debe estar disponible para calcular alturas en metros.</div>
+  <div id="transit-results-wrap" style="display:none;"><div id="transit-count" style="font-size:.72rem;font-weight:800;color:#86efac;margin:10px 0;"></div><div class="transit-toolbar"><label>Ordenar por<select id="transit-sort" onchange="renderAstroTransitResults()"><option value="date">Fecha y hora · ascendente</option><option value="date-desc">Fecha y hora · descendente</option><option value="phase">Fase lunar</option><option value="photo">Hora fotográfica</option><option value="height">Desviación vertical</option><option value="lateral">Desviación lateral</option><option value="illumination">Iluminación lunar</option></select></label><label>Fase<select id="transit-phase-filter" onchange="renderAstroTransitResults()"><option value="all">Todas</option><option value="Luna nueva">Nueva</option><option value="Luna creciente">Creciente</option><option value="Cuarto creciente">Cuarto creciente</option><option value="Gibosa creciente">Gibosa creciente</option><option value="Luna llena">Llena</option><option value="Gibosa menguante">Gibosa menguante</option><option value="Cuarto menguante">Cuarto menguante</option><option value="Luna menguante">Menguante</option></select></label></div><div id="transit-results"></div></div><p class="transit-note">La búsqueda usa las efemérides integradas y el DEM Terrarium fijo de la aplicación. La visibilidad real puede verse afectada por montañas, edificios y refracción; comprueba cada candidato en el mapa y el visor antes de planificar la toma.</p>`;
+  updateTransitPhaseControl();
  }else if(planningView==='poi'){
   let pois=[];try{pois=JSON.parse(localStorage.getItem(ASTRO_POI_KEY)||'[]');if(!Array.isArray(pois))pois=[];}catch(_){pois=[];}
   p.innerHTML=planningPanelHeader('PUNTOS DE INTERÉS')+`<p style="font-size:.72rem;color:var(--muted);line-height:1.45;">Este apartado queda reservado para guardar los puntos de interés que creemos en una futura implementación.</p><p style="font-size:.68rem;margin-top:8px;">Puntos almacenados: ${pois.length}</p>`;
  }else{p.innerHTML=planningPanelHeader(planningView)+`<p style="font-size:.72rem;color:var(--muted);">Este espacio queda reservado para futuras herramientas de AstroPhoto Suite.</p>`;}
+}
+let astroTransitResults=[];
+let astroTransitSearchRunning=false;
+const ASTRO_TRANSIT_STEP_MS=120000; // Muestreo temporal de 2 minutos.
+function openAstroTransitSearch(){planningView='search';renderPlanningPanel();}
+function updateTransitPhaseControl(){
+ const body=document.getElementById('transit-body'),wrap=document.getElementById('transit-phase-wrap');
+ if(wrap&&body)wrap.style.display=body.value==='moon'?'flex':'none';
+ const filter=document.getElementById('transit-phase-filter');if(filter&&body&&body.value==='sun')filter.value='all';
+}
+function getTransitMoonPhase(dt){
+ const illumination=SunCalc.getMoonIllumination(dt),phase=((illumination.phase%1)+1)%1;
+ let name;
+ if(phase<0.03||phase>=0.97)name='Luna nueva';
+ else if(phase<0.22)name='Luna creciente';
+ else if(phase<0.28)name='Cuarto creciente';
+ else if(phase<0.47)name='Gibosa creciente';
+ else if(phase<0.53)name='Luna llena';
+ else if(phase<0.72)name='Gibosa menguante';
+ else if(phase<0.78)name='Cuarto menguante';
+ else name='Luna menguante';
+ return {name,fraction:illumination.fraction,phase};
+}
+function getTransitPhotoWindow(sunAltitudeDeg){
+ if(sunAltitudeDeg>6)return 'Día';
+ if(sunAltitudeDeg>=-4)return 'Hora dorada';
+ if(sunAltitudeDeg>=-6)return 'Hora azul';
+ if(sunAltitudeDeg>=-12)return 'Crepúsculo náutico';
+ if(sunAltitudeDeg>=-18)return 'Crepúsculo astronómico';
+ return 'Noche astronómica';
+}
+function getTransitRawMetrics(dt,body,cameraGround,sceneGround,relation,targetHeight){
+ const pos=body==='moon'?SunCalc.getMoonPosition(dt,camPos.lat,camPos.lon):SunCalc.getPosition(dt,camPos.lat,camPos.lon);
+ const altitudeDeg=pos.altitude*180/Math.PI;
+ if(altitudeDeg<=0)return null; // No considerar pasos bajo el horizonte geométrico.
+ const astroAzimuthDeg=(pos.azimuth*180/Math.PI+180+360)%360;
+ const deltaAz=normalizeAngle180(astroAzimuthDeg-relation.az),deltaRad=deltaAz*Math.PI/180;
+ const forward=Math.cos(deltaRad);if(forward<=0.02)return null;
+ const alongDistance=relation.distM/forward,lateralOffset=relation.distM*Math.tan(deltaRad);
+ const height=cameraGround+1.7+alongDistance*Math.tan(pos.altitude)-sceneGround;
+ if(!Number.isFinite(height)||!Number.isFinite(lateralOffset)||height<0)return null;
+ return {pos,altitudeDeg,astroAzimuthDeg,deltaAz,alongDistance,lateralOffset,height,verticalError:height-targetHeight};
+}
+function getTransitCandidate(dt,body,cameraGround,sceneGround,relation,targetHeight,verticalTolerance,lateralTolerance){
+ const raw=getTransitRawMetrics(dt,body,cameraGround,sceneGround,relation,targetHeight);if(!raw)return null;
+ const {pos,altitudeDeg,astroAzimuthDeg,deltaAz,alongDistance,lateralOffset,height,verticalError}=raw;
+ if(Math.abs(verticalError)>verticalTolerance||Math.abs(lateralOffset)>lateralTolerance)return null;
+ const sun=SunCalc.getPosition(dt,camPos.lat,camPos.lon),sunAltitudeDeg=sun.altitude*180/Math.PI;
+ const moon=body==='moon'?getTransitMoonPhase(dt):null;
+ const score=(verticalError/verticalTolerance)**2+(lateralOffset/lateralTolerance)**2;
+ return {time:dt.getTime(),body,azimuth:astroAzimuthDeg,altitude:altitudeDeg,height,verticalError,lateralOffset,alongDistance,cameraTargetDistance:relation.distM,deltaAz,photoWindow:getTransitPhotoWindow(sunAltitudeDeg),sunAltitude:sunAltitudeDeg,phase:moon?.name||'—',illumination:moon?.fraction??null,phaseAngle:moon?.phase??null,score};
+}
+function refineTransitCrossing(t0,t1,field,body,cameraGround,sceneGround,relation,targetHeight,verticalTolerance,lateralTolerance){
+ let left=t0,right=t1;
+ let a=getTransitRawMetrics(new Date(left),body,cameraGround,sceneGround,relation,targetHeight);
+ let b=getTransitRawMetrics(new Date(right),body,cameraGround,sceneGround,relation,targetHeight);
+ if(!a||!b||a[field]===0)return a?getTransitCandidate(new Date(left),body,cameraGround,sceneGround,relation,targetHeight,verticalTolerance,lateralTolerance):null;
+ if(a[field]*b[field]>0)return null;
+ for(let i=0;i<18;i++){
+  const mid=(left+right)/2,m=getTransitRawMetrics(new Date(mid),body,cameraGround,sceneGround,relation,targetHeight);
+  if(!m)break;
+  if(Math.abs(m[field])<1e-7){left=right=mid;break;}
+  if(a[field]*m[field]<=0){right=mid;b=m;}else{left=mid;a=m;}
+ }
+ return getTransitCandidate(new Date((left+right)/2),body,cameraGround,sceneGround,relation,targetHeight,verticalTolerance,lateralTolerance);
+}
+async function runAstroTransitSearch(){
+ if(astroTransitSearchRunning)return;
+ const status=document.getElementById('transit-status'),button=document.getElementById('transit-run');
+ const body=document.getElementById('transit-body')?.value||'moon';
+ const startValue=document.getElementById('transit-start')?.value;
+ const days=Math.max(1,Math.min(3650,Math.round(Number(document.getElementById('transit-days')?.value)||365)));
+ const targetHeight=Math.max(0,Number(document.getElementById('transit-height')?.value)||0);
+ const verticalTolerance=Math.max(1,Number(document.getElementById('transit-vertical')?.value)||30);
+ const lateralTolerance=Math.max(1,Number(document.getElementById('transit-lateral')?.value)||100);
+ if(!startValue){if(status)status.textContent='Selecciona la fecha inicial.';return;}
+ const start=new Date(startValue+'T00:00:00');if(!Number.isFinite(start.getTime())){if(status)status.textContent='La fecha inicial no es válida.';return;}
+ const endMs=start.getTime()+days*86400000;
+ const relation=getGeodesicInfo(camPos.lat,camPos.lon,targetPos.lat,targetPos.lon);
+ if(relation.distM<2){if(status)status.textContent='Separa un poco los pines: cámara e hito están demasiado cerca.';return;}
+ astroTransitSearchRunning=true;if(button){button.disabled=true;button.textContent='Buscando…';}
+ if(status)status.textContent='Cargando elevación DEM fija para ambos pines…';
+ try{
+  const [cameraGround,sceneGround]=await Promise.all([getAstroPinGroundElevation(camPos.lat,camPos.lon),getAstroPinGroundElevation(targetPos.lat,targetPos.lon)]);
+  if(!Number.isFinite(cameraGround)||!Number.isFinite(sceneGround))throw new Error('No se pudo obtener el DEM de uno o ambos pines. Comprueba la conexión e inténtalo de nuevo.');
+  const total=Math.ceil((endMs-start.getTime())/ASTRO_TRANSIT_STEP_MS),hits=[];
+  let processed=0,previousRaw=null,previousTime=null;
+  const phaseFilter=body==='moon'?(document.getElementById('transit-phase')?.value||'all'):'all';
+  const keepHit=candidate=>{if(candidate&&(phaseFilter==='all'||candidate.phase===phaseFilter))hits.push(candidate);};
+  for(let t=start.getTime();t<=endMs;t+=ASTRO_TRANSIT_STEP_MS){
+   const dt=new Date(t),raw=getTransitRawMetrics(dt,body,cameraGround,sceneGround,relation,targetHeight);
+   if(raw&&previousRaw){
+    // Refinar los cruces de azimut y de altura entre muestras. Esto evita perder
+    // alineaciones breves cuando el hito está a varios kilómetros.
+    if(previousRaw.lateralOffset*raw.lateralOffset<0)keepHit(refineTransitCrossing(previousTime,t,'lateralOffset',body,cameraGround,sceneGround,relation,targetHeight,verticalTolerance,lateralTolerance));
+    if(previousRaw.verticalError*raw.verticalError<0)keepHit(refineTransitCrossing(previousTime,t,'verticalError',body,cameraGround,sceneGround,relation,targetHeight,verticalTolerance,lateralTolerance));
+   }
+   keepHit(getTransitCandidate(dt,body,cameraGround,sceneGround,relation,targetHeight,verticalTolerance,lateralTolerance));
+   previousRaw=raw;previousTime=t;
+   processed++;
+   if(processed%720===0){if(status)status.textContent=`Buscando ${body==='moon'?'la Luna':'el Sol'}… ${Math.min(100,Math.round(processed/total*100))}% · ${hits.length} candidatos`;await new Promise(resolve=>setTimeout(resolve,0));}
+  }
+  hits.sort((a,b)=>a.time-b.time);
+  const results=[];let cluster=null,lastHit=-Infinity;
+  const lateralWindowMs=2*Math.atan(lateralTolerance/Math.max(1,relation.distM))/(15*Math.PI/180/3600000);
+  const clusterGapMs=Math.max(ASTRO_TRANSIT_STEP_MS*3,Math.min(2*3600000,lateralWindowMs*1.5));
+  const flush=()=>{if(cluster)results.push(cluster.best);cluster=null;};
+  for(const candidate of hits){
+   if(cluster&&candidate.time-lastHit<=clusterGapMs){if(candidate.score<cluster.best.score)cluster.best=candidate;}
+   else{flush();cluster={best:candidate};}
+   lastHit=candidate.time;
+  }
+  flush();
+  astroTransitResults=results;
+  const wrap=document.getElementById('transit-results-wrap');if(wrap)wrap.style.display='block';
+  const phaseSort=document.getElementById('transit-phase-filter');if(phaseSort&&body==='sun')phaseSort.value='all';
+  if(status)status.textContent=`Búsqueda terminada. ${processed.toLocaleString('es-ES')} instantes examinados. Ventana: ${days.toLocaleString('es-ES')} días.`;
+  renderAstroTransitResults();
+ }catch(error){console.warn('Error en el buscador de tránsitos:',error);if(status)status.textContent=error.message||'No se pudo completar la búsqueda.';}
+ finally{astroTransitSearchRunning=false;if(button){button.disabled=false;button.textContent='🔎 Buscar oportunidades';}}
+}
+function renderAstroTransitResults(){
+ const container=document.getElementById('transit-results'),count=document.getElementById('transit-count');if(!container)return;
+ const sort=document.getElementById('transit-sort')?.value||'date',phaseFilter=document.getElementById('transit-phase-filter')?.value||'all';
+ let items=astroTransitResults.filter(x=>phaseFilter==='all'||x.phase===phaseFilter);
+ const phaseOrder=['Luna nueva','Luna creciente','Cuarto creciente','Gibosa creciente','Luna llena','Gibosa menguante','Cuarto menguante','Luna menguante'];
+ items.sort((a,b)=>{
+  if(sort==='phase')return phaseOrder.indexOf(a.phase)-phaseOrder.indexOf(b.phase)||a.time-b.time;
+  if(sort==='photo')return a.photoWindow.localeCompare(b.photoWindow,'es')||a.time-b.time;
+  if(sort==='height')return Math.abs(a.verticalError)-Math.abs(b.verticalError);
+  if(sort==='lateral')return Math.abs(a.lateralOffset)-Math.abs(b.lateralOffset);
+  if(sort==='illumination')return (a.illumination??-1)-(b.illumination??-1);
+  return sort==='date-desc'?b.time-a.time:a.time-b.time;
+ });
+ if(count)count.textContent=`${items.length.toLocaleString('es-ES')} resultados${items.length!==astroTransitResults.length?' · filtrados de '+astroTransitResults.length:''}`;
+ if(!items.length){container.innerHTML='<p class="transit-note">No hay oportunidades dentro de los márgenes indicados. Prueba a ampliar el margen vertical o lateral, o el intervalo de fechas.</p>';return;}
+ container.innerHTML=items.map((x,i)=>{
+  const d=new Date(x.time),date=d.toLocaleDateString('es-ES',{weekday:'short',year:'numeric',month:'2-digit',day:'2-digit'}),time=d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+  const phase=x.body==='moon'?` · ${x.phase} · ${(x.illumination*100).toFixed(1)}% iluminada`:'';
+  const lat=x.lateralOffset>=0?'a la derecha del eje':'a la izquierda del eje';
+  return `<article class="transit-result"><strong>${x.body==='moon'?'🌙':'☀️'} ${date} · ${time} · ${x.photoWindow}</strong><small>${phase?phase.slice(3)+'<br>':''}Altura en el plano del hito: ${x.height.toFixed(1)} m (objetivo ${x.height-x.verticalError>=0?'+':''}${(x.height-x.verticalError).toFixed(1)} m; desviación ${x.verticalError>=0?'+':''}${x.verticalError.toFixed(1)} m)<br>Desplazamiento lateral: ${Math.abs(x.lateralOffset).toFixed(1)} m ${lat}<br>Distancia cámara–hito: ${x.cameraTargetDistance.toFixed(1)} m · Recorrido del rayo hasta el plano: ${x.alongDistance.toFixed(1)} m<br>Azimut ${x.azimuth.toFixed(2)}° · Altura angular ${x.altitude.toFixed(2)}°<br>Sol a ${x.sunAltitude.toFixed(1)}° sobre el horizonte · Desvío angular ${x.deltaAz.toFixed(2)}°</small><button onclick="goToAstroTransitResult(${astroTransitResults.indexOf(x)})">Ver fecha en el mapa</button></article>`;
+ }).join('');
+}
+function goToAstroTransitResult(index){
+ const item=astroTransitResults[index];if(!item)return;
+ currentTimeMs=item.time;const input=document.getElementById('planDateTime');if(input){const d=new Date(currentTimeMs);input.value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}T${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;}
+ updatePlannerAll();updatePinsPanel(true);
 }
 function showPlanningReserved(title){planningView=title;renderPlanningPanel();}
 function escapePlanningText(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
