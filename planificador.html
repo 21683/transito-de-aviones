@@ -2235,7 +2235,22 @@ function renderSuiteModule() {
   const frame=document.createElement('section'); frame.className='suite-panel-frame';
   const heading=document.createElement('h2'); heading.textContent=module.title; frame.append(heading);
   if (key === 'panel_pines') {
-    const note=document.createElement('p');note.className='pins-data-note';note.textContent='Resumen de la información entre pines visible permanentemente en la parte superior del mapa. La altura de los astros se calcula desde la Cámara hasta el plano vertical de la Escena, con una altura ocular de 1,7 m y cotas DEM de resolución fija.';frame.append(note);
+    const grid=document.createElement('div'); grid.className='pins-data-grid';
+    const cards=[
+      ['📍 Distancia entre pines','pins-distance','wide'],
+      ['⛰️ Desnivel Cámara → Escena','pins-height-delta',''],
+      ['☀️ Sol · altura aparente / plano de escena','pins-sun-altitude',''],
+      ['🌙 Luna · altura aparente / plano de escena','pins-moon-altitude',''],
+      ['🌘 Fase e iluminación lunar','pins-moon-phase','wide']
+    ];
+    cards.forEach(([label,id,extra])=>{
+      const card=document.createElement('div'); card.className='pins-data-card'+(extra?' '+extra:'');
+      const caption=document.createElement('span'); caption.className='pins-data-label'; caption.textContent=label;
+      const value=document.createElement('strong'); value.className='pins-data-value'; value.id=id; value.textContent='Calculando…';
+      card.append(caption,value); grid.append(card);
+    });
+    frame.append(grid);
+    const note=document.createElement('p');note.className='pins-data-note';note.textContent='Datos actualizados automáticamente según la posición de los pines, la fecha y la hora seleccionadas. Las alturas de Sol y Luna incluyen su referencia al plano vertical de la Escena; se usa una altura ocular de 1,7 m y cotas del terreno DEM.';frame.append(note);
   } else if (key === 'panel_fotografia') {
     const intro=document.createElement('p'); intro.className='photo-date-line'; intro.id='photo-panel-meta'; intro.textContent='Calculando horas solares para la fecha y el pin de escena…'; frame.append(intro);
     const table=document.createElement('table'); table.className='photo-times-table';
