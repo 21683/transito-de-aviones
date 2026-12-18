@@ -116,9 +116,17 @@
     <button id="manual-log-btn" class="btn btn-success" style="display:none; width:100%; margin-top:10px;" onclick="promptPhotoLog()">📸 Registrar captura ahora</button>
   </div>
 
-  <div class="status-card">
-    <div style="font-weight:700; font-size:0.88rem; margin-bottom:6px;">✈️ Aviones en ruta de cruce (&lt; 2° a 15 min)</div>
+   <div class="status-card">
+    <div style="font-weight:700; font-size:0.88rem; margin-bottom:6px;">☀️🌙 Cruces con Sol/Luna (&lt; 2° a 15 min)</div>
     <div id="flight-list" class="flight-list">Ninguno detectado aún.</div>
+  </div>
+
+  <div class="status-card" style="border-left-color: var(--info);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <span style="font-weight:700; font-size:0.88rem; color:var(--info);">✈️✖️✈️ Cruces entre aviones (&lt; 1.5° a 15 min)</span>
+      <button class="btn" style="padding:4px 8px; font-size:0.7rem;" onclick="simulateAirCross()">🧪 Simular X</button>
+    </div>
+    <div id="air-cross-list" class="flight-list">Analizando trayectorias cruzadas en el cielo...</div>
   </div>
 
   <div class="status-card">
@@ -419,6 +427,66 @@ function predictTransit(rawFlight) {
     bestMatch.nowDEl = pNow.el - astroNow.el; bestMatch.nowDist = pNow.dist; bestMatch.pathPoints = points;
   }
   return bestMatch;
+}
+
+let simAirCrossPlanes = [];
+
+function simulateAirCross() {
+  const baseAz = 210, baseEl = 35, distKm = 22;
+  const radAz = baseAz * Math.PI / 180;
+  const cLat = userPos.lat + (distKm * 1000 * Math.cos(radAz)) / 111320;
+  const cLon = userPos.lon + (distKm * 1000 * Math.sin(radAz)) / (111320 * Math.cos(userPos.lat * Math.PI / 180));
+  const cAlt = userPos.alt + (distKm * 1000 * Math.tan(baseEl * Math.PI / 180));
+  const tCross = 40;
+
+  const mkSim = (hex, id, type, trk, spd) => {
+    const r = trk * Math.PI / 180;
+    return {
+      hex, id, reg: 'SIM-X', type,
+      lat: cLat - (spd * tCross * Math.cos(r)) / 111320,
+      lon: cLon - (spd * tCross * Math.sin(r)) / (111320 * Math.cos(cLat * Math.PI / 180)),
+      alt: cAlt, altFt: Math.round(cAlt * 3.28084), spd, trk, simTime: Date.now()
+    };
+  };
+  simAirCrossPlanes = [
+    mkSim('simX1', 'VLG83HP (SIM)', 'A321', 45, 225),
+    mkSim('simX2', 'RYR5AK (SIM)', 'B738', 315, 220)
+  ];
+  updateRadarUI();
+}
+
+function predictAirToAirCrossings(pool) {
+  const active = pool.map(getExtrapolatedFlight).filter(f => calcPlaneAngles(f.lat, f.lon, f.alt).el > 5);
+  const crossings = [];
+  for (let i = 0; i < active.length; i++) {
+    for (let j = i + 1; j < active.length; j++) {
+      const a = active[i], b = active[j];
+      let best = null;
+      for (let sec = 0; sec <= 900; sec += 4) {
+        const ra = a.trk * Math.PI / 180, rb = b.trk * Math.PI / 180;
+        const pA = calcPlaneAngles(
+          a.lat + (a.spd * sec * Math.cos(ra)) / 111320,
+          a.lon + (a.spd * sec * Math.sin(ra)) / (111320 * Math.cos(a.lat * Math.PI / 180)),
+          a.alt
+        );
+        const pB = calcPlaneAngles(
+          b.lat + (b.spd * sec * Math.cos(rb)) / 111320,
+          b.lon + (b.spd * sec * Math.sin(rb)) / (111320 * Math.cos(b.lat * Math.PI / 180)),
+          b.alt
+        );
+        if (pA.el < 5 || pB.el < 5) continue;
+        const dAz = ((pA.az - pB.az + 540) % 360 - 180) * Math.cos(((pA.el + pB.el) / 2) * Math.PI / 180);
+        const dEl = pA.el - pB.el;
+        const sep = Math.hypot(dAz, dEl);
+        if (sep <= 1.5 && (!best || sep < best.sep)) {
+          best = { sec, sep, az: (pA.az + pB.az) / 2, el: (pA.el + pB.el) / 2 };
+        }
+      }
+      if (best) crossings.push({ a, b, ...best });
+    }
+  }
+  crossings.sort((x, y) => x.sec - y.sec);
+  return crossings;
 }
 
 function simulatePlane() {
@@ -733,7 +801,26 @@ function updateRadarUI() {
   else if (simModeActive) horizonEl.innerText = `🧪 MODO SIMULACIÓN ACTIVO (Astro fijado a 25°)`;
   else horizonEl.innerText = `✅ Visible sobre el horizonte`;
 
-  const allFlights = [...latestFlights, ...simulatedPlanes];
+    simAirCrossPlanes.forEach((p) => {
+    const dt = (Date.now() - p.simTime) / 1000;
+    p.simTime = Date.now();
+    p.lat += (p.spd * dt * Math.cos(p.trk * Math.PI / 180)) / 111320;
+    p.lon += (p.spd * dt * Math.sin(p.trk * Math.PI / 180)) / (111320 * Math.cos(p.lat * Math.PI / 180));
+  });
+  simAirCrossPlanes = simAirCrossPlanes.filter(p => calcPlaneAngles(p.lat, p.lon, p.alt).dist < 160000);
+
+  const allFlights = [...latestFlights, ...simulatedPlanes, ...simAirCrossPlanes];
+  const airCrossEl = document.getElementById('air-cross-list');
+  if (airCrossEl) {
+    const xList = predictAirToAirCrossings(allFlights);
+    airCrossEl.innerHTML = xList.length === 0
+      ? 'Sin cruces visuales entre aviones (< 1.5°) en los próximos 15 min.'
+      : xList.slice(0, 6).map(x => {
+          const m = Math.floor(x.sec / 60), s = Math.floor(x.sec % 60);
+          return `<div class="flight-item"><span>✈️ <strong>${x.a.id}</strong> ✖️ <strong>${x.b.id}</strong><br><small>Sep: ${x.sep.toFixed(2)}° · Mirar Az <strong>${x.az.toFixed(0)}°</strong> · Elev <strong>${x.el.toFixed(0)}°</strong></small></span><span style="color:var(--info); font-weight:700;">-${m}m ${s}s</span></div>`;
+        }).join('');
+  }
+
   let closestTransit = null, listHTML = '';
   allFlights.forEach(f => {
     const t = predictTransit(f);
