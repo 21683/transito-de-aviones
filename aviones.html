@@ -447,17 +447,95 @@ function drawAircraftSilhouette(ctx, x, y, sizePx, headingRad, color) {
   ctx.lineTo(-s * 0.06, -halfLen * 0.25); ctx.closePath(); ctx.fill(); ctx.restore();
 }
 
-let _moonPhotoImg = null;
-let _moonPhotoReady = false;
+let _moonTexCanvas = null;
 
 function getRealisticMoonTexture() {
-  if (!_moonPhotoImg) {
-    _moonPhotoImg = new Image();
-    const hWiki = ["upload.wikimedia", "org"].join(".");
-    _moonPhotoImg.onload = function() { _moonPhotoReady = true; };
-    _moonPhotoImg.src = "https://" + hWiki + "/wikipedia/commons/thumb/e/e1/FullMoon2010.jpg/480px-FullMoon2010.jpg";
+  if (_moonTexCanvas) return _moonTexCanvas;
+  const s = 512, r = s / 2;
+  const c = document.createElement('canvas');
+  c.width = s; c.height = s;
+  const x = c.getContext('2d');
+
+  x.save();
+  x.beginPath(); x.arc(r, r, r - 1, 0, Math.PI * 2); x.clip();
+
+  // Base de regolito lunar con viñeteo esférico natural
+  const base = x.createRadialGradient(r * 0.92, r * 0.92, r * 0.08, r, r, r);
+  base.addColorStop(0, '#e2e8f0');
+  base.addColorStop(0.65, '#cbd5e1');
+  base.addColorStop(0.92, '#94a3b8');
+  base.addColorStop(1, '#64748b');
+  x.fillStyle = base;
+  x.fillRect(0, 0, s, s);
+
+  // Grano y rugosidad fotográfica determinista
+  let seed = 1337;
+  const rnd = function() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  for (let i = 0; i < 3200; i++) {
+    const px = rnd() * s, py = rnd() * s, rad = 1 + rnd() * 5;
+    x.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.07)';
+    x.beginPath(); x.arc(px, py, rad, 0, Math.PI * 2); x.fill();
   }
-  return _moonPhotoReady ? _moonPhotoImg : null;
+
+  // Mares lunares reales (coordenadas normalizadas de la cara visible)
+  const maria = [
+    { x: 0.28, y: 0.44, rx: 0.17, ry: 0.26, rot: -0.25, a: 0.42 }, // Oceanus Procellarum
+    { x: 0.41, y: 0.30, rx: 0.14, ry: 0.13, rot: 0.15,  a: 0.46 }, // Mare Imbrium
+    { x: 0.55, y: 0.32, rx: 0.095, ry: 0.09, rot: 0.1,  a: 0.45 }, // Mare Serenitatis
+    { x: 0.64, y: 0.43, rx: 0.11, ry: 0.10, rot: -0.2,  a: 0.48 }, // Mare Tranquillitatis
+    { x: 0.77, y: 0.35, rx: 0.048, ry: 0.058, rot: 0.25, a: 0.52 }, // Mare Crisium
+    { x: 0.65, y: 0.54, rx: 0.10, ry: 0.065, rot: 0.35, a: 0.42 }, // Mare Fecunditatis
+    { x: 0.58, y: 0.58, rx: 0.065, ry: 0.06, rot: 0.2,  a: 0.40 }, // Mare Nectaris
+    { x: 0.40, y: 0.62, rx: 0.095, ry: 0.085, rot: -0.3, a: 0.38 }, // Mare Nubium
+    { x: 0.29, y: 0.64, rx: 0.06, ry: 0.055, rot: -0.2, a: 0.40 }, // Mare Humorum
+    { x: 0.47, y: 0.16, rx: 0.16, ry: 0.032, rot: 0.05, a: 0.38 }  // Mare Frigoris
+  ];
+  maria.forEach(function(m) {
+    for (let layer = 0; layer < 4; layer++) {
+      const k = 1 - layer * 0.18;
+      x.save();
+      x.translate((m.x + (rnd() - 0.5) * 0.02) * s, (m.y + (rnd() - 0.5) * 0.02) * s);
+      x.rotate(m.rot + (rnd() - 0.5) * 0.15);
+      x.fillStyle = 'rgba(30, 41, 59,' + (m.a * 0.34) + ')';
+      x.beginPath(); x.ellipse(0, 0, m.rx * s * k, m.ry * s * k, 0, 0, Math.PI * 2); x.fill();
+      x.restore();
+    }
+  });
+
+  // Cráteres principales con eyecta radial (Tycho, Copérnico, Kepler, Aristarco)
+  const craters = [
+    { x: 0.44, y: 0.79, cr: 0.024, rays: 14, len: 5.5 }, // Tycho
+    { x: 0.37, y: 0.46, cr: 0.022, rays: 10, len: 3.4 }, // Copérnico
+    { x: 0.27, y: 0.47, cr: 0.015, rays: 8,  len: 2.8 }, // Kepler
+    { x: 0.21, y: 0.34, cr: 0.013, rays: 6,  len: 2.2 }, // Aristarco
+    { x: 0.43, y: 0.21, cr: 0.018, rays: 0,  len: 0 },   // Platón (oscuro)
+    { x: 0.53, y: 0.69, cr: 0.025, rays: 0,  len: 0 },
+    { x: 0.61, y: 0.73, cr: 0.021, rays: 0,  len: 0 },
+    { x: 0.49, y: 0.54, cr: 0.017, rays: 0,  len: 0 }
+  ];
+  craters.forEach(function(ct) {
+    const cx = ct.x * s, cy = ct.y * s, rad = ct.cr * s;
+    if (ct.rays > 0) {
+      for (let k = 0; k < ct.rays; k++) {
+        const ang = (k / ct.rays) * Math.PI * 2 + rnd() * 0.25;
+        const g = x.createLinearGradient(cx, cy, cx + Math.cos(ang) * rad * ct.len, cy + Math.sin(ang) * rad * ct.len);
+        g.addColorStop(0, 'rgba(248, 250, 252, 0.35)');
+        g.addColorStop(1, 'rgba(248, 250, 252, 0)');
+        x.strokeStyle = g; x.lineWidth = 1.5;
+        x.beginPath(); x.moveTo(cx, cy);
+        x.lineTo(cx + Math.cos(ang) * rad * ct.len, cy + Math.sin(ang) * rad * ct.len);
+        x.stroke();
+      }
+    }
+    x.fillStyle = 'rgba(30, 41, 59, 0.42)';
+    x.beginPath(); x.arc(cx, cy, rad, 0, Math.PI * 2); x.fill();
+    x.strokeStyle = 'rgba(248, 250, 252, 0.55)'; x.lineWidth = 1.2;
+    x.beginPath(); x.arc(cx, cy, rad * 0.9, 0, Math.PI * 2); x.stroke();
+  });
+
+  x.restore();
+  _moonTexCanvas = c;
+  return c;
 }
 
 function drawRealisticMoon(ctx, cx, cy, radius) {
