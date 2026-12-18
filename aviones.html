@@ -447,6 +447,119 @@ function drawAircraftSilhouette(ctx, x, y, sizePx, headingRad, color) {
   ctx.lineTo(-s * 0.06, -halfLen * 0.25); ctx.closePath(); ctx.fill(); ctx.restore();
 }
 
+let _moonTexCanvas = null;
+function getRealisticMoonTexture() {
+  if (_moonTexCanvas) return _moonTexCanvas;
+  const s = 256, r = s / 2;
+  const c = document.createElement('canvas');
+  c.width = s; c.height = s;
+  const x = c.getContext('2d');
+
+  x.save();
+  x.beginPath(); x.arc(r, r, r - 1, 0, Math.PI * 2); x.clip();
+
+  const base = x.createRadialGradient(r * 0.85, r * 0.85, r * 0.1, r, r, r);
+  base.addColorStop(0, '#f1f5f9');
+  base.addColorStop(0.75, '#cbd5e1');
+  base.addColorStop(1, '#94a3b8');
+  x.fillStyle = base;
+  x.fillRect(0, 0, s, s);
+
+  const maria = [
+    { x: 0.34, y: 0.42, rx: 0.22, ry: 0.28, rot: -0.3, a: 0.34 },
+    { x: 0.46, y: 0.32, rx: 0.14, ry: 0.13, rot: 0.2,  a: 0.38 },
+    { x: 0.60, y: 0.35, rx: 0.10, ry: 0.10, rot: 0.1,  a: 0.36 },
+    { x: 0.68, y: 0.44, rx: 0.12, ry: 0.11, rot: -0.2, a: 0.38 },
+    { x: 0.78, y: 0.36, rx: 0.055, ry: 0.065, rot: 0.3, a: 0.42 },
+    { x: 0.65, y: 0.56, rx: 0.11, ry: 0.08, rot: 0.4,  a: 0.32 },
+    { x: 0.33, y: 0.62, rx: 0.11, ry: 0.09, rot: -0.4, a: 0.30 }
+  ];
+  maria.forEach(function(m) {
+    x.save();
+    x.translate(m.x * s, m.y * s);
+    x.rotate(m.rot);
+    x.fillStyle = 'rgba(51, 65, 85,' + m.a + ')';
+    x.beginPath(); x.ellipse(0, 0, m.rx * s, m.ry * s, 0, 0, Math.PI * 2); x.fill();
+    x.restore();
+  });
+
+  const craters = [
+    { x: 0.44, y: 0.78, cr: 0.032, ray: true },
+    { x: 0.38, y: 0.46, cr: 0.026, ray: true },
+    { x: 0.44, y: 0.52, cr: 0.020, ray: false },
+    { x: 0.54, y: 0.68, cr: 0.028, ray: false },
+    { x: 0.30, y: 0.30, cr: 0.022, ray: false },
+    { x: 0.62, y: 0.72, cr: 0.024, ray: false },
+    { x: 0.48, y: 0.22, cr: 0.018, ray: false }
+  ];
+  craters.forEach(function(ct) {
+    const cx = ct.x * s, cy = ct.y * s, rad = ct.cr * s;
+    if (ct.ray) {
+      x.strokeStyle = 'rgba(255,255,255,0.28)';
+      x.lineWidth = 1;
+      for (let k = 0; k < 8; k++) {
+        const ang = (k / 8) * Math.PI * 2;
+        x.beginPath(); x.moveTo(cx, cy);
+        x.lineTo(cx + Math.cos(ang) * rad * 4.2, cy + Math.sin(ang) * rad * 4.2);
+        x.stroke();
+      }
+    }
+    x.fillStyle = 'rgba(71, 85, 105, 0.35)';
+    x.beginPath(); x.arc(cx, cy, rad, 0, Math.PI * 2); x.fill();
+    x.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    x.lineWidth = 1;
+    x.beginPath(); x.arc(cx, cy, rad * 0.85, 0, Math.PI * 2); x.stroke();
+  });
+
+  x.restore();
+  _moonTexCanvas = c;
+  return c;
+}
+
+function drawRealisticMoon(ctx, cx, cy, radius) {
+  const now = new Date();
+  const illum = typeof SunCalc !== 'undefined' ? SunCalc.getMoonIllumination(now) : { phase: 0.5, fraction: 1, angle: 0 };
+  const mPos = typeof SunCalc !== 'undefined' ? SunCalc.getMoonPosition(now, userPos.lat, userPos.lon) : { parallacticAngle: 0 };
+  const skyTiltRad = (illum.angle || 0) - (mPos.parallacticAngle || 0);
+
+  const tex = getRealisticMoonTexture();
+  const sz = Math.max(24, Math.ceil(radius * 2));
+  const off = document.createElement('canvas');
+  off.width = sz; off.height = sz;
+  const octx = off.getContext('2d');
+  const r = sz / 2;
+
+  octx.save();
+  octx.beginPath(); octx.arc(r, r, r, 0, Math.PI * 2); octx.clip();
+  octx.drawImage(tex, 0, 0, sz, sz);
+
+  // Sombra nocturna (luz cenicienta) + terminador esférico exacto
+  const f = Math.max(0, Math.min(1, illum.fraction));
+  const waxing = illum.phase <= 0.5;
+  const termRx = r * Math.abs(2 * f - 1);
+
+  octx.fillStyle = 'rgba(7, 11, 20, 0.86)';
+  octx.beginPath();
+  if (waxing) {
+    octx.arc(r, r, r + 1, Math.PI / 2, -Math.PI / 2, false);
+    octx.ellipse(r, r, termRx, r + 1, 0, -Math.PI / 2, Math.PI / 2, f < 0.5);
+  } else {
+    octx.arc(r, r, r + 1, -Math.PI / 2, Math.PI / 2, false);
+    octx.ellipse(r, r, termRx, r + 1, 0, Math.PI / 2, -Math.PI / 2, f < 0.5);
+  }
+  octx.closePath();
+  octx.fill();
+  octx.restore();
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(skyTiltRad);
+  ctx.shadowColor = 'rgba(226, 232, 240, 0.35)';
+  ctx.shadowBlur = 16;
+  ctx.drawImage(off, -radius, -radius, radius * 2, radius * 2);
+  ctx.restore();
+}
+
 function renderOpticalCanvas(canvas, astro, bestTransit, isFullScreen) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
@@ -487,11 +600,11 @@ function renderOpticalCanvas(canvas, astro, bestTransit, isFullScreen) {
 
   const astroRadius = astroDegRadius * scale;
   ctx.save();
-  if (astro.el < 0 && !simModeActive) ctx.globalAlpha = 0.32;
+  if (astro.el < 0 && !simModeActive) ctx.globalAlpha = 0.35;
 
-  ctx.beginPath();
-  ctx.arc(cx, cy, astroRadius, 0, Math.PI * 2);
   if (targetAstro === 'sun') {
+    ctx.beginPath();
+    ctx.arc(cx, cy, astroRadius, 0, Math.PI * 2);
     const grad = ctx.createRadialGradient(cx, cy, astroRadius * 0.2, cx, cy, astroRadius);
     grad.addColorStop(0, '#fef08a');
     grad.addColorStop(0.7, '#f59e0b');
@@ -501,16 +614,7 @@ function renderOpticalCanvas(canvas, astro, bestTransit, isFullScreen) {
     ctx.shadowBlur = 22;
     ctx.fill();
   } else {
-    ctx.fillStyle = '#1e293b';
-    ctx.fill();
-    const illum = typeof SunCalc !== 'undefined' ? SunCalc.getMoonIllumination(new Date()) : { phase: 0.5, fraction: 1 };
-    ctx.fillStyle = '#e2e8f0';
-    ctx.shadowColor = 'rgba(226, 232, 240, 0.35)';
-    ctx.shadowBlur = 16;
-    ctx.beginPath();
-    ctx.arc(cx, cy, astroRadius, -Math.PI / 2, Math.PI / 2, illum.phase > 0.5);
-    ctx.ellipse(cx, cy, astroRadius * Math.abs(Math.cos(illum.phase * 2 * Math.PI)), astroRadius, 0, Math.PI / 2, -Math.PI / 2, illum.fraction > 0.5);
-    ctx.fill();
+    drawRealisticMoon(ctx, cx, cy, astroRadius);
   }
   ctx.restore();
 
