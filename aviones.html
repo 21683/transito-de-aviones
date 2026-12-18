@@ -449,34 +449,65 @@ function drawAircraftSilhouette(ctx, x, y, sizePx, headingRad, color) {
 
 function renderOpticalCanvas(canvas, astro, bestTransit, isFullScreen) {
   if (!canvas) return;
-  const ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2, maxR = Math.min(cx, cy) - 10;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  const cx = w / 2;
+  const cy = h / 2;
+  const maxR = Math.min(cx, cy) - 10;
+
   ctx.clearRect(0, 0, w, h);
-  const astroDegRadius = 0.265, scale = isFullScreen ? (maxR / 2.0) : ((maxR * 0.50) / astroDegRadius);
 
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)'; ctx.lineWidth = 1; ctx.beginPath();
-  ctx.moveTo(cx - maxR, cy); ctx.lineTo(cx + maxR, cy); ctx.moveTo(cx, cy - maxR); ctx.lineTo(cx, cy + maxR); ctx.stroke();
+  const astroDegRadius = 0.265;
+  const scale = isFullScreen ? (maxR / 2.0) : ((maxR * 0.50) / astroDegRadius);
 
-  const rings = isFullScreen ? new Array(0.5, 1.0, 1.5, 2.0) : new Array(0.5);
-  rings.forEach(deg => {
-    const rPx = deg * scale; if (rPx > maxR + 4) return;
-    ctx.beginPath(); ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cx - maxR, cy); ctx.lineTo(cx + maxR, cy);
+  ctx.moveTo(cx, cy - maxR); ctx.lineTo(cx, cy + maxR);
+  ctx.stroke();
+
+  const rings = isFullScreen ? [0.5, 1.0, 1.5, 2.0] : [0.5];
+  rings.forEach(function(deg) {
+    const rPx = deg * scale;
+    if (rPx > maxR + 4) return;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
     ctx.strokeStyle = deg === 0.5 ? 'rgba(56, 189, 248, 0.55)' : 'rgba(148, 163, 184, 0.25)';
-    ctx.lineWidth = deg === 0.5 ? 1.4 : 1; ctx.setLineDash(new Array(5, 4)); ctx.stroke(); ctx.setLineDash(new Array());
-    ctx.fillStyle = deg === 0.5 ? '#38bdf8' : '#64748b'; ctx.font = isFullScreen ? '600 12px system-ui' : '600 11px system-ui';
+    ctx.lineWidth = deg === 0.5 ? 1.4 : 1;
+    ctx.setLineDash([5, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = deg === 0.5 ? '#38bdf8' : '#64748b';
+    ctx.font = isFullScreen ? '600 12px system-ui' : '600 11px system-ui';
     ctx.fillText(deg.toFixed(1) + '°', cx + 5, cy - rPx + (deg === 0.5 ? 13 : -4));
   });
 
   const astroRadius = astroDegRadius * scale;
-  ctx.save(); if (astro.el < 0 && !simModeActive) ctx.globalAlpha = 0.32;
-  ctx.beginPath(); ctx.arc(cx, cy, astroRadius, 0, Math.PI * 2);
+  ctx.save();
+  if (astro.el < 0 && !simModeActive) ctx.globalAlpha = 0.32;
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, astroRadius, 0, Math.PI * 2);
   if (targetAstro === 'sun') {
     const grad = ctx.createRadialGradient(cx, cy, astroRadius * 0.2, cx, cy, astroRadius);
-    grad.addColorStop(0, '#fef08a'); grad.addColorStop(0.7, '#f59e0b'); grad.addColorStop(1, '#d97706');
-    ctx.fillStyle = grad; ctx.shadowColor = 'rgba(245, 158, 11, 0.6)'; ctx.shadowBlur = 22; ctx.fill();
+    grad.addColorStop(0, '#fef08a');
+    grad.addColorStop(0.7, '#f59e0b');
+    grad.addColorStop(1, '#d97706');
+    ctx.fillStyle = grad;
+    ctx.shadowColor = 'rgba(245, 158, 11, 0.6)';
+    ctx.shadowBlur = 22;
+    ctx.fill();
   } else {
-    ctx.fillStyle = '#1e293b'; ctx.fill();
+    ctx.fillStyle = '#1e293b';
+    ctx.fill();
     const illum = typeof SunCalc !== 'undefined' ? SunCalc.getMoonIllumination(new Date()) : { phase: 0.5, fraction: 1 };
-    ctx.fillStyle = '#e2e8f0'; ctx.shadowColor = 'rgba(226, 232, 240, 0.35)'; ctx.shadowBlur = 16; ctx.beginPath();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.shadowColor = 'rgba(226, 232, 240, 0.35)';
+    ctx.shadowBlur = 16;
+    ctx.beginPath();
     ctx.arc(cx, cy, astroRadius, -Math.PI / 2, Math.PI / 2, illum.phase > 0.5);
     ctx.ellipse(cx, cy, astroRadius * Math.abs(Math.cos(illum.phase * 2 * Math.PI)), astroRadius, 0, Math.PI / 2, -Math.PI / 2, illum.fraction > 0.5);
     ctx.fill();
@@ -484,23 +515,59 @@ function renderOpticalCanvas(canvas, astro, bestTransit, isFullScreen) {
   ctx.restore();
 
   if (bestTransit) {
-    const pts = bestTransit.pathPoints || [], color = bestTransit.isDirect ? '#ef4444' : '#38bdf8';
+    const pts = bestTransit.pathPoints || [];
+    const color = bestTransit.isDirect ? '#ef4444' : '#38bdf8';
+
     if (pts.length >= 2) {
-      ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, maxR, 0, Math.PI * 2); ctx.clip();
-      const dx = pts.at(-1).dAz - pts.at(0).dAz, dy = -(pts.at(-1).dEl - pts.at(0).dEl), len = Math.hypot(dx, dy) || 1;
-      const ux = dx / len, uy = dy / len, xCross = cx + bestTransit.dAz * scale, yCross = cy - bestTransit.dEl * scale;
-      ctx.beginPath(); ctx.moveTo(xCross - ux * maxR * 2, yCross - uy * maxR * 2); ctx.lineTo(xCross + ux * maxR * 2, yCross + uy * maxR * 2);
-      ctx.strokeStyle = color; ctx.lineWidth = isFullScreen ? 2.2 : 1.8; ctx.setLineDash(new Array(6, 4)); ctx.stroke(); ctx.setLineDash(new Array());
-      ctx.beginPath(); ctx.arc(xCross, yCross, isFullScreen ? 4.5 : 3.5, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.restore();
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, maxR, 0, Math.PI * 2);
+      ctx.clip();
+
+      const dx = pts[pts.length - 1].dAz - pts[0].dAz;
+      const dy = -(pts[pts.length - 1].dEl - pts[0].dEl);
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+
+      const xCross = cx + bestTransit.dAz * scale;
+      const yCross = cy - bestTransit.dEl * scale;
+
+      ctx.beginPath();
+      ctx.moveTo(xCross - ux * maxR * 2, yCross - uy * maxR * 2);
+      ctx.lineTo(xCross + ux * maxR * 2, yCross + uy * maxR * 2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = isFullScreen ? 2.2 : 1.8;
+      ctx.setLineDash([6, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.beginPath();
+      ctx.arc(xCross, yCross, isFullScreen ? 4.5 : 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.restore();
     }
+
     let headingRad = 0;
-    if (pts.length >= 2) headingRad = Math.atan2(pts.at(-1).dAz - pts.at(0).dAz, pts.at(-1).dEl - pts.at(0).dEl);
+    if (pts.length >= 2) {
+      const dx = pts[pts.length - 1].dAz - pts[0].dAz;
+      const dy = -(pts[pts.length - 1].dEl - pts[0].dEl);
+      headingRad = Math.atan2(dx, -dy);
+    }
+
     const inViewNow = Math.hypot(bestTransit.nowDAz, bestTransit.nowDEl) <= (isFullScreen ? 2.0 : 0.65);
-    const drawDAz = inViewNow ? bestTransit.nowDAz : bestTransit.dAz, drawDEl = inViewNow ? bestTransit.nowDEl : bestTransit.dEl;
+    const drawDAz = inViewNow ? bestTransit.nowDAz : bestTransit.dAz;
+    const drawDEl = inViewNow ? bestTransit.nowDEl : bestTransit.dEl;
     const distMeters = inViewNow ? bestTransit.nowDist : bestTransit.dist;
-    const px = cx + drawDAz * scale, py = cy - drawDEl * scale;
+
+    const px = cx + drawDAz * scale;
+    const py = cy - drawDEl * scale;
+
     const planeAngDeg = (45 / Math.max(1000, distMeters)) * (180 / Math.PI);
-    drawAircraftSilhouette(ctx, px, py, planeAngDeg * scale, headingRad, color);
+    const planePx = planeAngDeg * scale;
+
+    drawAircraftSilhouette(ctx, px, py, planePx, headingRad, color);
   }
 }
 
