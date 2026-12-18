@@ -453,7 +453,6 @@ let _moonPhotoReady = false;
 function getRealisticMoonTexture() {
   if (!_moonPhotoImg) {
     _moonPhotoImg = new Image();
-    _moonPhotoImg.crossOrigin = 'anonymous';
     const hWiki = ["upload.wikimedia", "org"].join(".");
     _moonPhotoImg.onload = function() { _moonPhotoReady = true; };
     _moonPhotoImg.src = "https://" + hWiki + "/wikipedia/commons/thumb/e/e1/FullMoon2010.jpg/480px-FullMoon2010.jpg";
