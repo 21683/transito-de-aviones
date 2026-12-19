@@ -1,5 +1,5 @@
-const CACHE_NAME = 'astro-suite-v138';
-const ASSETS = ['./', './index.html', './aviones.html', './manifest.json', './icon.svg'];
+const CACHE_NAME = 'astro-suite-v139';
+const ASSETS = ['./', './index.html', './aviones.html', './rayos.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
