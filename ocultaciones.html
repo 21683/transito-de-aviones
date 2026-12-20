@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#070b14">
+<title>Ocultaciones Lunares · AstroPhoto Suite</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+  :root {
+    --bg: #070b14;
+    --card: rgba(19, 27, 46, 0.88);
+    --card-border: rgba(148, 163, 184, 0.16);
+    --accent: #38bdf8;
+    --gold: #f59e0b;
+    --purple: #c084fc;
+    --success: #10b981;
+    --danger: #ef4444;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { background: radial-gradient(circle at 50% 0%, #0f1c38 0%, var(--bg) 75%); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+  .wrap { padding: 14px; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 11px; }
+  .nav-bar { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .btn { background: rgba(30, 41, 59, 0.92); color: var(--text); border: 1px solid var(--card-border); padding: 9px 13px; border-radius: 14px; font-weight: 700; cursor: pointer; font-size: 0.8rem; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; transition: transform 0.14s; }
+  .btn:active { transform: scale(0.95); }
+  .btn-accent { background: linear-gradient(135deg, #0284c7, #0369a1); color: #fff; border-color: #38bdf8; }
+  .card { background: var(--card); border: 1px solid var(--card-border); border-radius: 20px; padding: 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); backdrop-filter: blur(8px); }
+  .card-title { font-size: 0.9rem; font-weight: 800; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+  .visor-wrap { background: radial-gradient(circle at center, #080d1a 0%, #020409 100%); border-radius: 18px; border: 1px solid rgba(56, 189, 248, 0.25); padding: 12px; text-align: center; }
+  #occCanvas { width: 100%; max-width: 260px; height: 260px; display: block; margin: 0 auto; }
+  .visor-caption { font-size: 0.78rem; margin-top: 8px; color: var(--text); line-height: 1.4; }
+
+  .filter-row { display: flex; gap: 6px; margin-bottom: 8px; }
+  .filt-btn { flex: 1; padding: 7px 6px; border-radius: 11px; border: 1px solid var(--card-border); background: rgba(15, 23, 42, 0.85); color: var(--muted); font-size: 0.73rem; font-weight: 700; cursor: pointer; }
+  .filt-btn.active { background: rgba(56, 189, 248, 0.22); border-color: var(--accent); color: #fff; }
+
+  .events-list { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; }
+  .ev-item { background: rgba(10, 15, 28, 0.88); border: 1px solid var(--card-border); border-left: 4px solid var(--accent); border-radius: 14px; padding: 10px 12px; cursor: pointer; transition: border-color 0.18s, transform 0.14s; }
+  .ev-item:active { transform: scale(0.98); }
+  .ev-item.occ { border-left-color: var(--gold); background: linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(10, 15, 28, 0.92)); }
+  .ev-item.selected { border-color: #fff; box-shadow: 0 0 14px rgba(56, 189, 248, 0.25); }
+  .ev-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.84rem; font-weight: 800; }
+  .badge-occ { background: rgba(245, 158, 11, 0.22); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.45); padding: 2px 7px; border-radius: 8px; font-size: 0.67rem; }
+  .badge-conj { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); padding: 2px 7px; border-radius: 8px; font-size: 0.67rem; }
+  .ev-sub { font-size: 0.74rem; color: var(--muted); margin-top: 4px; line-height: 1.35; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="nav-bar">
+    <a href="index.html" class="btn">← Suite</a>
+    <span id="gps-pill" style="font-size:0.73rem; color:var(--success); font-weight:700;">📡 Herrera (GPS...)</span>
+    <button class="btn btn-accent" onclick="recalculateEvents()">↻ Calcular</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>🔭 Simulador Visual del Encuentro</span>
+      <span id="sel-badge" style="font-size:0.72rem; color:var(--gold);">Toca un evento</span>
+    </div>
+    <div class="visor-wrap">
+      <canvas id="occCanvas" width="260" height="260"></canvas>
+      <div class="visor-caption" id="visor-caption">Calculando ocultaciones y conjunciones lunares para los próximos 365 días...</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>🌑 Previsiones Reales (Próximos 365 días)</span>
+      <span id="ev-count" style="font-size:0.72rem; color:var(--accent);">0 eventos</span>
+    </div>
+    <div class="filter-row">
+      <button class="filt-btn active" id="f-all" onclick="setFilter('all')">Todos (&lt;2.2°)</button>
+      <button class="filt-btn" id="f-occ" onclick="setFilter('occ')">🌑 Ocultaciones</button>
+      <button class="filt-btn" id="f-night" onclick="setFilter('night')">🌌 Solo Noche</button>
+    </div>
+    <div id="events-list" class="events-list">Analizando efemérides topocéntricas...</div>
+  </div>
+</div>
+<script>
+let userLat = 37.3620, userLon = -4.8490;
+let allEvents = [];
+let currentFilter = 'all';
+let selectedEvent = null;
+
+const RAD = Math.PI / 180;
+const DEG = 180 / Math.PI;
+
+// Estrellas y cúmulos brillantes cercanos a la eclíptica (J2000 en horas y grados)
+const CELESTIAL_TARGETS = new Array(
+  { id: 'M45', name: 'Pléyades (M45 · Alcyone)', kind: 'Cúmulo', mag: '1.6', ra: 3.7914, dec: 24.1051, color: '#7dd3fc' },
+  { id: 'ALD', name: 'Aldebarán (α Tau)', kind: 'Estrella', mag: '0.85', ra: 4.5987, dec: 16.5093, color: '#fdba74' },
+  { id: 'ELN', name: 'El Nath (β Tau)', kind: 'Estrella', mag: '1.65', ra: 5.4382, dec: 28.6075, color: '#e0f2fe' },
+  { id: 'POL', name: 'Pólux (β Gem)', kind: 'Estrella', mag: '1.14', ra: 7.7553, dec: 28.0262, color: '#fde68a' },
+  { id: 'M44', name: 'Cúmulo El Pesebre (M44)', kind: 'Cúmulo', mag: '3.1', ra: 8.6703, dec: 19.6211, color: '#bae6fd' },
+  { id: 'REG', name: 'Régulo (α Leo)', kind: 'Estrella', mag: '1.35', ra: 10.1395, dec: 11.9672, color: '#bae6fd' },
+  { id: 'SPI', name: 'Espiga (α Vir)', kind: 'Estrella', mag: '0.97', ra: 13.4199, dec: -11.1613, color: '#93c5fd' },
+  { id: 'ANT', name: 'Antares (α Sco)', kind: 'Estrella', mag: '1.06', ra: 16.4901, dec: -26.4320, color: '#fca5a5' }
+);
+
+// Elementos orbitales keplerianos J2000 para planetas principales
+const PLANETS = new Array(
+  { id: 'MER', name: 'Mercurio', kind: 'Planeta', color: '#cbd5e1', N0: 48.3313, Nd: 3.24587e-5, i0: 7.0047, idot: 5.00e-8, w0: 29.1241, wd: 1.01444e-5, a: 0.387098, e0: 0.205635, ed: 5.59e-10, M0: 168.6562, Md: 4.0923344368 },
+  { id: 'VEN', name: 'Venus',    kind: 'Planeta', color: '#fef08a', N0: 76.6799, Nd: 2.46590e-5, i0: 3.3946, idot: 2.75e-8, w0: 54.8910, wd: 1.38374e-5, a: 0.723330, e0: 0.006773, ed: -1.302e-9, M0: 48.0052,  Md: 1.6021302244 },
+  { id: 'MAR', name: 'Marte',    kind: 'Planeta', color: '#f87171', N0: 49.5574, Nd: 2.11081e-5, i0: 1.8497, idot: -1.78e-8, w0: 286.5016, wd: 2.92961e-5, a: 1.523688, e0: 0.093405, ed: 2.516e-9, M0: 18.6021,  Md: 0.5240207766 },
+  { id: 'JUP', name: 'Júpiter',  kind: 'Planeta', color: '#fde047', N0: 100.4542, Nd: 2.76854e-5, i0: 1.3030, idot: -1.557e-7, w0: 273.8777, wd: 1.64505e-5, a: 5.20256, e0: 0.048498, ed: 4.469e-9, M0: 19.8950,  Md: 0.0830853001 },
+  { id: 'SAT', name: 'Saturno',  kind: 'Planeta', color: '#fcd34d', N0: 113.6634, Nd: 2.38980e-5, i0: 2.4886, idot: -1.081e-7, w0: 339.3939, wd: 2.97661e-5, a: 9.55475, e0: 0.055546, ed: -9.499e-9, M0: 316.9670, Md: 0.0334442282 }
+);
+
+function daysSinceJ2000(date) {
+  return (date.valueOf() / 86400000) - 10957.5;
+}
+
+function norm360(a) { a %= 360; return a < 0 ? a + 360 : a; }
+
+function getPlanetRaDec(p, d) {
+  const oblecl = (23.4393 - 3.563e-7 * d) * RAD;
+  // Posición heliocéntrica de la Tierra
+  const wE = norm360(282.9404 + 4.70935e-5 * d) * RAD;
+  const eE = 0.016709 - 1.151e-9 * d;
+  const ME = norm360(356.0470 + 0.9856002585 * d) * RAD;
+  const EE = ME + eE * Math.sin(ME) * (1 + eE * Math.cos(ME));
+  const xvE = Math.cos(EE) - eE, yvE = Math.sqrt(1 - eE * eE) * Math.sin(EE);
+  const vE = Math.atan2(yvE, xvE), rE = Math.hypot(xvE, yvE);
+  const xhE = rE * Math.cos(vE + wE), yhE = rE * Math.sin(vE + wE);
+
+  // Posición heliocéntrica del planeta
+  const N = norm360(p.N0 + p.Nd * d) * RAD;
+  const inc = (p.i0 + p.idot * d) * RAD;
+  const w = norm360(p.w0 + p.wd * d) * RAD;
+  const e = p.e0 + p.ed * d;
+  const M = norm360(p.M0 + p.Md * d) * RAD;
+  let E = M + e * Math.sin(M) * (1 + e * Math.cos(M));
+  for (let k = 0; k < 3; k++) E = E - (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  const xv = p.a * (Math.cos(E) - e), yv = p.a * Math.sqrt(1 - e * e) * Math.sin(E);
+  const v = Math.atan2(yv, xv), r = Math.hypot(xv, yv);
+
+  const xh = r * (Math.cos(N) * Math.cos(v + w) - Math.sin(N) * Math.sin(v + w) * Math.cos(inc));
+  const yh = r * (Math.sin(N) * Math.cos(v + w) + Math.cos(N) * Math.sin(v + w) * Math.cos(inc));
+  const zh = r * (Math.sin(v + w) * Math.sin(inc));
+
+  const xg = xh - xhE, yg = yh - yhE, zg = zh;
+  const xe = xg, ye = yg * Math.cos(oblecl) - zg * Math.sin(oblecl), ze = yg * Math.sin(oblecl) + zg * Math.cos(oblecl);
+  const ra = norm360(Math.atan2(ye, xe) * DEG) / 15;
+  const dec = Math.atan2(ze, Math.hypot(xe, ye)) * DEG;
+  return { ra, dec };
+}
+function getTopocentricMoon(date, latDeg, lonDeg) {
+  const d = daysSinceJ2000(date);
+  const oblecl = (23.4393 - 3.563e-7 * d) * RAD;
+  const N = norm360(125.1228 - 0.0529538083 * d) * RAD;
+  const i = 5.1454 * RAD;
+  const w = norm360(318.0634 + 0.1643573223 * d) * RAD;
+  const a = 60.2666; // radios terrestres
+  const e = 0.054900;
+  const M = norm360(115.3654 + 13.0649929509 * d) * RAD;
+
+  let E = M + e * Math.sin(M) * (1 + e * Math.cos(M));
+  for (let k = 0; k < 3; k++) E = E - (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  const xv = a * (Math.cos(E) - e), yv = a * Math.sqrt(1 - e * e) * Math.sin(E);
+  const v = Math.atan2(yv, xv), r = Math.hypot(xv, yv);
+
+  const xh = r * (Math.cos(N) * Math.cos(v + w) - Math.sin(N) * Math.sin(v + w) * Math.cos(i));
+  const yh = r * (Math.sin(N) * Math.cos(v + w) + Math.cos(N) * Math.sin(v + w) * Math.cos(i));
+  const zh = r * (Math.sin(v + w) * Math.sin(i));
+
+  let lonEcl = Math.atan2(yh, xh) * DEG, latEcl = Math.atan2(zh, Math.hypot(xh, yh)) * DEG;
+  const Ms = norm360(356.0470 + 0.9856002585 * d) * RAD;
+  const ws = norm360(282.9404 + 4.70935e-5 * d) * RAD;
+  const Ls = Ms + ws, Lm = M + w + N, D = Lm - Ls, F = Lm - N;
+
+  // Perturbaciones principales (Evection, Variation, Annual)
+  lonEcl += -1.274 * Math.sin(M - 2 * D) + 0.658 * Math.sin(2 * D) - 0.186 * Math.sin(Ms) - 0.059 * Math.sin(2 * M - 2 * D) - 0.057 * Math.sin(M - 2 * D + Ms);
+  latEcl += -0.173 * Math.sin(F - 2 * D) - 0.055 * Math.sin(M - F - 2 * D) - 0.046 * Math.sin(M + F - 2 * D) + 0.033 * Math.sin(F + 2 * D);
+  const distRe = r - 0.58 * Math.cos(M - 2 * D) - 0.46 * Math.cos(2 * D);
+
+  const le = lonEcl * RAD, be = latEcl * RAD;
+  const xe = distRe * Math.cos(be) * Math.cos(le);
+  const ye = distRe * (Math.cos(be) * Math.sin(le) * Math.cos(oblecl) - Math.sin(be) * Math.sin(oblecl));
+  const ze = distRe * (Math.cos(be) * Math.sin(le) * Math.sin(oblecl) + Math.sin(be) * Math.cos(oblecl));
+
+  // Corrección topocéntrica exacta para el observador en Tierra
+  const gmst = norm360(280.46061837 + 360.98564736629 * d);
+  const lst = norm360(gmst + lonDeg) * RAD;
+  const latR = latDeg * RAD;
+  const xTopo = xe - Math.cos(latR) * Math.cos(lst);
+  const yTopo = ye - Math.cos(latR) * Math.sin(lst);
+  const zTopo = ze - Math.sin(latR);
+
+  const topoDist = Math.hypot(xTopo, yTopo, zTopo);
+  const ra = norm360(Math.atan2(yTopo, xTopo) * DEG) / 15;
+  const dec = Math.asin(Math.max(-1, Math.min(1, zTopo / topoDist))) * DEG;
+  const radiusDeg = Math.asin(0.2725 / topoDist) * DEG;
+
+  // Fase iluminada y altura
+  const sunLon = (Ls * DEG) * RAD;
+  const sunRa = norm360(Math.atan2(Math.sin(sunLon) * Math.cos(oblecl), Math.cos(sunLon)) * DEG) / 15;
+  const sunDec = Math.asin(Math.sin(sunLon) * Math.sin(oblecl)) * DEG;
+  const ha = norm360((lst * DEG) - ra * 15) * RAD;
+  const altDeg = Math.asin(Math.sin(latR) * Math.sin(dec * RAD) + Math.cos(latR) * Math.cos(dec * RAD) * Math.cos(ha)) * DEG;
+  const sunHa = norm360((lst * DEG) - sunRa * 15) * RAD;
+  const sunAltDeg = Math.asin(Math.sin(latR) * Math.sin(sunDec * RAD) + Math.cos(latR) * Math.cos(sunDec * RAD) * Math.cos(sunHa)) * DEG;
+
+  const cosPsi = Math.sin(sunDec * RAD) * Math.sin(dec * RAD) + Math.cos(sunDec * RAD) * Math.cos(dec * RAD) * Math.cos((sunRa - ra) * 15 * RAD);
+  const psi = Math.acos(Math.max(-1, Math.min(1, cosPsi)));
+  const fraction = (1 - Math.cos(psi)) / 2;
+  const waxing = norm360(lonEcl - Ls * DEG) < 180;
+
+  return { ra, dec, radiusDeg, altDeg, sunAltDeg, fraction, waxing };
+}
+
+function angularSepDeg(ra1H, dec1D, ra2H, dec2D) {
+  const dRa = (ra1H - ra2H) * 15 * RAD;
+  const d1 = dec1D * RAD, d2 = dec2D * RAD;
+  const c = Math.sin(d1) * Math.sin(d2) + Math.cos(d1) * Math.cos(d2) * Math.cos(dRa);
+  return Math.acos(Math.max(-1, Math.min(1, c))) * DEG;
+}
+function scanLunarEvents() {
+  const startMs = Date.now();
+  const stepMs = 30 * 60000; // pasos de 30 min durante 365 días
+  const totalSteps = 365 * 48;
+  const candidates = new Array();
+
+  const items = new Array();
+  PLANETS.forEach(p => items.push({ ...p, isPlanet: true }));
+  CELESTIAL_TARGETS.forEach(s => items.push({ ...s, isPlanet: false }));
+
+  // Estado previo por objeto para detectar mínimos locales
+  const prev = items.map(() => ({ s2: 999, s1: 999, t1: 0 }));
+
+  for (let step = 0; step <= totalSteps; step++) {
+    const tMs = startMs + step * stepMs;
+    const dt = new Date(tMs);
+    const d = daysSinceJ2000(dt);
+    const moon = getTopocentricMoon(dt, userLat, userLon);
+
+    items.forEach((obj, idx) => {
+      const pos = obj.isPlanet ? getPlanetRaDec(obj, d) : { ra: obj.ra, dec: obj.dec };
+      const sep = angularSepDeg(moon.ra, moon.dec, pos.ra, pos.dec);
+      const st = prev[idx];
+
+      if (st.s1 < st.s2 && st.s1 <= sep && st.s1 <= 2.2) {
+        // Refinar mínimo minuto a minuto alrededor de st.t1
+        let bestT = st.t1, bestSep = st.s1, bestMoon = null, bestObjPos = null;
+        for (let m = -28; m <= 28; m += 2) {
+          const rt = new Date(st.t1 + m * 60000);
+          const rm = getTopocentricMoon(rt, userLat, userLon);
+          const rp = obj.isPlanet ? getPlanetRaDec(obj, daysSinceJ2000(rt)) : { ra: obj.ra, dec: obj.dec };
+          const rsep = angularSepDeg(rm.ra, rm.dec, rp.ra, rp.dec);
+          if (rsep < bestSep) { bestSep = rsep; bestT = rt.getTime(); bestMoon = rm; bestObjPos = rp; }
+        }
+        if (bestMoon && bestMoon.altDeg > 3) {
+          const isOcc = bestSep <= (bestMoon.radiusDeg + 0.015);
+          // Calcular trayectoria relativa -60 min a +60 min para el visor
+          const track = new Array();
+          for (let off = -60; off <= 60; off += 10) {
+            const tt = new Date(bestT + off * 60000);
+            const tm = getTopocentricMoon(tt, userLat, userLon);
+            const tp = obj.isPlanet ? getPlanetRaDec(obj, daysSinceJ2000(tt)) : { ra: obj.ra, dec: obj.dec };
+            const dx = (tp.ra - tm.ra) * 15 * Math.cos(tm.dec * RAD);
+            const dy = tp.dec - tm.dec;
+            track.push({ off, dx, dy });
+          }
+          candidates.push({
+            obj, timeMs: bestT, sepDeg: bestSep, isOcc,
+            moon: bestMoon, objPos: bestObjPos, track
+          });
+        }
+      }
+      st.s2 = st.s1; st.s1 = sep; st.t1 = tMs;
+    });
+  }
+
+  candidates.sort((a, b) => a.timeMs - b.timeMs);
+  allEvents = candidates;
+  renderEventsList();
+  if (allEvents.length > 0) selectEvent(0);
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  new Array('all', 'occ', 'night').forEach(k => document.getElementById('f-' + k).classList.toggle('active', k === f));
+  renderEventsList();
+}
+
+function renderEventsList() {
+  const listEl = document.getElementById('events-list');
+  const filtered = allEvents.filter(ev => {
+    if (currentFilter === 'occ' && !ev.isOcc) return false;
+    if (currentFilter === 'night' && ev.moon.sunAltDeg > -6) return false;
+    return true;
+  });
+
+  document.getElementById('ev-count').innerText = `${filtered.length} eventos`;
+  if (!filtered.length) {
+    listEl.innerHTML = '<div style="color:var(--muted); font-size:0.8rem; padding:10px;">No hay eventos con este filtro en los próximos 365 días.</div>';
+    return;
+  }
+
+  listEl.innerHTML = filtered.map(ev => {
+    const realIdx = allEvents.indexOf(ev);
+    const dt = new Date(ev.timeMs);
+    const dateStr = dt.toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
+    const timeStr = dt.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    const skyTag = ev.moon.sunAltDeg <= -12 ? '🌌 Noche' : ev.moon.sunAltDeg <= 0 ? '🌆 Crepúsculo' : '☀️ Día';
+    const isSel = selectedEvent === ev;
+    return `
+      <div class="ev-item ${ev.isOcc ? 'occ' : ''} ${isSel ? 'selected' : ''}" onclick="selectEvent(${realIdx})">
+        <div class="ev-top">
+          <span>${ev.obj.name}</span>
+          <span class="${ev.isOcc ? 'badge-occ' : 'badge-conj'}">${ev.isOcc ? '🌑 OCULTACIÓN' : '✨ ' + ev.sepDeg.toFixed(2) + '°'}</span>
+        </div>
+        <div class="ev-sub">
+          📅 <strong>${dateStr} · ${timeStr}</strong> · ${skyTag}<br>
+          Altitud: <strong>${ev.moon.altDeg.toFixed(0)}°</strong> · Luna: <strong>${Math.round(ev.moon.fraction * 100)}%</strong> · Sep. centro: ${ev.sepDeg.toFixed(2)}°
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function selectEvent(idx) {
+  selectedEvent = allEvents.at(idx);
+  if (!selectedEvent) return;
+  renderEventsList();
+  drawOccultationSimulator(selectedEvent);
+}
+
+function drawOccultationSimulator(ev) {
+  const cv = document.getElementById('occCanvas');
+  if (!cv) return;
+  const ctx = cv.getContext('2d'), w = cv.width, h = cv.height, cx = w / 2, cy = h / 2;
+  ctx.clearRect(0, 0, w, h);
+
+  const maxDeg = Math.max(1.2, ev.sepDeg + 0.55);
+  const scale = (w * 0.44) / maxDeg;
+  const mRad = ev.moon.radiusDeg * scale;
+
+  // Anillo de referencia de 1°
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)'; ctx.lineWidth = 1; ctx.setLineDash(new Array(4, 4));
+  ctx.beginPath(); ctx.arc(cx, cy, 1.0 * scale, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash(new Array());
+  ctx.fillStyle = '#64748b'; ctx.font = '600 10px system-ui'; ctx.fillText('1.0°', cx + 4, cy - scale + 11);
+
+  // Disco lunar con fase iluminada
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, mRad, 0, Math.PI * 2); ctx.fillStyle = '#1e293b'; ctx.fill();
+  const f = ev.moon.fraction, termRx = mRad * Math.abs(2 * f - 1);
+  ctx.fillStyle = '#e2e8f0'; ctx.shadowColor = 'rgba(226, 232, 240, 0.35)'; ctx.shadowBlur = 14;
+  ctx.beginPath();
+  if (ev.moon.waxing) {
+    ctx.arc(cx, cy, mRad, -Math.PI / 2, Math.PI / 2, false);
+    ctx.ellipse(cx, cy, termRx, mRad, 0, Math.PI / 2, -Math.PI / 2, f < 0.5);
+  } else {
+    ctx.arc(cx, cy, mRad, Math.PI / 2, -Math.PI / 2, false);
+    ctx.ellipse(cx, cy, termRx, mRad, 0, -Math.PI / 2, Math.PI / 2, f < 0.5);
+  }
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+
+  // Trayectoria del planeta o estrella (-1h a +1h)
+  if (ev.track && ev.track.length > 1) {
+    ctx.strokeStyle = ev.isOcc ? '#fbbf24' : '#38bdf8';
+    ctx.lineWidth = 1.8; ctx.setLineDash(new Array(5, 4));
+    ctx.beginPath();
+    ev.track.forEach((pt, i) => {
+      const px = cx - pt.dx * scale, py = cy - pt.dy * scale;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.stroke(); ctx.setLineDash(new Array());
+
+    const mid = ev.track.find(p => p.off === 0) || ev.track.at(Math.floor(ev.track.length / 2));
+    const bx = cx - mid.dx * scale, by = cy - mid.dy * scale;
+    ctx.fillStyle = ev.obj.color || '#fbbf24';
+    ctx.shadowColor = ev.obj.color || '#fbbf24'; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.arc(bx, by, 5, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.fillStyle = '#fff'; ctx.font = '700 11px system-ui';
+    ctx.fillText(ev.obj.name.split(' ')[0], bx + 8, by + 4);
+  }
+
+  const dt = new Date(ev.timeMs);
+  document.getElementById('sel-badge').innerText = ev.isOcc ? '🌑 OCULTACIÓN' : '✨ CONJUNCIÓN';
+  document.getElementById('visor-caption').innerHTML =
+    `<strong>${ev.obj.name}</strong> · ${dt.toLocaleDateString('es-ES')} a las <strong>${dt.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</strong><br>Separación mínima: <strong>${ev.sepDeg.toFixed(2)}°</strong> · Elevación: <strong>${ev.moon.altDeg.toFixed(0)}°</strong>`;
+}
+
+function recalculateEvents() {
+  document.getElementById('events-list').innerHTML = 'Recalculando 365 días...';
+  setTimeout(scanLunarEvents, 40);
+}
+
+(function initGPSAndScan() {
+  if ("geolocation" in navigator) {
+    navigator.geolocation.getCurrentPosition(pos => {
+      userLat = pos.coords.latitude; userLon = pos.coords.longitude;
+      document.getElementById('gps-pill').innerText = `📍 ${userLat.toFixed(3)}, ${userLon.toFixed(3)}`;
+      scanLunarEvents();
+    }, () => { scanLunarEvents(); }, { enableHighAccuracy: true, timeout: 4000 });
+  } else {
+    scanLunarEvents();
+  }
+})();
+</script>
+</body>
+</html>
