@@ -2126,6 +2126,149 @@ function drawUserPolygonsInVR(ctx,width,height) {
     ctx.restore();
   });
 }
+// Vía Láctea: conversión ecuatorial -> horizontal para el instante y la ubicación activos.
+// La banda usa la línea central galáctica aproximada ya presente en esta base;
+// la apertura visual se representa con trazos atmosféricos, no como una fotografía fija.
+let vialacteaEnabled = false;
+let vialacteaOpacity = 0.88;
+function equatorialToHorizontal(raHours, decDeg, date, latDeg, lonDeg) {
+  const jd=date.getTime()/86400000+2440587.5, t=(jd-2451545.0)/36525;
+  const gmst=(280.46061837+360.98564736629*(jd-2451545.0)+0.000387933*t*t-t*t*t/38710000+360000)%360;
+  const lst=(gmst+lonDeg+360)%360, H=((lst-raHours*15+540)%360-180)*Math.PI/180;
+  const dec=decDeg*Math.PI/180, lat=latDeg*Math.PI/180;
+  const sinAlt=Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(H);
+  const alt=Math.asin(Math.max(-1,Math.min(1,sinAlt)));
+  const az=(Math.atan2(Math.sin(H),Math.cos(H)*Math.sin(lat)-Math.tan(dec)*Math.cos(lat))*180/Math.PI+180+360)%360;
+  return {az,alt:alt*180/Math.PI};
+}
+function drawGalacticTrack(ctx, date, width, height, decOffset, stroke, lineWidth, alpha) {
+  ctx.save(); ctx.globalAlpha=alpha*vialacteaOpacity; ctx.strokeStyle=stroke; ctx.lineWidth=lineWidth;
+  ctx.lineCap='round'; ctx.lineJoin='round'; ctx.beginPath();
+  let drawing=false, lastX=0, lastY=0;
+  for(let seg=0;seg<GALACTIC_BAND.length-1;seg++) {
+    const a=GALACTIC_BAND[seg], b=GALACTIC_BAND[seg+1], steps=Math.max(5,Math.ceil((b.ra-a.ra)*12));
+    for(let j=0;j<=steps;j++) {
+      if(seg>0&&j===0) continue;
+      const f=j/steps, ra=a.ra+(b.ra-a.ra)*f, dec=Math.max(-89.5,Math.min(89.5,a.dec+(b.dec-a.dec)*f+decOffset));
+      const hor=equatorialToHorizontal(ra,dec,date,camPos.lat,camPos.lon);
+      if(hor.alt<=getVRHorizonAltitude(hor.az)+0.15){drawing=false;continue;}
+      const q=angularProject(hor.az,hor.alt,width,height);
+      if(!q||!q.inside){drawing=false;continue;}
+      if(!drawing || Math.hypot(q.x-lastX,q.y-lastY)>Math.max(width,height)*0.28) ctx.moveTo(q.x,q.y);
+      else ctx.lineTo(q.x,q.y);
+      drawing=true; lastX=q.x; lastY=q.y;
+    }
+  }
+  ctx.stroke(); ctx.restore();
+}
+// Cartografía óptica Mellinger Color (CDS HiPS). Se descarga una sola esfera
+// equirectangular galáctica y se reproyecta al encuadre del visor desde cada rayo.
+const MILKYWAY_HIPS_URL='https://alasky.cds.unistra.fr/hips-image-services/hips2fits?hips=CDS%2FP%2FMellinger%2Fcolor&width=4096&height=2048&ra=0&dec=0&coordsys=galactic&fov=360&projection=CAR&format=jpg';
+let milkyWayMapImage=null, milkyWayMapState='idle', milkyWayRaster=null, milkyWayRasterKey='';
+function updateMilkyWaySourceStatus(){const el=document.getElementById('vialactea-source-status');if(el)el.textContent='Cartografía óptica Mellinger Color (crédito: Axel Mellinger) · CDS HiPS. Estado: '+(milkyWayMapState==='ready'?'mapa cargado':milkyWayMapState==='loading'?'cargando mapa':milkyWayMapState==='cors-error'?'el navegador no permite leer la imagen':milkyWayMapState==='idle'?'pendiente de activar el módulo':'servicio no disponible')+'.';}
+function loadMilkyWayMap(){
+  if(milkyWayMapState==='loading'||milkyWayMapState==='ready') return;
+  milkyWayMapState='loading';updateMilkyWaySourceStatus();
+  const img=new Image(); img.crossOrigin='anonymous';
+  img.onload=()=>{milkyWayMapImage=img;milkyWayMapState='ready';milkyWayRasterKey='';updateMilkyWaySourceStatus();if(map&&map.triggerRepaint)map.triggerRepaint();};
+  img.onerror=()=>{milkyWayMapState='error';updateMilkyWaySourceStatus();if(map&&map.triggerRepaint)map.triggerRepaint();};
+  img.src=MILKYWAY_HIPS_URL;
+}
+function milkyWayRasterKeyFor(date,width,height){
+  return [Math.floor(date.getTime()/60000),Math.round(camPos.lat*100),Math.round(camPos.lon*100),Math.round(vrBearing),Math.round(vrPitch),Math.round(getVRViewElevation()),Math.round(currentFocal/5),Math.round(width),Math.round(height)].join('|');
+}
+function renderMilkyWayTexture(ctx,date,width,height){
+  if(!milkyWayMapImage||milkyWayMapState!=='ready') return false;
+  const key=milkyWayRasterKeyFor(date,width,height);
+  if(key!==milkyWayRasterKey){
+    const scale=Math.min(1,600/width,360/height), rw=Math.max(240,Math.round(width*scale)), rh=Math.max(160,Math.round(height*scale));
+    const out=document.createElement('canvas');out.width=rw;out.height=rh;
+    const octx=out.getContext('2d',{willReadFrequently:true});
+    const frame=octx.createImageData(rw,rh), pixels=frame.data, source=document.createElement('canvas');
+    source.width=milkyWayMapImage.naturalWidth;source.height=milkyWayMapImage.naturalHeight;
+    const sctx=source.getContext('2d',{willReadFrequently:true});
+    try{
+      sctx.drawImage(milkyWayMapImage,0,0);const sky=sctx.getImageData(0,0,source.width,source.height), sp=sky.data;
+      const lat=camPos.lat*Math.PI/180, jd=date.getTime()/86400000+2440587.5, d=jd-2451545.0, T=d/36525;
+      const gmst=((280.46061837+360.98564736629*d+0.000387933*T*T-T*T*T/38710000)%360+360)%360;
+      const lst=(gmst+camPos.lon+360)%360, viewEl=getVRViewElevation(), hfov=getHorizontalFOVDeg(currentFocal)*Math.PI/180, vfov=getVerticalFOVDeg(currentFocal)*Math.PI/180;
+      const fx=(width/2)/Math.tan(hfov/2), fy=(height/2)/Math.tan(vfov/2);
+      const m00=-0.0548755604,m01=-0.8734370902,m02=-0.4838350155,m10=0.4941094279,m11=-0.4448296300,m12=0.7469822445,m20=-0.8676661490,m21=-0.1980763734,m22=0.4559837762;
+      for(let py=0;py<rh;py++){
+        const sy=(py+.5)*height/rh;
+        for(let px=0;px<rw;px++){
+          const sx=(px+.5)*width/rw, yaw=Math.atan((sx-width/2)/fx), pitch=Math.atan((height/2-sy)/fy*Math.cos(yaw));
+          const az=((vrBearing+yaw*180/Math.PI)%360+360)%360, alt=viewEl+vrPitch+pitch*180/Math.PI;
+          if(alt<=getVRHorizonAltitude(az)) continue;
+          const ar=az*Math.PI/180, er=alt*Math.PI/180;
+          const sinDec=Math.sin(er)*Math.sin(lat)+Math.cos(er)*Math.cos(lat)*Math.cos(ar);
+          const dec=Math.asin(Math.max(-1,Math.min(1,sinDec)));
+          const H=Math.atan2(-Math.cos(er)*Math.sin(ar),Math.sin(er)*Math.cos(lat)-Math.cos(er)*Math.cos(ar)*Math.sin(lat));
+          const ra=((lst-H*180/Math.PI)%360+360)%360*Math.PI/180;
+          const ce=Math.cos(dec), xeq=ce*Math.cos(ra), yeq=ce*Math.sin(ra), zeq=Math.sin(dec);
+          const gx=m00*xeq+m01*yeq+m02*zeq, gy=m10*xeq+m11*yeq+m12*zeq, gz=m20*xeq+m21*yeq+m22*zeq;
+          const gl=((Math.atan2(gy,gx)*180/Math.PI)%360+360)%360, gb=Math.asin(Math.max(-1,Math.min(1,gz)))*180/Math.PI;
+          // CAR all-sky: longitud galáctica creciente hacia la izquierda.
+          const ix=Math.floor((((180-gl+360)%360)/360)*source.width)%source.width;
+          const iy=Math.max(0,Math.min(source.height-1,Math.floor((90-gb)/180*source.height)));
+          const si=(iy*source.width+ix)*4, di=(py*rw+px)*4;
+          pixels[di]=sp[si];pixels[di+1]=sp[si+1];pixels[di+2]=sp[si+2];pixels[di+3]=Math.round(235*vialacteaOpacity);
+        }
+      }
+      octx.putImageData(frame,0,0);milkyWayRaster=out;milkyWayRasterKey=key;
+    }catch(err){milkyWayMapState='cors-error';updateMilkyWaySourceStatus();return false;}
+  }
+  if(milkyWayRaster){ctx.save();ctx.imageSmoothingEnabled=true;ctx.drawImage(milkyWayRaster,0,0,width,height);ctx.restore();return true;}
+  return false;
+}
+function drawMilkyWayOverlay(ctx, date, width, height) {
+  if(!vialacteaEnabled || mapMode!=='vr') return;
+  ctx.save();
+  const textureReady=renderMilkyWayTexture(ctx,date,width,height);
+  if(!textureReady){
+    // Respaldo geométrico mientras carga el mapa o si el servicio no está disponible.
+    drawGalacticTrack(ctx,date,width,height,-5.5,'#64748b',25,0.12);
+    drawGalacticTrack(ctx,date,width,height, 5.5,'#64748b',25,0.12);
+    drawGalacticTrack(ctx,date,width,height,-3.0,'#a5b4fc',17,0.20);
+    drawGalacticTrack(ctx,date,width,height, 3.0,'#a5b4fc',17,0.20);
+    drawGalacticTrack(ctx,date,width,height, 0,'#c4b5fd',10,0.34);
+    drawGalacticTrack(ctx,date,width,height,-1.2,'#e2e8f0',3.2,0.42);
+    drawGalacticTrack(ctx,date,width,height, 1.2,'#e2e8f0',3.2,0.42);
+    drawGalacticTrack(ctx,date,width,height, 0,'rgba(8,12,25,.92)',2.0,0.62);
+  }
+  // Centro galáctico: Sagitario A* se marca en la posición celeste del núcleo.
+  const gc=equatorialToHorizontal(17+45.7/60,-29.0078,date,camPos.lat,camPos.lon);
+  if(gc.alt>getVRHorizonAltitude(gc.az)) {
+    const q=angularProject(gc.az,gc.alt,width,height);
+    if(q&&q.inside){
+      const pulse=1;
+      ctx.shadowColor='#f59e0b';ctx.shadowBlur=18;
+      ctx.strokeStyle='#fbbf24';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(q.x,q.y,9*pulse,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle='#fff7d6';ctx.beginPath();ctx.arc(q.x,q.y,2.7,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+      ctx.font='700 11px system-ui';ctx.textAlign='left';ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.9)';ctx.strokeText('CENTRO GALÁCTICO',q.x+13,q.y-9);ctx.fillStyle='#fde68a';ctx.fillText('CENTRO GALÁCTICO',q.x+13,q.y-9);
+    }
+  }
+  // Polaris se calcula aparte y se dibuja únicamente si entra en el campo.
+  const pol=equatorialToHorizontal(2+31.8/60,89.264,date,camPos.lat,camPos.lon);
+  if(pol.alt>getVRHorizonAltitude(pol.az)){
+    const q=angularProject(pol.az,pol.alt,width,height);
+    if(q&&q.inside){ctx.fillStyle='#bae6fd';ctx.shadowColor='#7dd3fc';ctx.shadowBlur=10;ctx.beginPath();ctx.arc(q.x,q.y,3,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.font='600 10px system-ui';ctx.textAlign='left';ctx.fillText('Polaris',q.x+7,q.y-6);}
+  }
+  ctx.restore();
+}
+function setMilkyWayEnabled(value) {
+  vialacteaEnabled=!!value;
+  if(map&&map.triggerRepaint) map.triggerRepaint();
+  const state=document.getElementById('vialactea-visor-state');
+  if(state) state.textContent=vialacteaEnabled?'ACTIVA':'DESACTIVADA';
+}
+function setMilkyWayOpacity(value) {
+  vialacteaOpacity=Math.max(0.2,Math.min(1,Number(value)||0.88));
+  milkyWayRasterKey='';
+  const out=document.getElementById('vialactea-opacity-value');
+  if(out) out.textContent=`${Math.round(vialacteaOpacity*100)} %`;
+}
+
 function drawVRSkyOverlay() {
   const cv=document.getElementById('overlayCanvas');
   if(!cv||mapMode!=='vr') return;
@@ -2138,6 +2281,7 @@ function drawVRSkyOverlay() {
   const horizonReady=drawVRGroundHorizon(ctx,width,height);
   if(vrAutoAimPending) updateVRAimPitchFromScene();
   const dt=getActiveDateTime();
+  drawMilkyWayOverlay(ctx,dt,width,height);
   drawUserPolygonsInVR(ctx,width,height);
   drawSceneAimMarker(ctx,width,height);
   ctx.save();
@@ -2366,6 +2510,7 @@ let suiteActiveModuleIndex = 0;
 const SUITE_MODULE_ORDER = Object.keys(ASTRO_SUITE_MODULES);
 function renderSuiteModule() {
   const key = SUITE_MODULE_ORDER[suiteActiveModuleIndex], module = ASTRO_SUITE_MODULES[key];
+  if(key!=='panel_vialactea') vialacteaEnabled=false;
   const content = document.getElementById('suite-carousel-content');
   const counter = document.getElementById('suite-carousel-counter');
   if (!module || !content) return;
@@ -2382,6 +2527,17 @@ function renderSuiteModule() {
     const note=document.createElement('p'); note.className='photo-times-note'; note.textContent='Hora dorada: Sol entre −0,833° (salida/puesta aparente) y +6°. Hora azul: Sol entre −6° y −4°. Los crepúsculos civil, náutico y astronómico corresponden a −6°, −12° y −18° bajo el horizonte. Horas locales del dispositivo; los intervalos pueden no existir en latitudes o fechas extremas.'; frame.append(note);
   } else if (key === 'panel_meteorologia') {
     renderWeatherModule(frame);
+  } else if (key === 'panel_vialactea') {
+    vialacteaEnabled=true;
+    loadMilkyWayMap();
+    const intro=document.createElement('p'); intro.textContent='Representación celeste sincronizada con la fecha, hora y coordenadas del pin de cámara. La banda se proyecta en el visor con el FOV y la orientación actuales, y queda recortada por el horizonte del relieve.'; frame.append(intro);
+    const state=document.createElement('p'); state.id='vialactea-visor-state'; state.className='photo-date-line'; state.textContent=mapMode==='vr'?'ACTIVA EN EL VISOR 3D':'ACTIVA · Entra en el visor 3D para verla'; frame.append(state);
+    const toggle=document.createElement('button'); toggle.type='button'; toggle.className='suite-action-button'; toggle.style.cssText='display:block;width:100%;margin:10px 0;padding:10px 12px;border:1px solid rgba(251,191,36,.55);border-radius:9px;background:rgba(251,191,36,.14);color:#fff;font-weight:750;cursor:pointer'; toggle.textContent='Ocultar / mostrar Vía Láctea'; toggle.addEventListener('click',()=>setMilkyWayEnabled(!vialacteaEnabled)); frame.append(toggle);
+    const opacityLabel=document.createElement('label'); opacityLabel.style.cssText='display:grid;gap:6px;margin:12px 0;color:#cbd5e1;font-size:.8rem'; opacityLabel.textContent='Intensidad de la banda';
+    const opacity=document.createElement('input'); opacity.type='range'; opacity.min='20'; opacity.max='100'; opacity.value=String(Math.round(vialacteaOpacity*100)); opacity.addEventListener('input',()=>setMilkyWayOpacity(Number(opacity.value)/100)); opacityLabel.append(opacity);
+    const value=document.createElement('strong'); value.id='vialactea-opacity-value'; value.textContent=`${Math.round(vialacteaOpacity*100)} %`; opacityLabel.append(value); frame.append(opacityLabel);
+    const details=document.createElement('p'); details.textContent='El marcador dorado identifica el centro galáctico; Polaris se señala cuando entra en el encuadre. Avanza o retrocede el tiempo para ver el desplazamiento aparente. La textura óptica Mellinger Color se carga desde el servicio HiPS del CDS y se reproyecta sobre el cielo. Si el servicio no responde o el navegador bloquea la imagen, se muestra la guía geométrica de respaldo.'; frame.append(details);
+    const sourceNote=document.createElement('p'); sourceNote.id='vialactea-source-status'; sourceNote.className='photo-times-note'; frame.append(sourceNote); updateMilkyWaySourceStatus();
   } else {
     const description=document.createElement('p'); description.textContent=module.text; frame.append(description);
     const status=document.createElement('p'); status.textContent='Este es el espacio de trabajo de este apartado. Su desarrollo se realizará aquí, de forma independiente de los demás.'; frame.append(status);
