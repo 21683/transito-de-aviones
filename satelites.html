@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#070b14">
+<title>Satélites & Trenes · AstroPhoto Suite</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+  :root {
+    --bg: #070b14;
+    --card: rgba(19, 27, 46, 0.88);
+    --card-border: rgba(148, 163, 184, 0.16);
+    --accent: #38bdf8;
+    --gold: #f59e0b;
+    --success: #10b981;
+    --danger: #ef4444;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { background: radial-gradient(circle at 50% 0%, #0d1d3a 0%, var(--bg) 75%); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+  .wrap { padding: 14px; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 11px; }
+  .nav-bar { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .btn { background: rgba(30, 41, 59, 0.92); color: var(--text); border: 1px solid var(--card-border); padding: 9px 12px; border-radius: 14px; font-weight: 700; cursor: pointer; font-size: 0.78rem; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; transition: transform 0.14s; }
+  .btn:active { transform: scale(0.95); }
+  .btn-accent { background: linear-gradient(135deg, #0284c7, #0369a1); color: #fff; border-color: #38bdf8; }
+  .btn-gold { background: linear-gradient(135deg, #f59e0b, #d97706); color: #000; border-color: #fbbf24; }
+  .card { background: var(--card); border: 1px solid var(--card-border); border-radius: 20px; padding: 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); backdrop-filter: blur(8px); }
+  .card-title { font-size: 0.88rem; font-weight: 800; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .sky-box { position: relative; background: radial-gradient(circle at center, #081124 0%, #02040a 100%); border-radius: 20px; border: 1px solid rgba(56, 189, 248, 0.3); padding: 10px; text-align: center; }
+  #skyDomeCanvas { width: 100%; max-width: 310px; height: 310px; display: block; margin: 0 auto; }
+
+  .metrics-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .metric-cell { background: rgba(8, 13, 25, 0.85); border: 1px solid var(--card-border); border-radius: 13px; padding: 8px 10px; text-align: left; }
+  .m-lbl { font-size: 0.67rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  .m-val { font-size: 0.96rem; font-weight: 800; color: #fff; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .m-sub { font-size: 0.71rem; color: var(--accent); margin-top: 1px; font-variant-numeric: tabular-nums; }
+
+  .filter-row { display: flex; gap: 6px; margin-bottom: 8px; }
+  .f-btn { flex: 1; padding: 7px 6px; border-radius: 11px; border: 1px solid var(--card-border); background: rgba(15, 23, 42, 0.85); color: var(--muted); font-size: 0.72rem; font-weight: 700; cursor: pointer; }
+  .f-btn.active { background: rgba(56, 189, 248, 0.22); border-color: var(--accent); color: #fff; }
+
+  .pass-list { display: flex; flex-direction: column; gap: 8px; max-height: 290px; overflow-y: auto; }
+  .pass-item { background: rgba(10, 15, 28, 0.88); border: 1px solid var(--card-border); border-left: 4px solid var(--accent); border-radius: 14px; padding: 10px 12px; cursor: pointer; }
+  .pass-item.live { border-left-color: var(--success); background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(10, 15, 28, 0.92)); }
+  .pass-item.train { border-left-color: var(--gold); }
+  .pass-item.sel { border-color: #fff; box-shadow: 0 0 12px rgba(56, 189, 248, 0.25); }
+  .pass-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.84rem; font-weight: 800; }
+  .pass-sub { font-size: 0.73rem; color: var(--muted); margin-top: 4px; line-height: 1.38; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="nav-bar">
+    <a href="index.html" class="btn">← Suite</a>
+    <span id="gps-pill" style="font-size:0.72rem; color:var(--success); font-weight:700;">📡 Herrera (GPS...)</span>
+    <button id="compass-btn" class="btn btn-accent" onclick="enableCompassSensors()">🧭 Brújula</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span id="target-title">🛸 Buscando satélites iluminados...</span>
+      <button class="btn btn-gold" style="padding:4px 9px; font-size:0.72rem;" onclick="startTrainSimulation()">🧪 Simular Tren</button>
+    </div>
+
+    <div class="sky-box">
+      <canvas id="skyDomeCanvas" width="310" height="310"></canvas>
+      <div id="guide-banner" style="margin-top:8px; font-size:0.8rem; font-weight:700; color:var(--gold);">
+        Activa «🧭 Brújula» y gira el móvil siguiendo la flecha dorada
+      </div>
+    </div>
+
+    <div class="metrics-grid">
+      <div class="metric-cell">
+        <div class="m-lbl">Rumbo / Punto Cardinal</div>
+        <div class="m-val" id="m-az">--° (--)</div>
+        <div class="m-sub" id="m-head">Tu móvil apunta: --°</div>
+      </div>
+      <div class="metric-cell">
+        <div class="m-lbl">Elevación en el cielo</div>
+        <div class="m-val" id="m-el">--°</div>
+        <div class="m-sub" id="m-pitch">Inclinación móvil: --°</div>
+      </div>
+      <div class="metric-cell">
+        <div class="m-lbl">Distancia en línea recta</div>
+        <div class="m-val" id="m-slant">-- km</div>
+        <div class="m-sub" id="m-slant-m">-- metros</div>
+      </div>
+      <div class="metric-cell">
+        <div class="m-lbl">Altitud Orbital</div>
+        <div class="m-val" id="m-alt">-- km</div>
+        <div class="m-sub" id="m-alt-m">-- metros</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>✨ Pasos Iluminados (Próximas 24h)</span>
+      <span id="tle-status" style="font-size:0.7rem; color:var(--accent);">🟡 Cargando TLE...</span>
+    </div>
+    <div class="filter-row">
+      <button class="f-btn active" id="flt-all" onclick="setCatFilter('all')">Todos</button>
+      <button class="f-btn" id="flt-train" onclick="setCatFilter('train')">🚂 Trenes Starlink</button>
+      <button class="f-btn" id="flt-bright" onclick="setCatFilter('bright')">🌟 Muy Brillantes</button>
+    </div>
+    <div id="pass-list" class="pass-list">Calculando órbitas iluminadas sobre tu ubicación...</div>
+  </div>
+</div>
+<script>
+let userLat = 37.3620, userLon = -4.8490, userAltKm = 0.25;
+let phoneHeading = 180, phonePitch = 30, compassActive = false;
+let satCatalog = new Array();
+let upcomingPasses = new Array();
+let selectedPass = null;
+let catFilter = 'all';
+let simMode = false, simStartMs = 0;
+
+(function bootSatTracker() {
+  startGPS();
+  const sgp = document.createElement('script');
+  sgp.src = ["https:/", "/unpkg.", "com/satellite.js@5.0.0/", "dist/satellite.min.js"].join("");
+  sgp.onload = () => loadLiveTLEs();
+  document.head.appendChild(sgp);
+  setInterval(tickLiveTracker, 1000);
+})();
+
+function startGPS() {
+  if (!("geolocation" in navigator)) return;
+  navigator.geolocation.watchPosition(pos => {
+    userLat = pos.coords.latitude;
+    userLon = pos.coords.longitude;
+    if (pos.coords.altitude !== null) userAltKm = pos.coords.altitude / 1000;
+    document.getElementById('gps-pill').innerText = `📍 ${userLat.toFixed(3)}, ${userLon.toFixed(3)}`;
+  }, () => {}, { enableHighAccuracy: true, maximumAge: 10000 });
+}
+
+function enableCompassSensors() {
+  const btn = document.getElementById('compass-btn');
+  const onOrient = (e) => {
+    compassActive = true;
+    let h = null;
+    if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;
+    else if (e.alpha !== null) h = (360 - e.alpha) % 360;
+    if (h !== null && !isNaN(h)) phoneHeading = (h + 360) % 360;
+    if (e.beta !== null && !isNaN(e.beta)) phonePitch = Math.max(-10, Math.min(90, e.beta - 15));
+    btn.innerText = '🧭 Brújula ON';
+  };
+
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    DeviceOrientationEvent.requestPermission().then(state => {
+      if (state === 'granted') {
+        window.addEventListener('deviceorientation', onOrient, true);
+      }
+    }).catch(() => {});
+  } else {
+    window.addEventListener('deviceorientationabsolute', onOrient, true);
+    window.addEventListener('deviceorientation', onOrient, true);
+  }
+}
+
+function azToCardinal(az) {
+  const dirs = new Array('N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO');
+  return dirs.at(Math.round(((az % 360) / 22.5)) % 16);
+}
+
+async function loadLiveTLEs() {
+  const st = document.getElementById('tle-status');
+  const host = ["celestrak", "org"].join(".");
+  const groups = new Array(
+    { url: `https://${host}/NORAD/elements/gp.php?GROUP=starlink&FORMAT=tle`, cat: 'train', limit: 65 },
+    { url: `https://${host}/NORAD/elements/gp.php?GROUP=stations&FORMAT=tle`, cat: 'bright', limit: 20 },
+    { url: `https://${host}/NORAD/elements/gp.php?GROUP=visual&FORMAT=tle`, cat: 'bright', limit: 45 }
+  );
+
+  const parsed = new Array();
+  for (const g of groups) {
+    try {
+      const res = await fetch(g.url);
+      const txt = await res.text();
+      const lines = txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      let count = 0;
+      for (let i = 0; i + 2 < lines.length && count < g.limit; i += 3) {
+        if (lines.at(i + 1).startsWith('1 ') && lines.at(i + 2).startsWith('2 ')) {
+          const satrec = satellite.twoline2satrec(lines.at(i + 1), lines.at(i + 2));
+          parsed.push({ name: lines.at(i), satrec, cat: g.cat });
+          count++;
+        }
+      }
+    } catch (e) {}
+  }
+
+  satCatalog = parsed;
+  st.innerText = satCatalog.length > 0 ? `🟢 ${satCatalog.length} satélites` : '🟡 Modo Simulador';
+  computeVisiblePasses();
+}
+function isSatelliteSunlit(eciPos, date) {
+  // Vector Sol aproximado en ECI (km)
+  const rad = Math.PI / 180;
+  const d = (date.valueOf() / 86400000) - 10957.5;
+  const g = (357.529 + 0.98560028 * d) * rad;
+  const q = (280.459 + 0.98564736 * d) * rad;
+  const L = q + (1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * rad;
+  const eps = 23.439 * rad;
+  const R = 149597870;
+  const sx = R * Math.cos(L), sy = R * Math.cos(eps) * Math.sin(L), sz = R * Math.sin(eps) * Math.sin(L);
+
+  const dot = eciPos.x * sx + eciPos.y * sy + eciPos.z * sz;
+  if (dot > 0) return true; // En el lado diurno de la Tierra
+  const rSatSq = eciPos.x * eciPos.x + eciPos.y * eciPos.y + eciPos.z * eciPos.z;
+  const proj = dot / R;
+  const perpSq = rSatSq - proj * proj;
+  return perpSq > (6378.137 * 6378.137);
+}
+
+function getSunElevationDeg(date, latDeg, lonDeg) {
+  const rad = Math.PI / 180;
+  const d = (date.valueOf() / 86400000) - 10957.5;
+  const g = (357.529 + 0.98560028 * d) * rad;
+  const q = (280.459 + 0.98564736 * d) * rad;
+  const L = q + (1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * rad;
+  const eps = 23.439 * rad;
+  const dec = Math.asin(Math.sin(eps) * Math.sin(L));
+  const ra = Math.atan2(Math.cos(eps) * Math.sin(L), Math.cos(L));
+  const gmst = ((280.46061837 + 360.98564736629 * d) % 360) * rad;
+  const ha = gmst + lonDeg * rad - ra;
+  const latR = latDeg * rad;
+  return Math.asin(Math.sin(latR) * Math.sin(dec) + Math.cos(latR) * Math.cos(dec) * Math.cos(ha)) * 180 / Math.PI;
+}
+
+function getSatLookAngles(satrec, date) {
+  const pv = satellite.propagate(satrec, date);
+  if (!pv || !pv.position) return null;
+  const gmst = satellite.gstime(date);
+  const obsGd = { longitude: satellite.degreesToRadians(userLon), latitude: satellite.degreesToRadians(userLat), height: userAltKm };
+  const ecf = satellite.eciToEcf(pv.position, gmst);
+  const look = satellite.ecfToLookAngles(obsGd, ecf);
+  const geo = satellite.eciToGeodetic(pv.position, gmst);
+  const sunlit = isSatelliteSunlit(pv.position, date);
+  return {
+    az: (look.azimuth * 180 / Math.PI + 360) % 360,
+    el: look.elevation * 180 / Math.PI,
+    slantKm: look.rangeSat,
+    altKm: geo.height,
+    sunlit
+  };
+}
+
+function computeVisiblePasses() {
+  if (typeof satellite === 'undefined' || !satCatalog.length) return;
+  const nowMs = Date.now();
+  const stepMs = 60000; // 1 min durante 24h
+  const passes = new Array();
+
+  for (const item of satCatalog) {
+    let activePass = null;
+    for (let m = 0; m <= 1440; m += 2) {
+      const dt = new Date(nowMs + m * stepMs);
+      const sunEl = getSunElevationDeg(dt, userLat, userLon);
+      if (sunEl > -4) { if (activePass) { passes.push(activePass); activePass = null; } continue; }
+
+      const lk = getSatLookAngles(item.satrec, dt);
+      if (lk && lk.el > 10 && lk.sunlit) {
+        if (!activePass) {
+          activePass = {
+            name: item.name, satrec: item.satrec, cat: item.cat,
+            startMs: dt.getTime(), endMs: dt.getTime(),
+            maxEl: lk.el, maxAz: lk.az, startAz: lk.az, endAz: lk.az,
+            slantKm: lk.slantKm, altKm: lk.altKm, arc: new Array({ az: lk.az, el: lk.el })
+          };
+        } else {
+          activePass.endMs = dt.getTime();
+          activePass.endAz = lk.az;
+          activePass.arc.push({ az: lk.az, el: lk.el });
+          if (lk.el > activePass.maxEl) {
+            activePass.maxEl = lk.el; activePass.maxAz = lk.az;
+            activePass.slantKm = lk.slantKm; activePass.altKm = lk.altKm;
+          }
+        }
+      } else if (activePass) {
+        if (activePass.maxEl >= 18) passes.push(activePass);
+        activePass = null;
+      }
+    }
+  }
+
+  passes.sort((a, b) => a.startMs - b.startMs);
+  upcomingPasses = passes;
+  renderPassList();
+  if (upcomingPasses.length > 0 && !selectedPass) selectPass(0);
+}
+
+function startTrainSimulation() {
+  simMode = true;
+  simStartMs = Date.now();
+  const arc = new Array();
+  for (let i = 0; i <= 20; i++) {
+    const f = i / 20;
+    arc.push({ az: (295 + f * 155) % 360, el: 12 + Math.sin(f * Math.PI) * 56 });
+  }
+  selectedPass = {
+    name: '🚂 TREN STARLINK G12-8 (18 satélites)',
+    cat: 'train', isSim: true,
+    startMs: simStartMs, endMs: simStartMs + 180000,
+    maxEl: 68, maxAz: 12, startAz: 295, endAz: 90,
+    slantKm: 560, altKm: 535, arc
+  };
+  document.getElementById('target-title').innerText = selectedPass.name;
+}
+function setCatFilter(c) {
+  catFilter = c;
+  new Array('all', 'train', 'bright').forEach(k => document.getElementById('flt-' + k).classList.toggle('active', k === c));
+  renderPassList();
+}
+
+function renderPassList() {
+  const el = document.getElementById('pass-list');
+  const list = upcomingPasses.filter(p => catFilter === 'all' || p.cat === catFilter);
+  if (!list.length) {
+    el.innerHTML = '<div style="font-size:0.78rem; color:var(--muted); padding:8px;">Sin pasos iluminados en este filtro ahora. Prueba «🧪 Simular Tren».</div>';
+    return;
+  }
+  const now = Date.now();
+  el.innerHTML = list.slice(0, 25).map(p => {
+    const idx = upcomingPasses.indexOf(p);
+    const isLive = now >= p.startMs && now <= p.endMs;
+    const isSel = selectedPass === p;
+    const dt = new Date(p.startMs);
+    const hStr = dt.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    const dStr = dt.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' });
+    return `
+      <div class="pass-item ${isLive ? 'live' : p.cat === 'train' ? 'train' : ''} ${isSel ? 'sel' : ''}" onclick="selectPass(${idx})">
+        <div class="pass-top">
+          <span>${p.cat === 'train' ? '🚂' : '🛰️'} ${p.name}</span>
+          <span style="color:${isLive ? 'var(--success)' : 'var(--gold)'}; font-size:0.74rem;">${isLive ? '🟢 EN EL CIELO' : dStr + ' · ' + hStr}</span>
+        </div>
+        <div class="pass-sub">
+          Máx: <strong>${p.maxEl.toFixed(0)}°</strong> (${p.maxAz.toFixed(0)}° ${azToCardinal(p.maxAz)}) · Entra: ${p.startAz.toFixed(0)}° ${azToCardinal(p.startAz)} → Sale: ${p.endAz.toFixed(0)}° ${azToCardinal(p.endAz)}<br>
+          Dist. mín: <strong>${Math.round(p.slantKm)} km</strong> (${Math.round(p.slantKm * 1000).toLocaleString('es-ES')} m) · Órbita: ${Math.round(p.altKm)} km
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function selectPass(idx) {
+  simMode = false;
+  selectedPass = upcomingPasses.at(idx);
+  if (!selectedPass) return;
+  document.getElementById('target-title').innerText = selectedPass.name;
+  renderPassList();
+  tickLiveTracker();
+}
+
+function tickLiveTracker() {
+  const now = new Date();
+  const nowMs = now.getTime();
+  let cur = null, trainCars = new Array();
+
+  if (simMode && selectedPass && selectedPass.isSim) {
+    const progress = ((nowMs - simStartMs) % 60000) / 60000;
+    const az = (295 + progress * 155) % 360;
+    const el = 12 + Math.sin(progress * Math.PI) * 56;
+    const slantKm = 535 / Math.sin(Math.max(12, el) * Math.PI / 180);
+    cur = { az, el, slantKm, altKm: 535, sunlit: true };
+    for (let k = 0; k < 16; k++) {
+      const p2 = Math.max(0, progress - k * 0.014);
+      trainCars.push({ az: (295 + p2 * 155) % 360, el: 12 + Math.sin(p2 * Math.PI) * 56 });
+    }
+  } else if (selectedPass && selectedPass.satrec) {
+    const targetDate = nowMs < selectedPass.startMs ? new Date(selectedPass.startMs) : now;
+    cur = getSatLookAngles(selectedPass.satrec, targetDate);
+  }
+
+  if (cur) {
+    const card = azToCardinal(cur.az);
+    const slantM = Math.round(cur.slantKm * 1000);
+    const altM = Math.round(cur.altKm * 1000);
+
+    document.getElementById('m-az').innerText = `${cur.az.toFixed(1)}° (${card})`;
+    document.getElementById('m-head').innerText = `Tu móvil apunta: ${phoneHeading.toFixed(0)}° (${azToCardinal(phoneHeading)})`;
+    document.getElementById('m-el').innerText = `${cur.el.toFixed(1)}°`;
+    document.getElementById('m-pitch').innerText = `Inclinación móvil: ${phonePitch.toFixed(0)}°`;
+    document.getElementById('m-slant').innerText = `${cur.slantKm.toFixed(1)} km`;
+    document.getElementById('m-slant-m').innerText = `${slantM.toLocaleString('es-ES')} metros`;
+    document.getElementById('m-alt').innerText = `${cur.altKm.toFixed(1)} km`;
+    document.getElementById('m-alt-m').innerText = `${altM.toLocaleString('es-ES')} metros`;
+
+    let dAz = cur.az - phoneHeading;
+    if (dAz > 180) dAz -= 360;
+    if (dAz < -180) dAz += 360;
+    const dEl = cur.el - phonePitch;
+    const errDeg = Math.hypot(dAz, dEl);
+
+    const banner = document.getElementById('guide-banner');
+    if (errDeg < 6) {
+      banner.style.color = '#10b981';
+      banner.innerText = `🎯 ¡SATÉLITE EN MIRA! (${cur.az.toFixed(0)}° ${card} · Elev ${cur.el.toFixed(0)}°)`;
+    } else {
+      const turnTxt = dAz > 4 ? `Gira ${Math.abs(dAz).toFixed(0)}° a la DERECHA` : dAz < -4 ? `Gira ${Math.abs(dAz).toFixed(0)}° a la IZQUIERDA` : 'Rumbo clavado';
+      const tiltTxt = dEl > 4 ? `y SUBE ${Math.abs(dEl).toFixed(0)}°` : dEl < -4 ? `y BAJA ${Math.abs(dEl).toFixed(0)}°` : '';
+      banner.style.color = '#fbbf24';
+      banner.innerText = `🧭 ${turnTxt} ${tiltTxt} → hacia ${card} (${cur.az.toFixed(0)}°)`;
+    }
+  }
+
+  drawSkyDomeCompass(cur, trainCars);
+}
+function drawSkyDomeCompass(cur, trainCars) {
+  const cv = document.getElementById('skyDomeCanvas');
+  if (!cv) return;
+  const ctx = cv.getContext('2d'), w = cv.width, h = cv.height, cx = w / 2, cy = h / 2;
+  const maxR = (w / 2) - 22;
+  ctx.clearRect(0, 0, w, h);
+
+  // Anillos de elevación (0° horizonte, 30°, 60° y cenit 90°)
+  new Array(0, 30, 60).forEach(el => {
+    const r = maxR * ((90 - el) / 90);
+    ctx.strokeStyle = el === 0 ? 'rgba(56, 189, 248, 0.55)' : 'rgba(148, 163, 184, 0.2)';
+    ctx.lineWidth = el === 0 ? 1.8 : 1;
+    ctx.setLineDash(el === 0 ? new Array() : new Array(4, 4));
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  });
+  ctx.setLineDash(new Array());
+
+  // Proyección azimutal girada según el rumbo actual de la brújula del móvil (arriba = hacia donde miras)
+  const projectSky = (azDeg, elDeg) => {
+    const r = maxR * (Math.max(0, 90 - elDeg) / 90);
+    const relRad = (azDeg - phoneHeading) * Math.PI / 180;
+    return { x: cx + r * Math.sin(relRad), y: cy - r * Math.cos(relRad) };
+  };
+
+  // Puntos cardinales girando en el horizonte real
+  const cardinals = new Array(
+    { lbl: 'N', az: 0, col: '#ef4444' }, { lbl: 'NE', az: 45, col: '#94a3b8' },
+    { lbl: 'E', az: 90, col: '#f8fafc' }, { lbl: 'SE', az: 135, col: '#94a3b8' },
+    { lbl: 'S', az: 180, col: '#38bdf8' }, { lbl: 'SO', az: 225, col: '#94a3b8' },
+    { lbl: 'O', az: 270, col: '#f8fafc' }, { lbl: 'NO', az: 315, col: '#94a3b8' }
+  );
+  cardinals.forEach(c => {
+    const relRad = (c.az - phoneHeading) * Math.PI / 180;
+    const tx = cx + (maxR + 12) * Math.sin(relRad);
+    const ty = cy - (maxR + 12) * Math.cos(relRad);
+    ctx.fillStyle = c.col;
+    ctx.font = c.lbl.length === 1 ? '800 12px system-ui' : '600 9px system-ui';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(c.lbl, tx, ty);
+  });
+
+  // Arco completo de trayectoria del paso seleccionado
+  if (selectedPass && selectedPass.arc && selectedPass.arc.length > 1) {
+    ctx.strokeStyle = selectedPass.cat === 'train' ? 'rgba(251, 191, 36, 0.7)' : 'rgba(56, 189, 248, 0.7)';
+    ctx.lineWidth = 2; ctx.setLineDash(new Array(5, 4));
+    ctx.beginPath();
+    selectedPass.arc.forEach((pt, idx) => {
+      const p = projectSky(pt.az, pt.el);
+      if (idx === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+    });
+    ctx.stroke(); ctx.setLineDash(new Array());
+  }
+
+  // Vagones del tren Starlink si es un tren simulado o activo
+  if (trainCars && trainCars.length > 0) {
+    trainCars.forEach((car, i) => {
+      const p = projectSky(car.az, car.el);
+      ctx.fillStyle = i === 0 ? '#fbbf24' : 'rgba(254, 240, 138, 0.85)';
+      ctx.beginPath(); ctx.arc(p.x, p.y, i === 0 ? 4.5 : 2.6, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+
+  // Posición actual del satélite + Flecha de guía desde el centro de tu mira
+  if (cur) {
+    const satPt = projectSky(cur.az, Math.max(0, cur.el));
+    ctx.fillStyle = '#10b981'; ctx.shadowColor = '#10b981'; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.arc(satPt.x, satPt.y, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Flecha guía grande apuntando desde el centro hacia el satélite
+    const ang = Math.atan2(satPt.y - cy, satPt.x - cx);
+    const distPx = Math.hypot(satPt.x - cx, satPt.y - cy);
+    const arrowLen = Math.min(distPx - 10, maxR * 0.62);
+
+    if (arrowLen > 14) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      ctx.strokeStyle = '#fbbf24'; ctx.fillStyle = '#fbbf24'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(arrowLen, 0); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(arrowLen + 8, 0);
+      ctx.lineTo(arrowLen - 5, -6);
+      ctx.lineTo(arrowLen - 5, 6);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // Mira central fija (hacia donde apunta tu móvil)
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)'; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx - 15, cy); ctx.lineTo(cx + 15, cy); ctx.moveTo(cx, cy - 15); ctx.lineTo(cx, cy + 15); ctx.stroke();
+}
+</script>
+</body>
+</html>
