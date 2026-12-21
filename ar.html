@@ -765,6 +765,15 @@ function milkyWayRasterKeyFor(date, width, height, hFovDeg) {
     Math.round(hFovDeg * 10) / 10, width, height].join('|');
 }
 
+
+// Iluminación del cielo según altura solar: 0 de día, transición crepuscular,
+// 1 de noche astronómica. La fecha es la misma que usa la simulación.
+function getNightSkyFactor(date) {
+  const sunAlt = SunCalc.getPosition(date, userPos.lat, userPos.lon).altitude * 180 / Math.PI;
+  const t = Math.max(0, Math.min(1, (-4 - sunAlt) / 14));
+  return t * t * (3 - 2 * t);
+}
+
 function renderMilkyWayTexture(ctx, date, width, height, hFovDeg) {
   if (!milkyWayMapImage || milkyWayMapState !== 'ready') return false;
   const key = milkyWayRasterKeyFor(date, width, height, hFovDeg);
@@ -812,7 +821,11 @@ function renderMilkyWayTexture(ctx, date, width, height, hFovDeg) {
           const iy = Math.max(0, Math.min(source.height - 1, Math.floor((90 - gb) / 180 * source.height)));
           const si = (iy * source.width + ix) * 4, di = (py * rw + px) * 4;
           pixels[di] = sp[si]; pixels[di + 1] = sp[si + 1]; pixels[di + 2] = sp[si + 2];
-          pixels[di + 3] = 238;
+          // El fondo negro del mosaico queda transparente: solo se superponen
+           // las estructuras luminosas de la Vía Láctea sobre la cámara.
+           const lum = 0.2126 * sp[si] + 0.7152 * sp[si + 1] + 0.0722 * sp[si + 2];
+           const mask = Math.max(0, Math.min(1, (lum - 5) / 32));
+           pixels[di + 3] = Math.round(238 * mask);
         }
       }
       octx.putImageData(frame, 0, 0); milkyWayRaster = out; milkyWayRasterKey = key;
@@ -828,8 +841,13 @@ function renderMilkyWayTexture(ctx, date, width, height, hFovDeg) {
 
 function drawMilkyWayAR(ctx, refDate, width, height, hFovDeg) {
   if (!showMilkyWay) return;
+  const nightFactor = getNightSkyFactor(refDate);
+  if (nightFactor <= 0.001) return; // De día se conserva únicamente la imagen real de cámara.
+  ctx.save();
+  ctx.globalAlpha = nightFactor;
   if (!renderMilkyWayTexture(ctx, refDate, width, height, hFovDeg)) {
     drawMilkyWayARFallback(ctx, refDate, width, height, hFovDeg);
+    ctx.restore();
     return;
   }
   // Se conserva el indicador del centro galáctico sobre la imagen real.
@@ -842,6 +860,7 @@ function drawMilkyWayAR(ctx, refDate, width, height, hFovDeg) {
     ctx.font = '700 10px system-ui'; ctx.textAlign = 'center'; ctx.fillStyle = '#fde68a';
     ctx.fillText('CENTRO GALÁCTICO', pt.x, pt.y - 14); ctx.restore();
   }
+  ctx.restore();
 }
 
 function getAstroAngles(date, isSun) {

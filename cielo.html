@@ -364,6 +364,15 @@ function milkyWayRasterKeyFor(date, w, h, hFov) {
     Math.round(hFov * 10) / 10, w, h].join('|');
 }
 
+
+// Iluminación del cielo según altura solar: 0 de día, transición crepuscular,
+// 1 de noche astronómica. La fecha es la misma que usa la simulación.
+function getNightSkyFactor(date) {
+  const sunAlt = SunCalc.getPosition(date, userPos.lat, userPos.lon).altitude * 180 / Math.PI;
+  const t = Math.max(0, Math.min(1, (-4 - sunAlt) / 14));
+  return t * t * (3 - 2 * t);
+}
+
 function renderMilkyWayTexture(ctx, date, w, h, hFov) {
   if (!milkyWayMapImage || milkyWayMapState !== 'ready') return false;
   const key = milkyWayRasterKeyFor(date, w, h, hFov);
@@ -413,7 +422,11 @@ function renderMilkyWayTexture(ctx, date, w, h, hFov) {
           const iy = Math.max(0, Math.min(source.height - 1, Math.floor((90 - gb) / 180 * source.height)));
           const si = (iy * source.width + ix) * 4, di = (py * rw + px) * 4;
           pixels[di] = sp[si]; pixels[di + 1] = sp[si + 1]; pixels[di + 2] = sp[si + 2];
-          pixels[di + 3] = 238;
+          // El fondo negro del mosaico queda transparente: solo se superponen
+           // las estructuras luminosas de la Vía Láctea sobre la cámara.
+           const lum = 0.2126 * sp[si] + 0.7152 * sp[si + 1] + 0.0722 * sp[si + 2];
+           const mask = Math.max(0, Math.min(1, (lum - 5) / 32));
+           pixels[di + 3] = Math.round(238 * mask);
         }
       }
       octx.putImageData(frame, 0, 0);
@@ -429,8 +442,13 @@ function renderMilkyWayTexture(ctx, date, w, h, hFov) {
 }
 
 function drawPhotoPillsMilkyWay(ctx, activeDate, w, h, hFov) {
+  const nightFactor = getNightSkyFactor(activeDate);
+  if (nightFactor <= 0.001) return; // De día no se dibuja un fondo astronómico nocturno.
+  ctx.save();
+  ctx.globalAlpha = nightFactor;
   if (!renderMilkyWayTexture(ctx, activeDate, w, h, hFov)) {
     drawPhotoPillsMilkyWayFallback(ctx, activeDate, w, h, hFov);
+    ctx.restore();
     return;
   }
   // Marcador del centro galáctico conservado sobre la cartografía fotográfica.
@@ -443,6 +461,7 @@ function drawPhotoPillsMilkyWay(ctx, activeDate, w, h, hFov) {
     ctx.font = '700 10px system-ui'; ctx.textAlign = 'center'; ctx.fillStyle = '#fde68a';
     ctx.fillText('CENTRO GALÁCTICO', pt.x, pt.y - 14); ctx.restore();
   }
+  ctx.restore();
 }
 
 function getPlanetHorizontal(date, planetId, latDeg, lonDeg) {
@@ -694,16 +713,23 @@ function renderSkyLoop() {
   const ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
   ctx.clearRect(0, 0, w, h);
   const activeDate = getActiveDate(), hFov = getHorizontalFOVDeg(getEffectiveFF());
+  const nightFactor = getNightSkyFactor(activeDate);
+  const camera = document.getElementById('camVideo');
+  if (camera) camera.style.opacity = String(1 - 0.45 * nightFactor);
   syncActiveMeteorShowers(activeDate);
   const effAz = (camAzimuth + manualAzOffset + 360) % 360, effEl = Math.max(-89, Math.min(89, camElevation + manualElOffset));
   drawPhotoPillsMilkyWay(ctx, activeDate, w, h, hFov);
 
+  ctx.save();
+  ctx.globalAlpha = nightFactor;
   BG_STARS.forEach(s => {
     const hz = raDecToHorizontal(activeDate, s.ra, s.dec, userPos.lat, userPos.lon);
     if (hz.el < -2) return;
     const pt = projectToScreen(hz.az, hz.el, w, h, hFov);
     if (pt.inFront && pt.x > 0 && pt.x < w && pt.y > 0 && pt.y < h) { ctx.fillStyle = `rgba(248,250,252,${s.a})`; ctx.beginPath(); ctx.arc(pt.x, pt.y, s.r, 0, Math.PI * 2); ctx.fill(); }
   });
+
+  ctx.restore();
 
   const hy = (h / 2) + effEl * (w / hFov);
   if (hy > -40 && hy < h + 40) {
@@ -715,6 +741,8 @@ function renderSkyLoop() {
     });
   }
 
+  ctx.save();
+  ctx.globalAlpha = nightFactor;
   CONSTELLATIONS.forEach(con => {
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.42)'; ctx.lineWidth = 1.3;
     con.lines.forEach(seg => {
@@ -727,11 +755,13 @@ function renderSkyLoop() {
   });
 
   let targetObj = null;
+  ctx.restore();
+
   CELESTIAL_CATALOG.forEach(item => {
     const hz = resolveBodyHorizontal(item, activeDate), pt = projectToScreen(hz.az, hz.el, w, h, hFov);
     if (item.id === activeTargetId) targetObj = { item, hz, pt };
     if (!pt.inFront || pt.x < -30 || pt.x > w + 30 || pt.y < -30 || pt.y > h + 30) return;
-    ctx.save(); if (hz.el < 0) ctx.globalAlpha = 0.35;
+    ctx.save(); if (!item.dynamic) ctx.globalAlpha *= nightFactor; if (hz.el < 0) ctx.globalAlpha *= 0.35;
     if (item.polar) {
       ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(pt.x, pt.y, 11, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = '#10b981'; ctx.beginPath(); ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2); ctx.fill();
