@@ -409,99 +409,139 @@ function tickLiveTracker() {
 
   drawSkyDomeCompass(cur, trainCars);
 }
+let smoothHeading = 180, smoothPitch = 30, targetInSight = false;
+
+function enableCompassSensors() {
+  const btn = document.getElementById('compass-btn');
+  const onOrient = (e) => {
+    compassActive = true;
+    let h = null;
+    if (typeof e.webkitCompassHeading === 'number') {
+      h = e.webkitCompassHeading;
+    } else if (e.alpha !== null) {
+      h = (360 - e.alpha) % 360;
+    }
+    if (h !== null && !isNaN(h)) {
+      let diff = ((h - smoothHeading + 540) % 360) - 180;
+      smoothHeading = (smoothHeading + diff * 0.25 + 360) % 360;
+      phoneHeading = smoothHeading;
+    }
+    if (e.beta !== null && !isNaN(e.beta)) {
+      // Cuando sostienes el móvil mirando al cielo, beta va de 90° (horizonte) a 180° (cenit)
+      const rawPitch = e.beta > 90 ? (e.beta - 90) : Math.max(0, e.beta - 20);
+      smoothPitch = smoothPitch + (Math.min(90, rawPitch) - smoothPitch) * 0.25;
+      phonePitch = smoothPitch;
+    }
+    btn.innerText = '🧭 Brújula ON';
+  };
+
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    DeviceOrientationEvent.requestPermission().then(state => {
+      if (state === 'granted') window.addEventListener('deviceorientation', onOrient, true);
+    }).catch(() => {});
+  } else {
+    window.addEventListener('deviceorientationabsolute', onOrient, true);
+    window.addEventListener('deviceorientation', onOrient, true);
+  }
+}
+
 function drawSkyDomeCompass(cur, trainCars) {
   const cv = document.getElementById('skyDomeCanvas');
   if (!cv) return;
   const ctx = cv.getContext('2d'), w = cv.width, h = cv.height, cx = w / 2, cy = h / 2;
-  const maxR = (w / 2) - 22;
+  const R = (w / 2) - 18;
   ctx.clearRect(0, 0, w, h);
 
-  // Anillos de elevación (0° horizonte, 30°, 60° y cenit 90°)
-  new Array(0, 30, 60).forEach(el => {
-    const r = maxR * ((90 - el) / 90);
-    ctx.strokeStyle = el === 0 ? 'rgba(56, 189, 248, 0.55)' : 'rgba(148, 163, 184, 0.2)';
-    ctx.lineWidth = el === 0 ? 1.8 : 1;
-    ctx.setLineDash(el === 0 ? new Array() : new Array(4, 4));
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
-  });
-  ctx.setLineDash(new Array());
+  // Fondo limpio tipo visor de puntería
+  ctx.fillStyle = '#060c1a';
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
 
-  // Proyección azimutal girada según el rumbo actual de la brújula del móvil (arriba = hacia donde miras)
-  const projectSky = (azDeg, elDeg) => {
-    const r = maxR * (Math.max(0, 90 - elDeg) / 90);
-    const relRad = (azDeg - phoneHeading) * Math.PI / 180;
-    return { x: cx + r * Math.sin(relRad), y: cy - r * Math.cos(relRad) };
-  };
-
-  // Puntos cardinales girando en el horizonte real
-  const cardinals = new Array(
-    { lbl: 'N', az: 0, col: '#ef4444' }, { lbl: 'NE', az: 45, col: '#94a3b8' },
-    { lbl: 'E', az: 90, col: '#f8fafc' }, { lbl: 'SE', az: 135, col: '#94a3b8' },
-    { lbl: 'S', az: 180, col: '#38bdf8' }, { lbl: 'SO', az: 225, col: '#94a3b8' },
-    { lbl: 'O', az: 270, col: '#f8fafc' }, { lbl: 'NO', az: 315, col: '#94a3b8' }
-  );
-  cardinals.forEach(c => {
-    const relRad = (c.az - phoneHeading) * Math.PI / 180;
-    const tx = cx + (maxR + 12) * Math.sin(relRad);
-    const ty = cy - (maxR + 12) * Math.cos(relRad);
-    ctx.fillStyle = c.col;
-    ctx.font = c.lbl.length === 1 ? '800 12px system-ui' : '600 9px system-ui';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(c.lbl, tx, ty);
+  // Anillos de distancia angular (30° exterior, 15° medio, 6° zona verde)
+  new Array({ r: R, c: 'rgba(148,163,184,0.35)' }, { r: R * 0.55, c: 'rgba(56,189,248,0.28)' }).forEach(ring => {
+    ctx.strokeStyle = ring.c; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(cx, cy, ring.r, 0, Math.PI * 2); ctx.stroke();
   });
 
-  // Arco completo de trayectoria del paso seleccionado
-  if (selectedPass && selectedPass.arc && selectedPass.arc.length > 1) {
-    ctx.strokeStyle = selectedPass.cat === 'train' ? 'rgba(251, 191, 36, 0.7)' : 'rgba(56, 189, 248, 0.7)';
-    ctx.lineWidth = 2; ctx.setLineDash(new Array(5, 4));
+  // Etiquetas cardinales fijas alrededor de la esfera
+  ctx.fillStyle = '#64748b'; ctx.font = '700 11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('⬆️ SUBE', cx, cy - R + 12);
+  ctx.fillText('⬇️ BAJA', cx, cy + R - 12);
+  ctx.fillText('⬅️ IZQ', cx - R + 22, cy);
+  ctx.fillText('DER ➡️', cx + R - 22, cy);
+  if (!cur) {
+    ctx.fillStyle = '#94a3b8'; ctx.font = '700 13px system-ui';
+    ctx.fillText('Elige un satélite o pulsa Simular Tren', cx, cy);
+    return;
+  }
+
+  // Diferencia angular directa entre donde apuntas y donde está el satélite
+  let dAz = ((cur.az - phoneHeading + 540) % 360) - 180;
+  let dEl = cur.el - phonePitch;
+  const errDeg = Math.hypot(dAz, dEl);
+
+  // Posición del punto objetivo en pantalla (limitado al borde del círculo si está lejos)
+  const maxAngle = 45;
+  const clampedDist = Math.min(1, errDeg / maxAngle);
+  const dirAngle = Math.atan2(-dEl, dAz); // X = dAz (derecha), Y = -dEl (arriba)
+  const targetX = cx + Math.cos(dirAngle) * (clampedDist * (R - 26));
+  const targetY = cy + Math.sin(dirAngle) * (clampedDist * (R - 26));
+
+  const isLocked = errDeg <= 6;
+  const isClose = errDeg <= 16;
+  const guideColor = isLocked ? '#10b981' : isClose ? '#38bdf8' : '#f59e0b';
+
+  if (isLocked && !targetInSight) {
+    targetInSight = true;
+    if (navigator.vibrate) navigator.vibrate(120);
+  } else if (!isLocked) {
+    targetInSight = false;
+  }
+
+  // Diana central fija (tu cámara / tus ojos)
+  ctx.strokeStyle = isLocked ? '#10b981' : 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = isLocked ? 3 : 1.8;
+  ctx.beginPath(); ctx.arc(cx, cy, 24, 0, Math.PI * 2); ctx.stroke();
+
+  if (isLocked) {
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#10b981'; ctx.font = '900 16px system-ui';
+    ctx.fillText('🎯 ¡CLAVADO!', cx, cy - 4);
+    ctx.font = '700 11px system-ui';
+    ctx.fillText('MIRA AL CIELO FRENTE A TI', cx, cy + 16);
+  } else {
+    // Flecha gigante desde el centro apuntando directo hacia donde mover el móvil
+    const arrowTipX = cx + Math.cos(dirAngle) * Math.max(42, clampedDist * (R - 36));
+    const arrowTipY = cy + Math.sin(dirAngle) * Math.max(42, clampedDist * (R - 36));
+
+    ctx.strokeStyle = guideColor; ctx.fillStyle = guideColor; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(arrowTipX, arrowTipY); ctx.stroke();
+
+    // Punta de flecha grande y clara
+    const headLen = 18;
     ctx.beginPath();
-    selectedPass.arc.forEach((pt, idx) => {
-      const p = projectSky(pt.az, pt.el);
-      if (idx === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
-    });
-    ctx.stroke(); ctx.setLineDash(new Array());
+    ctx.moveTo(arrowTipX + Math.cos(dirAngle) * 8, arrowTipY + Math.sin(dirAngle) * 8);
+    ctx.lineTo(arrowTipX - headLen * Math.cos(dirAngle - 0.5), arrowTipY - headLen * Math.sin(dirAngle - 0.5));
+    ctx.lineTo(arrowTipX - headLen * Math.cos(dirAngle + 0.5), arrowTipY - headLen * Math.sin(dirAngle + 0.5));
+    ctx.closePath(); ctx.fill();
+
+    // Punto brillante del satélite en el borde hacia donde vas
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(targetX, targetY, 6, 0, Math.PI * 2); ctx.fill();
   }
 
-  // Vagones del tren Starlink si es un tren simulado o activo
-  if (trainCars && trainCars.length > 0) {
-    trainCars.forEach((car, i) => {
-      const p = projectSky(car.az, car.el);
-      ctx.fillStyle = i === 0 ? '#fbbf24' : 'rgba(254, 240, 138, 0.85)';
-      ctx.beginPath(); ctx.arc(p.x, p.y, i === 0 ? 4.5 : 2.6, 0, Math.PI * 2); ctx.fill();
-    });
-  }
-
-  // Posición actual del satélite + Flecha de guía desde el centro de tu mira
-  if (cur) {
-    const satPt = projectSky(cur.az, Math.max(0, cur.el));
-    ctx.fillStyle = '#10b981'; ctx.shadowColor = '#10b981'; ctx.shadowBlur = 12;
-    ctx.beginPath(); ctx.arc(satPt.x, satPt.y, 6, 0, Math.PI * 2); ctx.fill();
-    ctx.shadowBlur = 0;
-
-    // Flecha guía grande apuntando desde el centro hacia el satélite
-    const ang = Math.atan2(satPt.y - cy, satPt.x - cx);
-    const distPx = Math.hypot(satPt.x - cx, satPt.y - cy);
-    const arrowLen = Math.min(distPx - 10, maxR * 0.62);
-
-    if (arrowLen > 14) {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(ang);
-      ctx.strokeStyle = '#fbbf24'; ctx.fillStyle = '#fbbf24'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(arrowLen, 0); ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(arrowLen + 8, 0);
-      ctx.lineTo(arrowLen - 5, -6);
-      ctx.lineTo(arrowLen - 5, 6);
-      ctx.closePath(); ctx.fill();
-      ctx.restore();
+  // Instrucción gigante en texto claro debajo del círculo
+  const banner = document.getElementById('guide-banner');
+  if (banner) {
+    if (isLocked) {
+      banner.style.color = '#10b981';
+      banner.innerText = `🎯 ¡AHÍ LO TIENES! Mira justo frente al móvil (${cur.az.toFixed(0)}° ${azToCardinal(cur.az)} · Altura ${cur.el.toFixed(0)}°)`;
+    } else {
+      const hTxt = Math.abs(dAz) <= 5 ? '✅ Rumbo OK' : (dAz > 0 ? `➡️ GIRA DERECHA ${Math.abs(dAz).toFixed(0)}°` : `⬅️ GIRA IZQUIERDA ${Math.abs(dAz).toFixed(0)}°`);
+      const vTxt = Math.abs(dEl) <= 5 ? '✅ Altura OK' : (dEl > 0 ? `⬆️ SUBE ${Math.abs(dEl).toFixed(0)}°` : `⬇️ BAJA ${Math.abs(dEl).toFixed(0)}°`);
+      banner.style.color = guideColor;
+      banner.innerText = `${hTxt}   |   ${vTxt}`;
     }
   }
-
-  // Mira central fija (hacia donde apunta tu móvil)
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)'; ctx.lineWidth = 1.4;
-  ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cx - 15, cy); ctx.lineTo(cx + 15, cy); ctx.moveTo(cx, cy - 15); ctx.lineTo(cx, cy + 15); ctx.stroke();
 }
 </script>
 </body>
