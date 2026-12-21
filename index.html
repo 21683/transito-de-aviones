@@ -141,10 +141,19 @@ async function installPWA() {
 }
 
 function enterHub() {
+  try { sessionStorage.setItem('astroSuiteEntered', '1'); } catch (e) {}
   document.getElementById('splash-screen').classList.remove('active');
   document.getElementById('hub-screen').classList.add('active');
   startGPS();
 }
+
+(function checkAutoHub() {
+  try {
+    if (sessionStorage.getItem('astroSuiteEntered') === '1' || window.location.hash === '#hub') {
+      enterHub();
+    }
+  } catch (e) {}
+})();
 
 function startGPS() {
   if ("geolocation" in navigator) {
