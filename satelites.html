@@ -29,6 +29,7 @@
   .btn:active { transform: scale(0.95); }
   .btn-accent { background: linear-gradient(135deg, #0284c7, #0369a1); color: #fff; border-color: #38bdf8; }
   .btn-gold { background: linear-gradient(135deg, #f59e0b, #d97706); color: #000; border-color: #fbbf24; }
+
   .card { background: var(--card); border: 1px solid var(--card-border); border-radius: 20px; padding: 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); backdrop-filter: blur(8px); }
   .card-title { font-size: 0.88rem; font-weight: 800; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
   .sky-box { position: relative; background: radial-gradient(circle at center, #081124 0%, #02040a 100%); border-radius: 20px; border: 1px solid rgba(56, 189, 248, 0.3); padding: 10px; text-align: center; }
@@ -98,6 +99,14 @@
     </div>
   </div>
 
+  <div class="card" style="border-left: 4px solid var(--gold);">
+    <div class="card-title">
+      <span>🌑🛸 Tránsitos por la Luna (24h)</span>
+      <span id="moon-transit-badge" style="font-size:0.7rem; color:var(--gold);">Calculando...</span>
+    </div>
+    <div id="moon-transit-list" class="pass-list" style="max-height:175px;">Escaneando cruces de satélites frente al disco lunar...</div>
+  </div>
+
   <div class="card">
     <div class="card-title">
       <span>✨ Pasos Iluminados (Próximas 24h)</span>
@@ -114,8 +123,10 @@
 <script>
 let userLat = 37.3620, userLon = -4.8490, userAltKm = 0.25;
 let phoneHeading = 180, phonePitch = 30, compassActive = false;
+let smoothHeading = 180, smoothPitch = 30, targetInSight = false;
 let satCatalog = new Array();
 let upcomingPasses = new Array();
+let moonSatTransits = new Array();
 let selectedPass = null;
 let catFilter = 'all';
 let simMode = false, simStartMs = 0;
@@ -146,16 +157,22 @@ function enableCompassSensors() {
     let h = null;
     if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;
     else if (e.alpha !== null) h = (360 - e.alpha) % 360;
-    if (h !== null && !isNaN(h)) phoneHeading = (h + 360) % 360;
-    if (e.beta !== null && !isNaN(e.beta)) phonePitch = Math.max(-10, Math.min(90, e.beta - 15));
+    if (h !== null && !isNaN(h)) {
+      let diff = ((h - smoothHeading + 540) % 360) - 180;
+      smoothHeading = (smoothHeading + diff * 0.25 + 360) % 360;
+      phoneHeading = smoothHeading;
+    }
+    if (e.beta !== null && !isNaN(e.beta)) {
+      const rawPitch = e.beta > 90 ? (e.beta - 90) : Math.max(0, e.beta - 20);
+      smoothPitch = smoothPitch + (Math.min(90, rawPitch) - smoothPitch) * 0.25;
+      phonePitch = smoothPitch;
+    }
     btn.innerText = '🧭 Brújula ON';
   };
 
   if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
     DeviceOrientationEvent.requestPermission().then(state => {
-      if (state === 'granted') {
-        window.addEventListener('deviceorientation', onOrient, true);
-      }
+      if (state === 'granted') window.addEventListener('deviceorientation', onOrient, true);
     }).catch(() => {});
   } else {
     window.addEventListener('deviceorientationabsolute', onOrient, true);
@@ -199,7 +216,6 @@ async function loadLiveTLEs() {
   computeVisiblePasses();
 }
 function isSatelliteSunlit(eciPos, date) {
-  // Vector Sol aproximado en ECI (km)
   const rad = Math.PI / 180;
   const d = (date.valueOf() / 86400000) - 10957.5;
   const g = (357.529 + 0.98560028 * d) * rad;
@@ -210,11 +226,10 @@ function isSatelliteSunlit(eciPos, date) {
   const sx = R * Math.cos(L), sy = R * Math.cos(eps) * Math.sin(L), sz = R * Math.sin(eps) * Math.sin(L);
 
   const dot = eciPos.x * sx + eciPos.y * sy + eciPos.z * sz;
-  if (dot > 0) return true; // En el lado diurno de la Tierra
+  if (dot > 0) return true;
   const rSatSq = eciPos.x * eciPos.x + eciPos.y * eciPos.y + eciPos.z * eciPos.z;
   const proj = dot / R;
-  const perpSq = rSatSq - proj * proj;
-  return perpSq > (6378.137 * 6378.137);
+  return (rSatSq - proj * proj) > (6378.137 * 6378.137);
 }
 
 function getSunElevationDeg(date, latDeg, lonDeg) {
@@ -240,46 +255,82 @@ function getSatLookAngles(satrec, date) {
   const ecf = satellite.eciToEcf(pv.position, gmst);
   const look = satellite.ecfToLookAngles(obsGd, ecf);
   const geo = satellite.eciToGeodetic(pv.position, gmst);
-  const sunlit = isSatelliteSunlit(pv.position, date);
   return {
     az: (look.azimuth * 180 / Math.PI + 360) % 360,
     el: look.elevation * 180 / Math.PI,
     slantKm: look.rangeSat,
     altKm: geo.height,
-    sunlit
+    sunlit: isSatelliteSunlit(pv.position, date)
   };
+}
+
+function getMoonTopoAzEl(date) {
+  const rad = Math.PI / 180, deg = 180 / Math.PI;
+  const d = (date.valueOf() / 86400000) - 10957.5;
+  const oblecl = (23.4393 - 3.563e-7 * d) * rad;
+  const N = ((125.1228 - 0.0529538083 * d) % 360) * rad;
+  const inc = 5.1454 * rad;
+  const w = ((318.0634 + 0.1643573223 * d) % 360) * rad;
+  const a = 60.2666, e = 0.0549;
+  const M = ((115.3654 + 13.0649929509 * d) % 360) * rad;
+  let E = M + e * Math.sin(M) * (1 + e * Math.cos(M));
+  for (let k = 0; k < 3; k++) E = E - (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  const xv = a * (Math.cos(E) - e), yv = a * Math.sqrt(1 - e * e) * Math.sin(E);
+  const v = Math.atan2(yv, xv), r = Math.hypot(xv, yv);
+
+  const xh = r * (Math.cos(N) * Math.cos(v + w) - Math.sin(N) * Math.sin(v + w) * Math.cos(inc));
+  const yh = r * (Math.sin(N) * Math.cos(v + w) + Math.cos(N) * Math.sin(v + w) * Math.cos(inc));
+  const zh = r * (Math.sin(v + w) * Math.sin(inc));
+
+  let lonEcl = Math.atan2(yh, xh) * deg, latEcl = Math.atan2(zh, Math.hypot(xh, yh)) * deg;
+  const Ms = ((356.0470 + 0.9856002585 * d) % 360) * rad;
+  const ws = ((282.9404 + 4.70935e-5 * d) % 360) * rad;
+  const Ls = Ms + ws, Lm = M + w + N, D = Lm - Ls, F = Lm - N;
+  lonEcl += -1.274 * Math.sin(M - 2 * D) + 0.658 * Math.sin(2 * D) - 0.186 * Math.sin(Ms);
+  latEcl += -0.173 * Math.sin(F - 2 * D) - 0.055 * Math.sin(M - F - 2 * D);
+  const distRe = r - 0.58 * Math.cos(M - 2 * D) - 0.46 * Math.cos(2 * D);
+
+  const le = lonEcl * rad, be = latEcl * rad;
+  const xe = distRe * Math.cos(be) * Math.cos(le);
+  const ye = distRe * (Math.cos(be) * Math.sin(le) * Math.cos(oblecl) - Math.sin(be) * Math.sin(oblecl));
+  const ze = distRe * (Math.cos(be) * Math.sin(le) * Math.sin(oblecl) + Math.sin(be) * Math.cos(oblecl));
+
+  const gmst = ((280.46061837 + 360.98564736629 * d) % 360 + 360) % 360;
+  const lst = ((gmst + userLon) % 360 + 360) % 360 * rad;
+  const latR = userLat * rad;
+  const xT = xe - Math.cos(latR) * Math.cos(lst);
+  const yT = ye - Math.cos(latR) * Math.sin(lst);
+  const zT = ze - Math.sin(latR);
+  const topoDist = Math.hypot(xT, yT, zT);
+
+  const ra = Math.atan2(yT, xT);
+  const dec = Math.asin(Math.max(-1, Math.min(1, zT / topoDist)));
+  const ha = lst - ra;
+  const alt = Math.asin(Math.sin(latR) * Math.sin(dec) + Math.cos(latR) * Math.cos(dec) * Math.cos(ha));
+  const az = (Math.atan2(-Math.sin(ha), Math.tan(dec) * Math.cos(latR) - Math.sin(latR) * Math.cos(ha)) * deg + 360) % 360;
+  return { az, el: alt * deg, radiusDeg: Math.asin(0.2725 / topoDist) * deg };
 }
 
 function computeVisiblePasses() {
   if (typeof satellite === 'undefined' || !satCatalog.length) return;
   const nowMs = Date.now();
-  const stepMs = 60000; // 1 min durante 24h
   const passes = new Array();
 
   for (const item of satCatalog) {
     let activePass = null;
     for (let m = 0; m <= 1440; m += 2) {
-      const dt = new Date(nowMs + m * stepMs);
-      const sunEl = getSunElevationDeg(dt, userLat, userLon);
-      if (sunEl > -4) { if (activePass) { passes.push(activePass); activePass = null; } continue; }
-
+      const dt = new Date(nowMs + m * 60000);
+      if (getSunElevationDeg(dt, userLat, userLon) > -4) {
+        if (activePass) { if (activePass.maxEl >= 18) passes.push(activePass); activePass = null; }
+        continue;
+      }
       const lk = getSatLookAngles(item.satrec, dt);
       if (lk && lk.el > 10 && lk.sunlit) {
         if (!activePass) {
-          activePass = {
-            name: item.name, satrec: item.satrec, cat: item.cat,
-            startMs: dt.getTime(), endMs: dt.getTime(),
-            maxEl: lk.el, maxAz: lk.az, startAz: lk.az, endAz: lk.az,
-            slantKm: lk.slantKm, altKm: lk.altKm, arc: new Array({ az: lk.az, el: lk.el })
-          };
+          activePass = { name: item.name, satrec: item.satrec, cat: item.cat, startMs: dt.getTime(), endMs: dt.getTime(), maxEl: lk.el, maxAz: lk.az, startAz: lk.az, endAz: lk.az, slantKm: lk.slantKm, altKm: lk.altKm };
         } else {
-          activePass.endMs = dt.getTime();
-          activePass.endAz = lk.az;
-          activePass.arc.push({ az: lk.az, el: lk.el });
-          if (lk.el > activePass.maxEl) {
-            activePass.maxEl = lk.el; activePass.maxAz = lk.az;
-            activePass.slantKm = lk.slantKm; activePass.altKm = lk.altKm;
-          }
+          activePass.endMs = dt.getTime(); activePass.endAz = lk.az;
+          if (lk.el > activePass.maxEl) { activePass.maxEl = lk.el; activePass.maxAz = lk.az; activePass.slantKm = lk.slantKm; activePass.altKm = lk.altKm; }
         }
       } else if (activePass) {
         if (activePass.maxEl >= 18) passes.push(activePass);
@@ -291,26 +342,109 @@ function computeVisiblePasses() {
   passes.sort((a, b) => a.startMs - b.startMs);
   upcomingPasses = passes;
   renderPassList();
+  computeMoonSatTransits();
   if (upcomingPasses.length > 0 && !selectedPass) selectPass(0);
+}
+function computeMoonSatTransits() {
+  const badge = document.getElementById('moon-transit-badge');
+  const listEl = document.getElementById('moon-transit-list');
+  if (!satCatalog.length) return;
+
+  const startMs = Date.now();
+  const found = new Array();
+
+  for (const item of satCatalog) {
+    let s2 = 999, s1 = 999, t1 = 0;
+    for (let sec = 0; sec <= 86400; sec += 30) {
+      const tMs = startMs + sec * 1000;
+      const dt = new Date(tMs);
+      const moon = getMoonTopoAzEl(dt);
+      if (moon.el < 3) { s2 = s1; s1 = 999; t1 = tMs; continue; }
+
+      const lk = getSatLookAngles(item.satrec, dt);
+      if (!lk || lk.el < 3) { s2 = s1; s1 = 999; t1 = tMs; continue; }
+
+      const dAz = (((lk.az - moon.az + 540) % 360) - 180) * Math.cos(moon.el * Math.PI / 180);
+      const sep = Math.hypot(dAz, lk.el - moon.el);
+
+      if (s1 < s2 && s1 <= sep && s1 <= 1.2) {
+        let bestT = t1, bestSep = s1, bestLk = lk, bestMoon = moon;
+        for (let off = -28; off <= 28; off += 1) {
+          const rt = new Date(t1 + off * 1000);
+          const rm = getMoonTopoAzEl(rt);
+          const rlk = getSatLookAngles(item.satrec, rt);
+          if (!rlk) continue;
+          const rda = (((rlk.az - rm.az + 540) % 360) - 180) * Math.cos(rm.el * Math.PI / 180);
+          const rsep = Math.hypot(rda, rlk.el - rm.el);
+          if (rsep < bestSep) { bestSep = rsep; bestT = rt.getTime(); bestLk = rlk; bestMoon = rm; }
+        }
+        if (bestSep <= 1.0 && bestMoon.el >= 4) {
+          found.push({
+            name: item.name, satrec: item.satrec, cat: item.cat,
+            timeMs: bestT, sepDeg: bestSep, isDirect: bestSep <= (bestMoon.radiusDeg + 0.02),
+            az: bestLk.az, el: bestLk.el, slantKm: bestLk.slantKm, altKm: bestLk.altKm
+          });
+        }
+      }
+      s2 = s1; s1 = sep; t1 = tMs;
+    }
+  }
+
+  found.sort((a, b) => a.timeMs - b.timeMs);
+  moonSatTransits = found;
+  badge.innerText = `${found.length} cruces (< 1°)`;
+
+  if (!found.length) {
+    listEl.innerHTML = '<div style="font-size:0.76rem; color:var(--muted); padding:6px;">Sin tránsitos lunares (< 1°) en las próximas 24h desde tu ubicación.</div>';
+    return;
+  }
+
+  listEl.innerHTML = found.map((tr, i) => {
+    const dt = new Date(tr.timeMs);
+    const hStr = dt.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const dStr = dt.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' });
+    return `
+      <div class="pass-item ${tr.isDirect ? 'live' : 'train'}" onclick="selectMoonTransit(${i})">
+        <div class="pass-top">
+          <span>🌑 ${tr.name}</span>
+          <span style="color:${tr.isDirect ? '#10b981' : '#fbbf24'}; font-size:0.72rem;">${tr.isDirect ? '🎯 DISCO LUNAR' : '✨ ' + tr.sepDeg.toFixed(2) + '°'}</span>
+        </div>
+        <div class="pass-sub">
+          📅 <strong>${dStr} · ${hStr}</strong> · Elevación Luna: <strong>${tr.el.toFixed(0)}°</strong> (${tr.az.toFixed(0)}° ${azToCardinal(tr.az)})<br>
+          Dist: <strong>${Math.round(tr.slantKm)} km</strong> (${Math.round(tr.slantKm * 1000).toLocaleString('es-ES')} m)
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function selectMoonTransit(idx) {
+  const tr = moonSatTransits.at(idx);
+  if (!tr) return;
+  simMode = false;
+  selectedPass = {
+    name: `🌑 TRÁNSITO LUNAR: ${tr.name}`,
+    satrec: tr.satrec, cat: tr.cat, isMoonTransit: true,
+    startMs: tr.timeMs, endMs: tr.timeMs + 15000,
+    maxEl: tr.el, maxAz: tr.az, startAz: tr.az, endAz: tr.az,
+    slantKm: tr.slantKm, altKm: tr.altKm
+  };
+  document.getElementById('target-title').innerText = selectedPass.name;
+  tickLiveTracker();
 }
 
 function startTrainSimulation() {
   simMode = true;
   simStartMs = Date.now();
-  const arc = new Array();
-  for (let i = 0; i <= 20; i++) {
-    const f = i / 20;
-    arc.push({ az: (295 + f * 155) % 360, el: 12 + Math.sin(f * Math.PI) * 56 });
-  }
   selectedPass = {
     name: '🚂 TREN STARLINK G12-8 (18 satélites)',
     cat: 'train', isSim: true,
     startMs: simStartMs, endMs: simStartMs + 180000,
     maxEl: 68, maxAz: 12, startAz: 295, endAz: 90,
-    slantKm: 560, altKm: 535, arc
+    slantKm: 560, altKm: 535
   };
   document.getElementById('target-title').innerText = selectedPass.name;
 }
+
 function setCatFilter(c) {
   catFilter = c;
   new Array('all', 'train', 'bright').forEach(k => document.getElementById('flt-' + k).classList.toggle('active', k === c));
@@ -354,11 +488,10 @@ function selectPass(idx) {
   renderPassList();
   tickLiveTracker();
 }
-
 function tickLiveTracker() {
   const now = new Date();
   const nowMs = now.getTime();
-  let cur = null, trainCars = new Array();
+  let cur = null;
 
   if (simMode && selectedPass && selectedPass.isSim) {
     const progress = ((nowMs - simStartMs) % 60000) / 60000;
@@ -366,13 +499,16 @@ function tickLiveTracker() {
     const el = 12 + Math.sin(progress * Math.PI) * 56;
     const slantKm = 535 / Math.sin(Math.max(12, el) * Math.PI / 180);
     cur = { az, el, slantKm, altKm: 535, sunlit: true };
-    for (let k = 0; k < 16; k++) {
-      const p2 = Math.max(0, progress - k * 0.014);
-      trainCars.push({ az: (295 + p2 * 155) % 360, el: 12 + Math.sin(p2 * Math.PI) * 56 });
-    }
   } else if (selectedPass && selectedPass.satrec) {
-    const targetDate = nowMs < selectedPass.startMs ? new Date(selectedPass.startMs) : now;
+    const isTransitCountdown = selectedPass.isMoonTransit && nowMs < selectedPass.startMs;
+    const targetDate = isTransitCountdown ? new Date(selectedPass.startMs) : now;
     cur = getSatLookAngles(selectedPass.satrec, targetDate);
+    if (cur && isTransitCountdown) {
+      const remSec = Math.max(0, Math.round((selectedPass.startMs - nowMs) / 1000));
+      const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
+      const ss = String(Math.floor(remSec % 60)).padStart(2, '0');
+      document.getElementById('target-title').innerText = `${selectedPass.name} (⏳ -${mm}:${ss})`;
+    }
   }
 
   if (cur) {
@@ -388,101 +524,44 @@ function tickLiveTracker() {
     document.getElementById('m-slant-m').innerText = `${slantM.toLocaleString('es-ES')} metros`;
     document.getElementById('m-alt').innerText = `${cur.altKm.toFixed(1)} km`;
     document.getElementById('m-alt-m').innerText = `${altM.toLocaleString('es-ES')} metros`;
-
-    let dAz = cur.az - phoneHeading;
-    if (dAz > 180) dAz -= 360;
-    if (dAz < -180) dAz += 360;
-    const dEl = cur.el - phonePitch;
-    const errDeg = Math.hypot(dAz, dEl);
-
-    const banner = document.getElementById('guide-banner');
-    if (errDeg < 6) {
-      banner.style.color = '#10b981';
-      banner.innerText = `🎯 ¡SATÉLITE EN MIRA! (${cur.az.toFixed(0)}° ${card} · Elev ${cur.el.toFixed(0)}°)`;
-    } else {
-      const turnTxt = dAz > 4 ? `Gira ${Math.abs(dAz).toFixed(0)}° a la DERECHA` : dAz < -4 ? `Gira ${Math.abs(dAz).toFixed(0)}° a la IZQUIERDA` : 'Rumbo clavado';
-      const tiltTxt = dEl > 4 ? `y SUBE ${Math.abs(dEl).toFixed(0)}°` : dEl < -4 ? `y BAJA ${Math.abs(dEl).toFixed(0)}°` : '';
-      banner.style.color = '#fbbf24';
-      banner.innerText = `🧭 ${turnTxt} ${tiltTxt} → hacia ${card} (${cur.az.toFixed(0)}°)`;
-    }
   }
 
-  drawSkyDomeCompass(cur, trainCars);
-}
-let smoothHeading = 180, smoothPitch = 30, targetInSight = false;
-
-function enableCompassSensors() {
-  const btn = document.getElementById('compass-btn');
-  const onOrient = (e) => {
-    compassActive = true;
-    let h = null;
-    if (typeof e.webkitCompassHeading === 'number') {
-      h = e.webkitCompassHeading;
-    } else if (e.alpha !== null) {
-      h = (360 - e.alpha) % 360;
-    }
-    if (h !== null && !isNaN(h)) {
-      let diff = ((h - smoothHeading + 540) % 360) - 180;
-      smoothHeading = (smoothHeading + diff * 0.25 + 360) % 360;
-      phoneHeading = smoothHeading;
-    }
-    if (e.beta !== null && !isNaN(e.beta)) {
-      // Cuando sostienes el móvil mirando al cielo, beta va de 90° (horizonte) a 180° (cenit)
-      const rawPitch = e.beta > 90 ? (e.beta - 90) : Math.max(0, e.beta - 20);
-      smoothPitch = smoothPitch + (Math.min(90, rawPitch) - smoothPitch) * 0.25;
-      phonePitch = smoothPitch;
-    }
-    btn.innerText = '🧭 Brújula ON';
-  };
-
-  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-    DeviceOrientationEvent.requestPermission().then(state => {
-      if (state === 'granted') window.addEventListener('deviceorientation', onOrient, true);
-    }).catch(() => {});
-  } else {
-    window.addEventListener('deviceorientationabsolute', onOrient, true);
-    window.addEventListener('deviceorientation', onOrient, true);
-  }
+  drawSkyDomeCompass(cur);
 }
 
-function drawSkyDomeCompass(cur, trainCars) {
+function drawSkyDomeCompass(cur) {
   const cv = document.getElementById('skyDomeCanvas');
   if (!cv) return;
   const ctx = cv.getContext('2d'), w = cv.width, h = cv.height, cx = w / 2, cy = h / 2;
   const R = (w / 2) - 18;
   ctx.clearRect(0, 0, w, h);
 
-  // Fondo limpio tipo visor de puntería
   ctx.fillStyle = '#060c1a';
   ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
 
-  // Anillos de distancia angular (30° exterior, 15° medio, 6° zona verde)
   new Array({ r: R, c: 'rgba(148,163,184,0.35)' }, { r: R * 0.55, c: 'rgba(56,189,248,0.28)' }).forEach(ring => {
     ctx.strokeStyle = ring.c; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(cx, cy, ring.r, 0, Math.PI * 2); ctx.stroke();
   });
 
-  // Etiquetas cardinales fijas alrededor de la esfera
   ctx.fillStyle = '#64748b'; ctx.font = '700 11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('⬆️ SUBE', cx, cy - R + 12);
   ctx.fillText('⬇️ BAJA', cx, cy + R - 12);
   ctx.fillText('⬅️ IZQ', cx - R + 22, cy);
   ctx.fillText('DER ➡️', cx + R - 22, cy);
+
   if (!cur) {
     ctx.fillStyle = '#94a3b8'; ctx.font = '700 13px system-ui';
     ctx.fillText('Elige un satélite o pulsa Simular Tren', cx, cy);
     return;
   }
 
-  // Diferencia angular directa entre donde apuntas y donde está el satélite
   let dAz = ((cur.az - phoneHeading + 540) % 360) - 180;
   let dEl = cur.el - phonePitch;
   const errDeg = Math.hypot(dAz, dEl);
 
-  // Posición del punto objetivo en pantalla (limitado al borde del círculo si está lejos)
-  const maxAngle = 45;
-  const clampedDist = Math.min(1, errDeg / maxAngle);
-  const dirAngle = Math.atan2(-dEl, dAz); // X = dAz (derecha), Y = -dEl (arriba)
+  const clampedDist = Math.min(1, errDeg / 45);
+  const dirAngle = Math.atan2(-dEl, dAz);
   const targetX = cx + Math.cos(dirAngle) * (clampedDist * (R - 26));
   const targetY = cy + Math.sin(dirAngle) * (clampedDist * (R - 26));
 
@@ -497,7 +576,6 @@ function drawSkyDomeCompass(cur, trainCars) {
     targetInSight = false;
   }
 
-  // Diana central fija (tu cámara / tus ojos)
   ctx.strokeStyle = isLocked ? '#10b981' : 'rgba(255,255,255,0.5)';
   ctx.lineWidth = isLocked ? 3 : 1.8;
   ctx.beginPath(); ctx.arc(cx, cy, 24, 0, Math.PI * 2); ctx.stroke();
@@ -510,14 +588,12 @@ function drawSkyDomeCompass(cur, trainCars) {
     ctx.font = '700 11px system-ui';
     ctx.fillText('MIRA AL CIELO FRENTE A TI', cx, cy + 16);
   } else {
-    // Flecha gigante desde el centro apuntando directo hacia donde mover el móvil
     const arrowTipX = cx + Math.cos(dirAngle) * Math.max(42, clampedDist * (R - 36));
     const arrowTipY = cy + Math.sin(dirAngle) * Math.max(42, clampedDist * (R - 36));
 
     ctx.strokeStyle = guideColor; ctx.fillStyle = guideColor; ctx.lineWidth = 6; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(arrowTipX, arrowTipY); ctx.stroke();
 
-    // Punta de flecha grande y clara
     const headLen = 18;
     ctx.beginPath();
     ctx.moveTo(arrowTipX + Math.cos(dirAngle) * 8, arrowTipY + Math.sin(dirAngle) * 8);
@@ -525,11 +601,9 @@ function drawSkyDomeCompass(cur, trainCars) {
     ctx.lineTo(arrowTipX - headLen * Math.cos(dirAngle + 0.5), arrowTipY - headLen * Math.sin(dirAngle + 0.5));
     ctx.closePath(); ctx.fill();
 
-    // Punto brillante del satélite en el borde hacia donde vas
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(targetX, targetY, 6, 0, Math.PI * 2); ctx.fill();
   }
 
-  // Instrucción gigante en texto claro debajo del círculo
   const banner = document.getElementById('guide-banner');
   if (banner) {
     if (isLocked) {
@@ -546,3 +620,4 @@ function drawSkyDomeCompass(cur, trainCars) {
 </script>
 </body>
 </html>
+
