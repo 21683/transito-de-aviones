@@ -360,7 +360,6 @@ let vrSkyPathCacheKey='', vrSkyPathCache={sun:[],moon:[]};
 let realConeMode = false, currentFocal = 35, sensorFormat = 'ff';
 let extendBehindCamera = false;
 let extendAstroDirections = false;
-let astroRayAnchor = null, astroRaySwapCount = 0;
 let userPolygons = [], polygonDraft = [], polygonToolActive = false, polygonEditId = null, polygonDraftShape = null;
 let polygonMapClickHandled = false, selectedPolygonId = null;
 let contextTapLngLat = null;
@@ -1385,7 +1384,7 @@ function setVRInteraction(enabled) {
         // nunca las coordenadas de los pines ni la geometría del terreno.
         vrAutoAimPending=false;
         vrBearing = (vrBearing - dx * 0.035 + 360) % 360;
-        vrPitch = Math.max(-85,Math.min(85,vrPitch - dy * 0.035));
+        vrPitch = Math.max(-85,Math.min(85,vrPitch + dy * 0.035));
         vrPitchMin=-85; vrPitchMax=85;
         vrSkyPathCacheKey='';
         drawVRSkyOverlay();
@@ -1623,13 +1622,8 @@ function getVerticalFOVDeg(ff) {
 
 function swapPins() {
   const tmp = { ...camPos }; baseCamPos = { ...targetPos }; camPos = { ...targetPos }; targetPos = tmp;
-  // En el flujo de búsqueda de punto de disparo, el primer intercambio fija
-  // el ancla astronómica en el hito. El segundo intercambio no debe recalcularla
-  // desde la nueva cámara: la recta geográfica permanece estable.
-  if (extendAstroDirections && astroRaySwapCount === 0) {
-    astroRayAnchor = { ...camPos };
-    astroRaySwapCount = 1;
-  }
+  // Los rayos astronómicos se recalculan desde el pin que ahora desempeña
+  // el papel de cámara; no se conserva el antiguo pin de escena.
   vrHorizonProfile=[]; vrHorizonCacheKey=''; vrHorizonLastCalc=0; vrHorizonBuildState=null; vrSkyPathCacheKey='';
   lateralOffsetMeters = 0; document.getElementById('lat-shift-val').innerText = '0 m';
   if (camMarker) camMarker.setLngLat(new Array(camPos.lon, camPos.lat));
@@ -1811,8 +1805,6 @@ function toggleBackExtension() {
 }
 function toggleAstroExtensions() {
   extendAstroDirections = !extendAstroDirections;
-  if (extendAstroDirections) { astroRayAnchor = { ...camPos }; astroRaySwapCount = 0; }
-  else { astroRayAnchor = null; astroRaySwapCount = 0; }
   const btn = document.getElementById('btn-astro-extension');
   const state = document.getElementById('astro-extension-state');
   if (btn) btn.classList.toggle('on', extendAstroDirections);
@@ -1832,8 +1824,7 @@ function refreshPlanningLines(force = false) {
   if (mapMode === 'vr') return;
   setPlanningLayersVisibility(true);
   const dt = getActiveDateTime();
-  const rayAnchor=extendAstroDirections&&astroRayAnchor?astroRayAnchor:camPos;
-  const key = `${Math.floor(dt.getTime()/60000)}|${camPos.lat.toFixed(6)}|${camPos.lon.toFixed(6)}|${targetPos.lat.toFixed(6)}|${targetPos.lon.toFixed(6)}|${rayAnchor.lat.toFixed(6)}|${rayAnchor.lon.toFixed(6)}|${extendBehindCamera}|${extendAstroDirections}`;
+  const key = `${Math.floor(dt.getTime()/60000)}|${camPos.lat.toFixed(6)}|${camPos.lon.toFixed(6)}|${targetPos.lat.toFixed(6)}|${targetPos.lon.toFixed(6)}|${extendBehindCamera}|${extendAstroDirections}`;
   if (!force && key === lastPlanningLineKey) return;
   lastPlanningLineKey = key;
   const makeRay = (az, color, width, opacity=1) => {
@@ -1866,23 +1857,24 @@ function refreshPlanningLines(force = false) {
   const sunFade=horizonFade(sunAlt), moonFade=horizonFade(moonAlt);
   if(sunFade>0.005) add(makeRay(sunAz,'#fbbf24',4,sunFade));
   if(moonFade>0.005) add(makeRay(moonAz,'#38bdf8',3.8,moonFade));
-  // Prolongaciones geográficas ancladas al hito durante el intercambio de pines.
-  // El azimut se calcula para el observador-ancla y la fecha/hora elegidas; no
-  // se vuelve a orientar al cambiar qué pin tiene el papel de cámara.
+  // Prolongaciones discontinuas desde el pin de CÁMARA vigente.
+  // La posición topocéntrica del Sol y la Luna se calcula para ese observador
+  // y para la fecha/hora elegidas. La prolongación conserva el sentido
+  // geométrico inverso al azimut aparente, pero su origen nunca es el pin escena.
   if(extendAstroDirections){
-    const anchor=astroRayAnchor||camPos;
-    const sunAtAnchor=SunCalc.getPosition(dt,anchor.lat,anchor.lon);
-    const moonAtAnchor=SunCalc.getMoonPosition(dt,anchor.lat,anchor.lon);
-    const anchoredRay=(position,color)=>{
+    const observer=camPos;
+    const sunAtCamera=SunCalc.getPosition(dt,observer.lat,observer.lon);
+    const moonAtCamera=SunCalc.getMoonPosition(dt,observer.lat,observer.lon);
+    const cameraRay=(position,color)=>{
       const altitude=position.altitude*180/Math.PI;
       if(!Number.isFinite(altitude)||altitude < -6 || altitude > 90) return;
-      const az=(position.azimuth*180/Math.PI+180+360)%360;
-      const back=(az+180)%360;
-      const end=destPoint(anchor.lat,anchor.lon,back,500);
-      astroExtensionFeatures.push({type:'Feature',properties:{color,opacity:0.98},geometry:{type:'LineString',coordinates:[[anchor.lon,anchor.lat],[end[1],end[0]]]}});
+      const az=(position.azimuth*180/Math.PI+360)%360;
+      const extensionAz=(az+180)%360;
+      const end=destPoint(observer.lat,observer.lon,extensionAz,500);
+      astroExtensionFeatures.push({type:'Feature',properties:{color,opacity:0.98},geometry:{type:'LineString',coordinates:[[observer.lon,observer.lat],[end[1],end[0]]]}});
     };
-    anchoredRay(sunAtAnchor,'#fde047');
-    anchoredRay(moonAtAnchor,'#7dd3fc');
+    cameraRay(sunAtCamera,'#fde047');
+    cameraRay(moonAtCamera,'#7dd3fc');
   }
   map.getSource('planning-rays').setData({type:'FeatureCollection',features});
   const astroExtSource=map.getSource('planning-astro-extension');
