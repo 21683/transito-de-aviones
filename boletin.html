@@ -6,13 +6,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#070b14">
-<title>Boletín Astronómico · AstroPhoto Suite</title>
+<title>Alertas Hoy · AstroPhoto Suite</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
 <style>
   :root {
     --bg: #070b14;
-    --card: rgba(19, 27, 46, 0.9);
+    --card: rgba(19, 27, 46, 0.92);
     --card-border: rgba(148, 163, 184, 0.16);
     --accent: #f59e0b;
     --info: #38bdf8;
@@ -23,93 +23,69 @@
     --muted: #94a3b8;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
-  body { background: radial-gradient(circle at 50% 0%, #111d38 0%, var(--bg) 78%); color: var(--text); min-height: 100vh; padding-bottom: 84px; }
+  body { background: radial-gradient(circle at 50% 0%, #131f3d 0%, var(--bg) 78%); color: var(--text); min-height: 100vh; padding-bottom: 84px; }
   .wrap { padding: 14px; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 11px; }
-  .hero-card { background: linear-gradient(145deg, rgba(245, 158, 11, 0.14), rgba(15, 23, 42, 0.95)); border: 1px solid rgba(245, 158, 11, 0.38); border-radius: 22px; padding: 15px; text-align: center; box-shadow: 0 10px 28px rgba(0,0,0,0.4); }
-  .live-clock { font-size: 2.15rem; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
-  .live-date { font-size: 0.8rem; color: var(--accent); font-weight: 700; text-transform: capitalize; margin-top: 2px; }
-  .sky-pill { display: inline-block; margin-top: 8px; padding: 5px 12px; border-radius: 14px; font-size: 0.76rem; font-weight: 800; background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.35); color: #7dd3fc; }
-  .sub-meta { font-size: 0.72rem; color: var(--muted); margin-top: 7px; }
+  .hero-card { background: linear-gradient(145deg, rgba(245, 158, 11, 0.15), rgba(15, 23, 42, 0.96)); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 22px; padding: 14px; text-align: center; box-shadow: 0 10px 28px rgba(0,0,0,0.45); }
+  .live-clock { font-size: 2.1rem; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
+  .live-date { font-size: 0.79rem; color: var(--accent); font-weight: 700; text-transform: capitalize; margin-top: 2px; }
+  .sky-pill { display: inline-block; margin-top: 7px; padding: 5px 12px; border-radius: 14px; font-size: 0.75rem; font-weight: 800; background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.35); color: #7dd3fc; }
+  .sub-meta { font-size: 0.71rem; color: var(--muted); margin-top: 6px; }
 
   .card { background: var(--card); border: 1px solid var(--card-border); border-radius: 20px; padding: 14px; box-shadow: 0 8px 22px rgba(0,0,0,0.32); backdrop-filter: blur(8px); }
-  .card-title { font-size: 0.9rem; font-weight: 800; margin-bottom: 9px; display: flex; justify-content: space-between; align-items: center; }
+  .card-title { font-size: 0.92rem; font-weight: 900; margin-bottom: 9px; display: flex; justify-content: space-between; align-items: center; }
+
+  .loro-list { display: flex; flex-direction: column; gap: 8px; }
+  .loro-item { background: rgba(9, 14, 27, 0.9); border: 1px solid var(--card-border); border-left: 4px solid var(--info); border-radius: 14px; padding: 10px 12px; }
+  .loro-item.urgent { border-left-color: var(--danger); background: linear-gradient(135deg, rgba(127, 29, 29, 0.35), rgba(15, 23, 42, 0.95)); border-color: rgba(239, 68, 68, 0.45); }
+  .loro-item.gold { border-left-color: var(--accent); background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(15, 23, 42, 0.95)); }
+  .loro-item.ok { border-left-color: var(--success); }
+  .loro-head { display: flex; justify-content: space-between; align-items: center; font-size: 0.84rem; font-weight: 800; color: #fff; gap: 6px; }
+  .loro-tag { font-size: 0.66rem; font-weight: 800; padding: 2px 7px; border-radius: 8px; background: rgba(245, 158, 11, 0.22); color: #fbbf24; white-space: nowrap; }
+  .loro-tag.red { background: rgba(239, 68, 68, 0.28); color: #fca5a5; }
+  .loro-body { font-size: 0.76rem; color: #cbd5e1; margin-top: 4px; line-height: 1.4; }
+
   .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .stat-box { background: rgba(8, 13, 25, 0.82); border: 1px solid var(--card-border); border-radius: 13px; padding: 8px 10px; }
-  .s-lbl { font-size: 0.68rem; color: var(--muted); }
-  .s-val { font-size: 0.94rem; font-weight: 800; color: #fff; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .s-lbl { font-size: 0.67rem; color: var(--muted); }
+  .s-val { font-size: 0.92rem; font-weight: 800; color: #fff; margin-top: 2px; font-variant-numeric: tabular-nums; }
   .s-sub { font-size: 0.7rem; color: var(--info); margin-top: 1px; }
 
-  .alert-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 11px; background: rgba(9, 14, 27, 0.85); border-radius: 13px; border-left: 3px solid var(--info); margin-bottom: 7px; font-size: 0.78rem; text-decoration: none; color: var(--text); }
-  .alert-row:last-child { margin-bottom: 0; }
-  .alert-row.hot { border-left-color: var(--danger); background: rgba(127, 29, 29, 0.25); }
-
-  .bottom-dock { position: fixed; bottom: 0; left: 0; right: 0; padding: 12px 16px; background: linear-gradient(to top, #070b14 75%, rgba(7, 11, 20, 0)); z-index: 100; display: flex; justify-content: center; }
-  .btn-enter { width: 100%; max-width: 500px; padding: 14px 18px; border-radius: 18px; border: 1px solid #fbbf24; background: linear-gradient(135deg, #f59e0b, #d97706); color: #000; font-size: 0.96rem; font-weight: 900; cursor: pointer; box-shadow: 0 8px 25px rgba(245, 158, 11, 0.35); text-decoration: none; text-align: center; display: block; }
+  .bottom-dock { position: fixed; bottom: 0; left: 0; right: 0; padding: 12px 16px; background: linear-gradient(to top, #070b14 78%, rgba(7, 11, 20, 0)); z-index: 100; display: flex; justify-content: center; }
+  .btn-enter { width: 100%; max-width: 500px; padding: 14px 18px; border-radius: 18px; border: 1px solid #fbbf24; background: linear-gradient(135deg, #f59e0b, #d97706); color: #000; font-size: 0.95rem; font-weight: 900; cursor: pointer; box-shadow: 0 8px 25px rgba(245, 158, 11, 0.35); text-decoration: none; text-align: center; display: block; }
   .btn-enter:active { transform: scale(0.97); }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="hero-card">
-    <div style="font-size:0.7rem; font-weight:800; letter-spacing:1.5px; color:var(--muted);">DIAGNÓSTICO ASTRONÓMICO EN VIVO</div>
+    <div style="font-size:0.7rem; font-weight:800; letter-spacing:1.4px; color:var(--muted);">PARTE DE VIGILANCIA ASTRONÓMICA</div>
     <div class="live-clock" id="live-clock">--:--:--</div>
     <div class="live-date" id="live-date">Cargando fecha...</div>
-    <div class="sky-pill" id="sky-state">Calculando estado del cielo...</div>
-    <div class="sub-meta" id="gps-meta">📍 Herrera · LST: --:--:--</div>
+    <div class="sky-pill" id="sky-state">Analizando estado del cielo...</div>
+    <div class="sub-meta" id="gps-meta">📍 Herrera · Tiempo Sidéreo: --:--:--</div>
   </div>
 
   <div class="card" style="border-left: 4px solid var(--accent);">
     <div class="card-title">
-      <span>☀️ Sol & Ventanas de Luz Hoy</span>
-      <span id="sun-now" style="font-size:0.72rem; color:var(--accent);">Alt: --°</span>
+      <span>🚨 ¡AL LORO HOY! (Eventos Detectados)</span>
+      <span id="scan-badge" style="font-size:0.7rem; color:var(--accent);">Escaneando...</span>
     </div>
-    <div class="grid-2">
-      <div class="stat-box"><div class="s-lbl">🌅 Salida del Sol</div><div class="s-val" id="sun-rise">--:--</div><div class="s-sub" id="sun-rise-az">Az: --°</div></div>
-      <div class="stat-box"><div class="s-lbl">🌇 Puesta del Sol</div><div class="s-val" id="sun-set">--:--</div><div class="s-sub" id="sun-set-az">Az: --°</div></div>
-      <div class="stat-box"><div class="s-lbl">✨ Hora Dorada Tarde</div><div class="s-val" id="golden-pm">--:--</div><div class="s-sub" id="blue-pm">Hora Azul: --:--</div></div>
-      <div class="stat-box"><div class="s-lbl">🌌 Noche Astronómica</div><div class="s-val" id="astro-night">--:--</div><div class="s-sub">Sol bajo -18°</div></div>
+    <div class="loro-list" id="loro-list">
+      <div class="loro-item"><div class="loro-body">Analizando radar aéreo, satélites, Luna, planetas y tormentas sobre tu ubicación...</div></div>
     </div>
   </div>
 
-  <div class="card" style="border-left: 4px solid var(--info);">
+  <div class="card">
     <div class="card-title">
-      <span>🌙 Luna & Oscuridad Hoy</span>
-      <span id="moon-phase-txt" style="font-size:0.72rem; color:var(--info);">--%</span>
+      <span>☀️🌙 Horas Clave de Luz & Oscuridad Hoy</span>
+      <span id="moon-phase-txt" style="font-size:0.72rem; color:var(--info);">Luna --%</span>
     </div>
     <div class="grid-2">
-      <div class="stat-box"><div class="s-lbl">🌕 Posición Actual</div><div class="s-val" id="moon-now">Alt --°</div><div class="s-sub" id="moon-az">Az --°</div></div>
-      <div class="stat-box"><div class="s-lbl">🌗 Salida / Puesta</div><div class="s-val" id="moon-times">--:-- / --:--</div><div class="s-sub" id="moon-dark">Ventana sin Luna</div></div>
+      <div class="stat-box"><div class="s-lbl">🌅 Salida / 🌇 Puesta Sol</div><div class="s-val" id="sun-rs">--:-- / --:--</div><div class="s-sub" id="sun-now">Sol ahora: --°</div></div>
+      <div class="stat-box"><div class="s-lbl">✨ Hora Dorada / Azul PM</div><div class="s-val" id="golden-pm">--:--</div><div class="s-sub" id="blue-pm">Hora Azul: --:--</div></div>
+      <div class="stat-box"><div class="s-lbl">🌌 Noche Pura (-18°)</div><div class="s-val" id="astro-night">--:--</div><div class="s-sub" id="gc-sub">Centro Galáctico: --</div></div>
+      <div class="stat-box"><div class="s-lbl">🌗 Salida / Puesta Luna</div><div class="s-val" id="moon-rs">--:-- / --:--</div><div class="s-sub" id="moon-now">Luna ahora: --°</div></div>
     </div>
-  </div>
-
-  <div class="card" style="border-left: 4px solid var(--purple);">
-    <div class="card-title">
-      <span>🌌 Vía Láctea & Planetas Visibles</span>
-      <span style="font-size:0.72rem; color:var(--purple);">Cielo Profundo</span>
-    </div>
-    <div class="grid-2">
-      <div class="stat-box"><div class="s-lbl">🌠 Centro Galáctico</div><div class="s-val" id="gc-status">--</div><div class="s-sub" id="gc-sub">Sagitario (266°)</div></div>
-      <div class="stat-box"><div class="s-lbl">🪐 Planetas sobre Horizonte</div><div class="s-val" id="planets-now" style="font-size:0.82rem;">Calculando...</div><div class="s-sub" id="planets-tonight">Esta noche</div></div>
-    </div>
-  </div>
-
-  <div class="card" style="border-left: 4px solid var(--success);">
-    <div class="card-title">
-      <span>🚨 Radares & Eventos Activos</span>
-      <span style="font-size:0.7rem; color:var(--success);">Toca para abrir</span>
-    </div>
-    <a href="aviones.html" class="alert-row" id="row-planes">
-      <span>✈️ <strong>Tránsitos Aéreos (150 km):</strong> <span id="planes-summary">Consultando radar...</span></span>
-      <span>→</span>
-    </a>
-    <a href="ocultaciones.html" class="alert-row" id="row-occ">
-      <span>🌑 <strong>Luna y Planetas hoy:</strong> <span id="occ-summary">Revisando cercanías...</span></span>
-      <span>→</span>
-    </a>
-    <a href="satelites.html" class="alert-row">
-      <span>🛸 <strong>Satélites & Trenes Starlink:</strong> <span id="sat-summary">Ver pasos iluminados</span></span>
-      <span>→</span>
-    </a>
   </div>
 </div>
 
@@ -122,8 +98,23 @@ const RAD = Math.PI / 180, DEG = 180 / Math.PI;
 const WORKER_HOST = ["astro-radar", "tonilinos", "workers", "dev"].join(".");
 const WORKER_URL = "https://" + WORKER_HOST;
 
+const alerts = {
+  planes: null,
+  lunar: new Array(),
+  sats: new Array(),
+  weather: null,
+  skyWindow: null
+};
+
 function norm360(a) { a %= 360; return a < 0 ? a + 360 : a; }
 function daysJ2000(d) { return (d.valueOf() / 86400000) - 10957.5; }
+function fmtHM(ms) { return ms ? new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '--:--'; }
+function fmtHMS(ms) { return ms ? new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '--:--:--'; }
+
+function azToCard(az) {
+  const dirs = new Array('N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO');
+  return dirs.at(Math.round(((az % 360) / 45)) % 8);
+}
 
 function getSunPos(date, lat, lon) {
   const d = daysJ2000(date);
@@ -142,7 +133,7 @@ function getSunPos(date, lat, lon) {
   return { az, el: alt * DEG, lstDeg: norm360(gmst + lon) };
 }
 
-function getMoonPos(date, lat, lon) {
+function getTopoMoon(date, lat, lon) {
   const d = daysJ2000(date);
   const oblecl = 23.4393 * RAD;
   const N = norm360(125.1228 - 0.0529538083 * d) * RAD;
@@ -183,176 +174,248 @@ function getMoonPos(date, lat, lon) {
   const ha = lst - ra;
   const alt = Math.asin(Math.sin(latR) * Math.sin(dec) + Math.cos(latR) * Math.cos(dec) * Math.cos(ha));
   const az = (Math.atan2(-Math.sin(ha), Math.tan(dec) * Math.cos(latR) - Math.sin(latR) * Math.cos(ha)) * DEG + 360) % 360;
-
   const elong = norm360(lonEcl - Ls * DEG);
   const frac = (1 - Math.cos(elong * RAD)) / 2;
-  let phaseName = 'Luna Nueva';
-  if (frac > 0.97) phaseName = 'Luna Llena';
-  else if (frac < 0.03) phaseName = 'Luna Nueva';
-  else if (elong < 90) phaseName = 'Creciente';
-  else if (elong < 180) phaseName = 'Gibosa Creciente';
-  else if (elong < 270) phaseName = 'Gibosa Menguante';
-  else phaseName = 'Menguante';
-
-  return { az, el: alt * DEG, frac, phaseName, raH: norm360(ra * DEG) / 15, decD: dec * DEG };
+  return { az, el: alt * DEG, frac, raH: norm360(ra * DEG) / 15, decD: dec * DEG };
 }
-function fmtHM(ms) {
-  if (!ms) return '--:--';
-  return new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-}
-
-function computeDailySchedule() {
-  const base = new Date();
-  base.setHours(0, 0, 0, 0);
+function scanDailyScheduleAndMoonEvents() {
+  const now = new Date();
+  const base = new Date(); base.setHours(0, 0, 0, 0);
   const t0 = base.getTime();
 
-  let sunrise = null, sunset = null, goldenStart = null, blueStart = null, astroNightStart = null, astroNightEnd = null;
+  let sunrise = null, sunset = null, goldenStart = null, blueStart = null, nightStart = null, nightEnd = null;
   let moonRise = null, moonSet = null;
   let prevSun = getSunPos(new Date(t0), userLat, userLon).el;
-  let prevMoon = getMoonPos(new Date(t0), userLat, userLon).el;
+  let prevMoon = getTopoMoon(new Date(t0), userLat, userLon).el;
 
   for (let m = 2; m <= 1440; m += 2) {
-    const ms = t0 + m * 60000;
-    const dt = new Date(ms);
-    const s = getSunPos(dt, userLat, userLon);
-    const mn = getMoonPos(dt, userLat, userLon);
-
-    if (prevSun < -0.83 && s.el >= -0.83 && !sunrise) sunrise = { ms, az: s.az };
-    if (prevSun >= -0.83 && s.el < -0.83 && !sunset) sunset = { ms, az: s.az };
+    const ms = t0 + m * 60000, dt = new Date(ms);
+    const s = getSunPos(dt, userLat, userLon), mn = getTopoMoon(dt, userLat, userLon);
+    if (prevSun < -0.83 && s.el >= -0.83 && !sunrise) sunrise = ms;
+    if (prevSun >= -0.83 && s.el < -0.83 && !sunset) sunset = ms;
     if (m > 720 && prevSun >= 6 && s.el < 6 && !goldenStart) goldenStart = ms;
     if (m > 720 && prevSun >= -4 && s.el < -4 && !blueStart) blueStart = ms;
-    if (m > 720 && prevSun >= -18 && s.el < -18 && !astroNightStart) astroNightStart = ms;
-    if (m < 720 && prevSun < -18 && s.el >= -18 && !astroNightEnd) astroNightEnd = ms;
-
+    if (m > 720 && prevSun >= -18 && s.el < -18 && !nightStart) nightStart = ms;
+    if (m < 720 && prevSun < -18 && s.el >= -18 && !nightEnd) nightEnd = ms;
     if (prevMoon < 0 && mn.el >= 0 && !moonRise) moonRise = ms;
     if (prevMoon >= 0 && mn.el < 0 && !moonSet) moonSet = ms;
-
     prevSun = s.el; prevMoon = mn.el;
   }
 
-  document.getElementById('sun-rise').innerText = sunrise ? fmtHM(sunrise.ms) : '--:--';
-  document.getElementById('sun-rise-az').innerText = sunrise ? `Az: ${sunrise.az.toFixed(0)}°` : 'Az: --°';
-  document.getElementById('sun-set').innerText = sunset ? fmtHM(sunset.ms) : '--:--';
-  document.getElementById('sun-set-az').innerText = sunset ? `Az: ${sunset.az.toFixed(0)}°` : 'Az: --°';
-  document.getElementById('golden-pm').innerText = goldenStart ? `${fmtHM(goldenStart)} – ${sunset ? fmtHM(sunset.ms) : ''}` : '--:--';
+  document.getElementById('sun-rs').innerText = `${fmtHM(sunrise)} / ${fmtHM(sunset)}`;
+  document.getElementById('golden-pm').innerText = goldenStart ? `${fmtHM(goldenStart)} – ${fmtHM(sunset)}` : '--:--';
   document.getElementById('blue-pm').innerText = blueStart ? `Hora Azul desde ${fmtHM(blueStart)}` : 'Hora Azul: --:--';
-  document.getElementById('astro-night').innerText = `${astroNightStart ? fmtHM(astroNightStart) : '--:--'} → ${astroNightEnd ? fmtHM(astroNightEnd) : '--:--'}`;
-  document.getElementById('moon-times').innerText = `${fmtHM(moonRise)} / ${fmtHM(moonSet)}`;
+  document.getElementById('astro-night').innerText = `${fmtHM(nightStart)} → ${fmtHM(nightEnd)}`;
+  document.getElementById('moon-rs').innerText = `${fmtHM(moonRise)} / ${fmtHM(moonSet)}`;
 
-  const nowMn = getMoonPos(new Date(), userLat, userLon);
-  document.getElementById('moon-dark').innerText = nowMn.frac < 0.15 ? '✅ Noche oscura ideal Vía Láctea' : (moonSet ? `Sin Luna tras ${fmtHM(moonSet)}` : 'Luna presente gran parte de noche');
-}
+  const mnNow = getTopoMoon(now, userLat, userLon);
+  const darkMsg = mnNow.frac < 0.15
+    ? 'Luna nueva/fina: cielo oscuro toda la noche para Vía Láctea y cielo profundo.'
+    : (moonSet && moonSet > now.getTime() ? `¡Al loro! La Luna se pone a las ${fmtHM(moonSet)}: a partir de esa hora tendrás oscuridad pura.` : 'Luna sobre el horizonte gran parte de la noche (ideal paisaje lunar).');
+  alerts.skyWindow = {
+    level: 'gold', tag: 'LUZ Y LUNA',
+    title: `Ventana fotográfica de hoy (Luna al ${Math.round(mnNow.frac * 100)}%)`,
+    body: `Hora Dorada desde las <strong>${fmtHM(goldenStart)}</strong>, puesta de Sol a las <strong>${fmtHM(sunset)}</strong> y noche cerrada a las <strong>${fmtHM(nightStart)}</strong>. ${darkMsg}`
+  };
 
-function checkGalacticAndPlanets() {
-  const now = new Date();
-  const d = daysJ2000(now);
-  const gmst = norm360(280.46061837 + 360.98564736629 * d);
-  const lst = norm360(gmst + userLon) * RAD;
-  const latR = userLat * RAD;
-
-  // Centro Galáctico Sgr A* (RA 17h 45.6m = 266.4°, Dec -29.0°)
-  const gcRa = 266.4 * RAD, gcDec = -29.0 * RAD;
-  const gcHa = lst - gcRa;
-  const gcAlt = Math.asin(Math.sin(latR) * Math.sin(gcDec) + Math.cos(latR) * Math.cos(gcDec) * Math.cos(gcHa)) * DEG;
-  document.getElementById('gc-status').innerText = gcAlt > 5 ? `🟢 Visible (${gcAlt.toFixed(0)}°)` : `🔴 Bajo horizonte (${gcAlt.toFixed(0)}°)`;
-  document.getElementById('gc-sub').innerText = gcAlt > 5 ? 'Núcleo activo hacia el Sur' : 'Mejor época: Marzo a Octubre';
-
-  // Planetas brillantes rápidos
-  const plist = new Array(
-    { name: 'Venus', N: 76.68, i: 3.39, w: 54.89, a: 0.7233, e: 0.0068, M0: 48.01, Md: 1.60213 },
-    { name: 'Marte', N: 49.56, i: 1.85, w: 286.50, a: 1.5237, e: 0.0934, M0: 18.60, Md: 0.52402 },
-    { name: 'Júpiter', N: 100.45, i: 1.30, w: 273.88, a: 5.2026, e: 0.0485, M0: 19.90, Md: 0.08309 },
-    { name: 'Saturno', N: 113.66, i: 2.49, w: 339.39, a: 9.5548, e: 0.0555, M0: 316.97, Md: 0.03344 }
+  // Escanear conjunciones/ocultaciones lunares en las próximas 24 horas
+  const targets = new Array(
+    { name: 'Las Pléyades (M45)', ra: 3.7914, dec: 24.1051 },
+    { name: 'Aldebarán', ra: 4.5987, dec: 16.5093 },
+    { name: 'Régulo', ra: 10.1395, dec: 11.9672 },
+    { name: 'Espiga', ra: 13.4199, dec: -11.1613 },
+    { name: 'Antares', ra: 16.4901, dec: -26.4320 }
   );
-  const oblecl = 23.439 * RAD;
-  const wE = norm360(282.94 + 4.709e-5 * d) * RAD, eE = 0.0167, ME = norm360(356.05 + 0.9856 * d) * RAD;
-  const EE = ME + eE * Math.sin(ME);
-  const xhE = Math.cos(EE) - eE, yhE = Math.sqrt(1 - eE * eE) * Math.sin(EE);
-  const rE = Math.hypot(xhE, yhE), vE = Math.atan2(yhE, xhE);
-  const xe0 = rE * Math.cos(vE + wE), ye0 = rE * Math.sin(vE + wE);
-
-  const visibleNow = new Array();
-  let closeMoonTxt = 'Sin conjunción cerrada hoy';
-  const moonNow = getMoonPos(now, userLat, userLon);
-
-  plist.forEach(p => {
-    const N = p.N * RAD, inc = p.i * RAD, w = p.w * RAD, M = norm360(p.M0 + p.Md * d) * RAD;
-    const E = M + p.e * Math.sin(M);
-    const xv = p.a * (Math.cos(E) - p.e), yv = p.a * Math.sqrt(1 - p.e * p.e) * Math.sin(E);
-    const v = Math.atan2(yv, xv), r = Math.hypot(xv, yv);
-    const xh = r * (Math.cos(N) * Math.cos(v + w) - Math.sin(N) * Math.sin(v + w) * Math.cos(inc));
-    const yh = r * (Math.sin(N) * Math.cos(v + w) + Math.cos(N) * Math.sin(v + w) * Math.cos(inc));
-    const zh = r * (Math.sin(v + w) * Math.sin(inc));
-    const xg = xh - xe0, yg = yh - ye0;
-    const ye = yg * Math.cos(oblecl) - zh * Math.sin(oblecl), ze = yg * Math.sin(oblecl) + zh * Math.cos(oblecl);
-    const ra = Math.atan2(ye, xg), dec = Math.asin(ze / Math.hypot(xg, ye, ze));
-    const alt = Math.asin(Math.sin(latR) * Math.sin(dec) + Math.cos(latR) * Math.cos(dec) * Math.cos(lst - ra)) * DEG;
-    if (alt > 5) visibleNow.push(`${p.name} (${alt.toFixed(0)}°)`);
-
-    const sep = Math.acos(Math.max(-1, Math.min(1, Math.sin(dec) * Math.sin(moonNow.decD * RAD) + Math.cos(dec) * Math.cos(moonNow.decD * RAD) * Math.cos(ra - moonNow.raH * 15 * RAD)))) * DEG;
-    if (sep < 5) closeMoonTxt = `✨ Luna cerca de ${p.name} (${sep.toFixed(1)}°)`;
-  });
-
-  document.getElementById('planets-now').innerText = visibleNow.length ? visibleNow.join(' · ') : 'Ninguno sobre 5° ahora';
-  document.getElementById('occ-summary').innerText = closeMoonTxt;
+  const foundLunar = new Array();
+  for (let h = 0; h <= 24; h += 1) {
+    const dt = new Date(now.getTime() + h * 3600000);
+    const m = getTopoMoon(dt, userLat, userLon);
+    if (m.el < 5) continue;
+    targets.forEach(tg => {
+      const dRa = (m.raH - tg.ra) * 15 * RAD;
+      const sep = Math.acos(Math.max(-1, Math.min(1, Math.sin(m.decD * RAD) * Math.sin(tg.dec * RAD) + Math.cos(m.decD * RAD) * Math.cos(tg.dec * RAD) * Math.cos(dRa)))) * DEG;
+      if (sep <= 3.5 && !foundLunar.some(x => x.name === tg.name)) {
+        foundLunar.push({
+          level: sep < 0.35 ? 'urgent' : 'gold',
+          tag: sep < 0.35 ? '¡OCULTACIÓN!' : 'CONJUNCIÓN',
+          title: `¡Al loro! Luna junto a ${tg.name} (${sep.toFixed(1)}°)`,
+          body: `Hoy alrededor de las <strong>${fmtHM(dt.getTime())}</strong> a <strong>${m.el.toFixed(0)}° de altura</strong> (${azToCard(m.az)}). Ideal para teleobjetivo.`
+        });
+      }
+    });
+  }
+  alerts.lunar = foundLunar;
+  renderLoroAlerts();
 }
-async function checkLiveFlightsPreview() {
-  const el = document.getElementById('planes-summary');
-  const row = document.getElementById('row-planes');
+
+async function scanFlightsAlert() {
   try {
     const res = await fetch(`${WORKER_URL}?lat=${userLat.toFixed(4)}&lon=${userLon.toFixed(4)}&dist=150&t=${Date.now()}`);
     const data = await res.json();
-    if (data && data.ok && Array.isArray(data.planes)) {
-      el.innerText = `${data.planes.length} aviones activos en radar (pulsa para ver cruces)`;
-    } else {
-      el.innerText = 'Radar listo (pulsa para escanear)';
+    if (!data || !data.ok || !Array.isArray(data.planes)) return;
+    const now = new Date();
+    const sun = getSunPos(now, userLat, userLon);
+    const moon = getTopoMoon(now, userLat, userLon);
+    const astro = sun.el > 2 ? { name: 'el Sol', az: sun.az, el: sun.el } : (moon.el > 2 ? { name: 'la Luna', az: moon.az, el: moon.el } : null);
+
+    let hit = null;
+    if (astro) {
+      for (const p of data.planes) {
+        const lat = p.lat || p[6], lon = p.lon || p[5], altM = (p.alt || p[7] || 10000) * 0.3048, spd = (p.spd || p[9] || 230) * 0.5144, trk = p.trk || p[10] || 0;
+        if (!lat || !lon) continue;
+        for (let sec = 0; sec <= 900; sec += 5) {
+          const fLat = lat + (spd * sec * Math.cos(trk * RAD)) / 111320;
+          const fLon = lon + (spd * sec * Math.sin(trk * RAD)) / (111320 * Math.cos(lat * RAD));
+          const dy = (fLat - userLat) * 111320, dx = (fLon - userLon) * 111320 * Math.cos(userLat * RAD), dz = altM - 250;
+          const az = (Math.atan2(dx, dy) * DEG + 360) % 360;
+          const el = Math.atan2(dz, Math.hypot(dx, dy)) * DEG;
+          const sep = Math.hypot(((az - astro.az + 540) % 360 - 180) * Math.cos(astro.el * RAD), el - astro.el);
+          if (sep <= 1.2 && (!hit || sep < hit.sep)) {
+            hit = { id: (p.callsign || p[1] || 'Vuelo').trim(), sec, sep, astroName: astro.name, atMs: Date.now() + sec * 1000 };
+          }
+        }
+      }
     }
-  } catch (e) {
-    el.innerText = 'Pulsa para abrir radar de tránsitos';
-  }
+
+    if (hit) {
+      alerts.planes = {
+        level: hit.sep <= 0.3 ? 'urgent' : 'gold',
+        tag: hit.sep <= 0.3 ? '¡IMPACTO AÉREO!' : 'AVIÓN CERCA',
+        title: `¡Al loro! Vuelo ${hit.id} pasa a ${hit.sep.toFixed(2)}° de ${hit.astroName}`,
+        body: `Cruce previsto a las <strong>${fmtHMS(hit.atMs)}</strong> (en ${Math.round(hit.sec / 60)} min). Prepara ráfaga rápida.`
+      };
+    } else {
+      alerts.planes = {
+        level: 'ok', tag: 'RADAR AÉREO',
+        title: `${data.planes.length} aviones vigilados en 150 km`,
+        body: 'Sin cruces directos sobre Sol o Luna en los próximos 15 minutos.'
+      };
+    }
+    renderLoroAlerts();
+  } catch (e) {}
+}
+async function scanStormsAlert() {
+  try {
+    const apiUrl = ["https:/", "/api.rainviewer.", "com/public/weather-maps.json"].join("");
+    const res = await fetch(apiUrl);
+    const data = await res.json();
+    const past = data && data.radar && data.radar.past;
+    if (past && past.length > 0) {
+      const latest = past.at(-1);
+      const tStr = fmtHM(latest.time * 1000);
+      alerts.weather = {
+        level: 'ok', tag: 'METEO RADAR',
+        title: `Radar de precipitación activo (${tStr})`,
+        body: 'Capa meteorológica sincronizada. Revisa Cazador Rayos si ves nubes de desarrollo vertical.'
+      };
+      renderLoroAlerts();
+    }
+  } catch (e) {}
 }
 
-function updateLiveSecond() {
+function loadSatellitesWatch() {
+  const sgp = document.createElement('script');
+  sgp.src = ["https:/", "/unpkg.", "com/satellite.js@5.0.0/", "dist/satellite.min.js"].join("");
+  sgp.onload = async () => {
+    try {
+      const host = ["celestrak", "org"].join(".");
+      const res = await fetch(`https://${host}/NORAD/elements/gp.php?GROUP=stations&FORMAT=tle`);
+      const txt = await res.text();
+      const lines = txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const found = new Array();
+      const nowMs = Date.now();
+
+      for (let i = 0; i + 2 < lines.length && i < 30; i += 3) {
+        if (!lines.at(i + 1).startsWith('1 ')) continue;
+        const name = lines.at(i);
+        const satrec = satellite.twoline2satrec(lines.at(i + 1), lines.at(i + 2));
+        for (let m = 0; m <= 720; m += 3) {
+          const dt = new Date(nowMs + m * 60000);
+          const sunEl = getSunPos(dt, userLat, userLon).el;
+          if (sunEl > -5) continue;
+          const pv = satellite.propagate(satrec, dt);
+          if (!pv || !pv.position) continue;
+          const gmst = satellite.gstime(dt);
+          const look = satellite.ecfToLookAngles({ longitude: satellite.degreesToRadians(userLon), latitude: satellite.degreesToRadians(userLat), height: 0.25 }, satellite.eciToEcf(pv.position, gmst));
+          const el = look.elevation * DEG;
+          const az = (look.azimuth * DEG + 360) % 360;
+          if (el >= 25 && !found.some(x => x.name === name)) {
+            found.push({
+              level: 'gold', tag: 'PASO BRILLANTE',
+              title: `¡Al loro! ${name} visible hoy a las ${fmtHM(dt.getTime())}`,
+              body: `Alcanza <strong>${el.toFixed(0)}° de altura</strong> mirando hacia el <strong>${azToCard(az)} (${az.toFixed(0)}°)</strong>.`
+            });
+          }
+        }
+      }
+      alerts.sats = found.slice(0, 2);
+      renderLoroAlerts();
+    } catch (e) {}
+  };
+  document.head.appendChild(sgp);
+}
+
+function renderLoroAlerts() {
+  const listEl = document.getElementById('loro-list');
+  const badge = document.getElementById('scan-badge');
+  const items = new Array();
+
+  if (alerts.planes) items.push(alerts.planes);
+  alerts.lunar.forEach(x => items.push(x));
+  alerts.sats.forEach(x => items.push(x));
+  if (alerts.skyWindow) items.push(alerts.skyWindow);
+  if (alerts.weather) items.push(alerts.weather);
+
+  badge.innerText = `${items.length} avisos activos`;
+  listEl.innerHTML = items.map(it => `
+    <div class="loro-item ${it.level || ''}">
+      <div class="loro-head">
+        <span>${it.title}</span>
+        <span class="loro-tag ${it.level === 'urgent' ? 'red' : ''}">${it.tag}</span>
+      </div>
+      <div class="loro-body">${it.body}</div>
+    </div>
+  `).join('');
+}
+
+function tickClock() {
   const now = new Date();
-  document.getElementById('live-clock').innerText = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  document.getElementById('live-clock').innerText = fmtHMS(now.getTime());
   document.getElementById('live-date').innerText = now.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
   const sun = getSunPos(now, userLat, userLon);
-  const moon = getMoonPos(now, userLat, userLon);
+  const moon = getTopoMoon(now, userLat, userLon);
+  const lstH = Math.floor(sun.lstDeg / 15), lstM = Math.floor(((sun.lstDeg / 15) - lstH) * 60), lstS = Math.floor((((sun.lstDeg / 15) - lstH) * 60 - lstM) * 60);
+  document.getElementById('gps-meta').innerText = `📍 ${userLat.toFixed(3)}, ${userLon.toFixed(3)} · Sidérea: ${String(lstH).padStart(2, '0')}:${String(lstM).padStart(2, '0')}:${String(lstS).padStart(2, '0')}`;
+  document.getElementById('sun-now').innerText = `Sol ahora: ${sun.el.toFixed(1)}° (${azToCard(sun.az)})`;
+  document.getElementById('moon-phase-txt').innerText = `Luna ${Math.round(moon.frac * 100)}%`;
+  document.getElementById('moon-now').innerText = `Luna ahora: ${moon.el.toFixed(1)}° (${azToCard(moon.az)})`;
 
-  const lstH = Math.floor(sun.lstDeg / 15);
-  const lstM = Math.floor(((sun.lstDeg / 15) - lstH) * 60);
-  const lstS = Math.floor((((sun.lstDeg / 15) - lstH) * 60 - lstM) * 60);
-  const lstStr = `${String(lstH).padStart(2, '0')}:${String(lstM).padStart(2, '0')}:${String(lstS).padStart(2, '0')}`;
-
-  document.getElementById('gps-meta').innerText = `📍 ${userLat.toFixed(3)}, ${userLon.toFixed(3)} · Sidérea (LST): ${lstStr}`;
-  document.getElementById('sun-now').innerText = `Alt: ${sun.el.toFixed(1)}° · Az: ${sun.az.toFixed(0)}°`;
-  document.getElementById('moon-phase-txt').innerText = `${moon.phaseName} (${Math.round(moon.frac * 100)}%)`;
-  document.getElementById('moon-now').innerText = `Alt: ${moon.el.toFixed(1)}°`;
-  document.getElementById('moon-az').innerText = `Az: ${moon.az.toFixed(1)}°`;
+  const gcAlt = Math.asin(Math.sin(userLat * RAD) * Math.sin(-29 * RAD) + Math.cos(userLat * RAD) * Math.cos(-29 * RAD) * Math.cos((sun.lstDeg - 266.4) * RAD)) * DEG;
+  document.getElementById('gc-sub').innerText = gcAlt > 5 ? `Centro Galáctico visible (${gcAlt.toFixed(0)}° Sur)` : `Centro Galáctico bajo horizonte (${gcAlt.toFixed(0)}°)`;
 
   const skyEl = document.getElementById('sky-state');
-  if (sun.el > 6) skyEl.innerText = '☀️ DÍA — Ideal Tránsitos Solares';
+  if (sun.el > 6) skyEl.innerText = '☀️ DÍA — Vigilando tránsitos solares';
   else if (sun.el > 0) skyEl.innerText = '✨ HORA DORADA — Luz cálida de paisaje';
-  else if (sun.el > -6) skyEl.innerText = '🌆 CREPÚSCULO CIVIL / HORA AZUL';
-  else if (sun.el > -12) skyEl.innerText = '🌌 CREPÚSCULO NÁUTICO — Salen primeras estrellas';
-  else if (sun.el > -18) skyEl.innerText = '🔭 CREPÚSCULO ASTRONÓMICO — Casi noche cerrada';
-  else skyEl.innerText = '🌑 NOCHE ASTRONÓMICA PURA — Cielo profundo óptimo';
+  else if (sun.el > -6) skyEl.innerText = '🌆 HORA AZUL / CREPÚSCULO CIVIL';
+  else if (sun.el > -18) skyEl.innerText = '🔭 CREPÚSCULO — Ventana óptima satélites iluminados';
+  else skyEl.innerText = '🌑 NOCHE ASTRONÓMICA PURA — Cielo profundo';
 }
 
-(function initBoletin() {
-  computeDailySchedule();
-  checkGalacticAndPlanets();
-  checkLiveFlightsPreview();
-  updateLiveSecond();
-  setInterval(updateLiveSecond, 1000);
+(function bootBoletin() {
+  scanDailyScheduleAndMoonEvents();
+  scanFlightsAlert();
+  scanStormsAlert();
+  loadSatellitesWatch();
+  tickClock();
+  setInterval(tickClock, 1000);
+  setInterval(scanFlightsAlert, 30000);
 
   if ("geolocation" in navigator) {
     navigator.geolocation.getCurrentPosition(pos => {
       userLat = pos.coords.latitude; userLon = pos.coords.longitude;
-      computeDailySchedule();
-      checkGalacticAndPlanets();
-      checkLiveFlightsPreview();
+      scanDailyScheduleAndMoonEvents();
+      scanFlightsAlert();
     }, () => {}, { enableHighAccuracy: true, timeout: 4000 });
   }
 })();
