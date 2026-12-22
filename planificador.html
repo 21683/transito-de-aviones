@@ -192,6 +192,18 @@
   .map3d-actions { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; }
   .maplibregl-ctrl-attrib { display: none !important; }
 </style>
+
+<style id="astro-vr-improvements">
+#suite-carousel-content .vr-pins-data-grid article{min-width:0}
+#suite-carousel-content #vr-search-run,
+#suite-carousel-content #vr-search-results button{min-height:42px;touch-action:manipulation}
+#overlayCanvas{touch-action:none}
+@media(max-width:520px){
+  #suite-carousel-content .vr-pins-data-grid{grid-template-columns:1fr!important}
+  #suite-carousel-content .vr-pins-data-grid .wide{grid-column:1!important}
+}
+</style>
+
 </head>
 <body>
 
@@ -348,6 +360,7 @@ let vrSkyPathCacheKey='', vrSkyPathCache={sun:[],moon:[]};
 let realConeMode = false, currentFocal = 35, sensorFormat = 'ff';
 let extendBehindCamera = false;
 let extendAstroDirections = false;
+let astroRayAnchor = null, astroRaySwapCount = 0;
 let userPolygons = [], polygonDraft = [], polygonToolActive = false, polygonEditId = null, polygonDraftShape = null;
 let polygonMapClickHandled = false, selectedPolygonId = null;
 let contextTapLngLat = null;
@@ -577,11 +590,16 @@ function setupMapGestures() {
       else addFreePolygonVertex(e.lngLat.lat,e.lngLat.lng);
       return;
     }
+    // Un toque/clic simple no abre el menú: permite seleccionar polígonos y
+    // navegar sin que un roce accidental interrumpa el trabajo.
+  });
+  map.on('dblclick', e => {
+    e.preventDefault();
+    if (document.body.classList.contains('vr-active') || polygonToolActive) return;
     contextTapLngLat={lat:e.lngLat.lat,lon:e.lngLat.lng};
     openMapContextMenu(e.point.x,e.point.y);
   });
-  // El doble toque no coloca pines ni abre otro menú: la acción de escena está en el menú.
-  map.on('dblclick', e => { e.preventDefault(); });
+  if(map.doubleClickZoom) map.doubleClickZoom.disable();
   map.on('contextmenu', e => { if (!document.body.classList.contains('vr-active') && !polygonToolActive) setCameraPinLatLng(e.lngLat.lat,e.lngLat.lng); });
   const el=document.getElementById('mainMap');
   const cancelHold=()=>{if(holdTimer){clearTimeout(holdTimer);holdTimer=null;}};
@@ -1361,11 +1379,16 @@ function setVRInteraction(enabled) {
       };
       const move = e => {
         if (!vrDragState || vrDragState.id !== e.pointerId || mapMode !== 'vr') return;
-        const dx=e.clientX-vrDragState.x;
+        const dx=e.clientX-vrDragState.x, dy=e.clientY-vrDragState.y;
         vrDragState.x=e.clientX; vrDragState.y=e.clientY;
-        // El visor VR solo gira horizontalmente; la inclinación queda bloqueada.
+        // Desplazamiento libre horizontal y vertical: solo cambia el encuadre,
+        // nunca las coordenadas de los pines ni la geometría del terreno.
+        vrAutoAimPending=false;
         vrBearing = (vrBearing - dx * 0.035 + 360) % 360;
-        // El giro solo cambia la proyección del visor; no mueve el mapa DEM.
+        vrPitch = Math.max(-85,Math.min(85,vrPitch - dy * 0.035));
+        vrPitchMin=-85; vrPitchMax=85;
+        vrSkyPathCacheKey='';
+        drawVRSkyOverlay();
         e.preventDefault(); e.stopImmediatePropagation();
       };
       const end = e => { if (vrDragState && vrDragState.id === e.pointerId) { vrDragState=null; e.stopImmediatePropagation(); } };
@@ -1473,7 +1496,7 @@ function updateVRAimPitchFromScene() {
   // Referencia provisional mientras termina de cargarse el perfil DEM; se corrige
   // automáticamente en cuanto el horizonte real está disponible.
   vrPitch=apparentAlt-horizonReference;
-   vrPitchMin=-25; vrPitchMax=85;
+  vrPitchMin=vrPitch; vrPitchMax=vrPitch;
   vrAutoAimPending=!profileReady;
   return profileReady;
 }
@@ -1600,6 +1623,13 @@ function getVerticalFOVDeg(ff) {
 
 function swapPins() {
   const tmp = { ...camPos }; baseCamPos = { ...targetPos }; camPos = { ...targetPos }; targetPos = tmp;
+  // En el flujo de búsqueda de punto de disparo, el primer intercambio fija
+  // el ancla astronómica en el hito. El segundo intercambio no debe recalcularla
+  // desde la nueva cámara: la recta geográfica permanece estable.
+  if (extendAstroDirections && astroRaySwapCount === 0) {
+    astroRayAnchor = { ...camPos };
+    astroRaySwapCount = 1;
+  }
   vrHorizonProfile=[]; vrHorizonCacheKey=''; vrHorizonLastCalc=0; vrHorizonBuildState=null; vrSkyPathCacheKey='';
   lateralOffsetMeters = 0; document.getElementById('lat-shift-val').innerText = '0 m';
   if (camMarker) camMarker.setLngLat(new Array(camPos.lon, camPos.lat));
@@ -1781,6 +1811,8 @@ function toggleBackExtension() {
 }
 function toggleAstroExtensions() {
   extendAstroDirections = !extendAstroDirections;
+  if (extendAstroDirections) { astroRayAnchor = { ...camPos }; astroRaySwapCount = 0; }
+  else { astroRayAnchor = null; astroRaySwapCount = 0; }
   const btn = document.getElementById('btn-astro-extension');
   const state = document.getElementById('astro-extension-state');
   if (btn) btn.classList.toggle('on', extendAstroDirections);
@@ -1800,7 +1832,8 @@ function refreshPlanningLines(force = false) {
   if (mapMode === 'vr') return;
   setPlanningLayersVisibility(true);
   const dt = getActiveDateTime();
-  const key = `${Math.floor(dt.getTime()/60000)}|${camPos.lat.toFixed(6)}|${camPos.lon.toFixed(6)}|${targetPos.lat.toFixed(6)}|${targetPos.lon.toFixed(6)}|${extendBehindCamera}|${extendAstroDirections}`;
+  const rayAnchor=extendAstroDirections&&astroRayAnchor?astroRayAnchor:camPos;
+  const key = `${Math.floor(dt.getTime()/60000)}|${camPos.lat.toFixed(6)}|${camPos.lon.toFixed(6)}|${targetPos.lat.toFixed(6)}|${targetPos.lon.toFixed(6)}|${rayAnchor.lat.toFixed(6)}|${rayAnchor.lon.toFixed(6)}|${extendBehindCamera}|${extendAstroDirections}`;
   if (!force && key === lastPlanningLineKey) return;
   lastPlanningLineKey = key;
   const makeRay = (az, color, width, opacity=1) => {
@@ -1833,21 +1866,23 @@ function refreshPlanningLines(force = false) {
   const sunFade=horizonFade(sunAlt), moonFade=horizonFade(moonAlt);
   if(sunFade>0.005) add(makeRay(sunAz,'#fbbf24',4,sunFade));
   if(moonFade>0.005) add(makeRay(moonAz,'#38bdf8',3.8,moonFade));
-  // Prolongaciones discontinuas únicamente para astros realmente sobre el horizonte.
-  // Se recalculan con la hora activa y cada una aparece/desaparece según su altitud.
+  // Prolongaciones geográficas ancladas al hito durante el intercambio de pines.
+  // El azimut se calcula para el observador-ancla y la fecha/hora elegidas; no
+  // se vuelve a orientar al cambiar qué pin tiene el papel de cámara.
   if(extendAstroDirections){
-    // La prolongación se dibuja hacia atrás respecto al azimut celeste:
-    // desde el pin de cámara en rumbo inverso, con longitud cartográfica extensa.
-    if(sunAlt > 0){
-      const sunBack=(sunAz+180)%360;
-      const sunEnd=destPoint(camPos.lat,camPos.lon,sunBack,500);
-      astroExtensionFeatures.push({type:'Feature',properties:{color:'#fde047',opacity:0.98},geometry:{type:'LineString',coordinates:[[camPos.lon,camPos.lat],[sunEnd[1],sunEnd[0]]]}});
-    }
-    if(moonAlt > 0){
-      const moonBack=(moonAz+180)%360;
-      const moonEnd=destPoint(camPos.lat,camPos.lon,moonBack,500);
-      astroExtensionFeatures.push({type:'Feature',properties:{color:'#7dd3fc',opacity:0.98},geometry:{type:'LineString',coordinates:[[camPos.lon,camPos.lat],[moonEnd[1],moonEnd[0]]]}});
-    }
+    const anchor=astroRayAnchor||camPos;
+    const sunAtAnchor=SunCalc.getPosition(dt,anchor.lat,anchor.lon);
+    const moonAtAnchor=SunCalc.getMoonPosition(dt,anchor.lat,anchor.lon);
+    const anchoredRay=(position,color)=>{
+      const altitude=position.altitude*180/Math.PI;
+      if(!Number.isFinite(altitude)||altitude < -6 || altitude > 90) return;
+      const az=(position.azimuth*180/Math.PI+180+360)%360;
+      const back=(az+180)%360;
+      const end=destPoint(anchor.lat,anchor.lon,back,500);
+      astroExtensionFeatures.push({type:'Feature',properties:{color,opacity:0.98},geometry:{type:'LineString',coordinates:[[anchor.lon,anchor.lat],[end[1],end[0]]]}});
+    };
+    anchoredRay(sunAtAnchor,'#fde047');
+    anchoredRay(moonAtAnchor,'#7dd3fc');
   }
   map.getSource('planning-rays').setData({type:'FeatureCollection',features});
   const astroExtSource=map.getSource('planning-astro-extension');
@@ -2089,7 +2124,7 @@ function drawUserPolygonsInVR(ctx,width,height) {
       ctx.lineTo(basePts[j].x,basePts[j].y);
       ctx.lineTo(topPts[j].x,topPts[j].y);
       ctx.lineTo(topPts[i].x,topPts[i].y);ctx.closePath();
-      ctx.fillStyle=toRgba(color,.48);ctx.fill();
+      ctx.fillStyle=toRgba(color,1);ctx.fill();
       ctx.strokeStyle=color;ctx.lineWidth=1.35;ctx.stroke();
     }
     // Contorno de coronación y base para que se lea la anchura real del hito.
@@ -2282,8 +2317,6 @@ function drawVRSkyOverlay() {
   if(vrAutoAimPending) updateVRAimPitchFromScene();
   const dt=getActiveDateTime();
   drawMilkyWayOverlay(ctx,dt,width,height);
-  drawUserPolygonsInVR(ctx,width,height);
-  drawSceneAimMarker(ctx,width,height);
   ctx.save();
   // Las trayectorias y los discos aplican el perfil del horizonte punto a punto.
   // Evitamos un clip poligonal discontinuo que podía ocultar todo el cielo con FOV estrecho.
@@ -2321,6 +2354,10 @@ function drawVRSkyOverlay() {
   const lunarOrientation={fraction:moonIllumination.fraction,brightAngle,poleAngle:-moon.parallacticAngle};
   drawAstroBody(ctx,(moon.azimuth*180/Math.PI+180+360)%360,moon.altitude*180/Math.PI,true,moonDiameter,width,height,lunarOrientation);
   ctx.restore();
+  // Las paredes de los polígonos se componen después de los discos celestes:
+  // actúan como siluetas opacas de obstáculo, sin inventar profundidad ni techo.
+  drawUserPolygonsInVR(ctx,width,height);
+  drawSceneAimMarker(ctx,width,height);
   // Marcas de salida y puesta sobre las trayectorias, solo si superan el relieve.
   const times=SunCalc.getTimes(dt,camPos.lat,camPos.lon);
   const mark=(time,isMoon,rising)=>{
@@ -2518,7 +2555,21 @@ function renderSuiteModule() {
   const frame=document.createElement('section'); frame.className='suite-panel-frame';
   const heading=document.createElement('h2'); heading.textContent=module.title; frame.append(heading);
   if (key === 'panel_pines') {
-    const note=document.createElement('p');note.className='pins-data-note';note.textContent='Resumen de la información entre pines visible permanentemente en la parte superior del mapa. La altura de los astros se calcula desde la Cámara hasta el plano vertical de la Escena, con una altura ocular de 1,7 m y cotas DEM de resolución fija.';frame.append(note);
+    const note=document.createElement('p');note.className='pins-data-note';note.textContent='Los mismos cálculos del panel del mapa, actualizados desde la cámara y el hito actuales. Alturas aparentes referidas al plano vertical de la escena y cotas DEM.';frame.append(note);
+    const grid=document.createElement('div');grid.className='vr-pins-data-grid';
+    grid.innerHTML=`
+      <article><span>📍 Distancia cámara–hito</span><strong id="pins-distance">Calculando…</strong></article>
+      <article><span>⛰️ Desnivel del terreno</span><strong id="pins-height-delta">Calculando…</strong></article>
+      <article><span>☀️ Sol · altura / plano del hito</span><strong id="pins-sun-altitude">Calculando…</strong></article>
+      <article><span>🌙 Luna · altura / plano del hito</span><strong id="pins-moon-altitude">Calculando…</strong></article>
+      <article class="wide"><span>🌘 Fase lunar e iluminación</span><strong id="pins-moon-phase">Calculando…</strong></article>`;
+    grid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px;';
+    [...grid.children].forEach(card=>card.style.cssText='display:grid;gap:6px;padding:11px;border:1px solid rgba(148,163,184,.24);border-radius:9px;background:rgba(15,23,42,.72);font-size:.72rem;color:#cbd5e1;min-width:0;');
+    const wide=grid.querySelector('.wide');if(wide)wide.style.gridColumn='1 / -1';
+    grid.querySelectorAll('strong').forEach(el=>el.style.cssText='font-size:.86rem;color:#fff;line-height:1.35;overflow-wrap:anywhere;');
+    frame.append(grid);
+  } else if (key === 'panel_astro') {
+    renderVRTransitSearch(frame);
   } else if (key === 'panel_fotografia') {
     const intro=document.createElement('p'); intro.className='photo-date-line'; intro.id='photo-panel-meta'; intro.textContent='Calculando horas solares para la fecha y el pin de escena…'; frame.append(intro);
     const table=document.createElement('table'); table.className='photo-times-table';
@@ -2827,6 +2878,135 @@ let astroTransitResults=[];
 let astroTransitSearchRunning=false;
 const ASTRO_TRANSIT_STEP_MS=120000; // Muestreo temporal de 2 minutos.
 function openAstroTransitSearch(){planningView='search';renderPlanningPanel();}
+
+let astroVRTransitResults=[];
+let astroVRSearchRunning=false;
+let astroVRSearchOrigin=null;
+function renderVRTransitSearch(frame){
+  const intro=document.createElement('p');intro.className='pins-data-note';
+  intro.textContent='Busca pasos del Sol o la Luna que atraviesen el campo visual actual del visor. Se respetan la focal/zoom, orientación, inclinación y horizonte del terreno. La Luna se busca en todas sus fases.';
+  frame.append(intro);
+  const form=document.createElement('div');form.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0;';
+  const bodyLabel=document.createElement('label');bodyLabel.textContent='Astro';bodyLabel.style.cssText='display:grid;gap:5px;font-size:.73rem;color:#cbd5e1;';
+  const body=document.createElement('select');body.id='vr-search-body';body.style.cssText='padding:9px;border-radius:8px;background:#111827;color:#fff;border:1px solid #475569;';
+  body.innerHTML='<option value="moon">🌙 Luna · todas las fases</option><option value="sun">☀️ Sol</option>';bodyLabel.append(body);
+  const dateLabel=document.createElement('label');dateLabel.textContent='Desde';dateLabel.style.cssText=bodyLabel.style.cssText;
+  const date=document.createElement('input');date.id='vr-search-start';date.type='date';date.value=weatherLocalDateValue(getActiveDateTime());date.style.cssText='padding:9px;border-radius:8px;background:#111827;color:#fff;border:1px solid #475569;';dateLabel.append(date);
+  const periodLabel=document.createElement('label');periodLabel.textContent='Periodo de búsqueda';periodLabel.style.cssText=bodyLabel.style.cssText;
+  const period=document.createElement('select');period.id='vr-search-period';period.style.cssText=body.style.cssText;
+  period.innerHTML='<option value="1d">1 día</option><option value="1w">1 semana</option><option value="1m">1 mes</option><option value="1y">1 año</option><option value="2y" selected>2 años (máximo)</option>';periodLabel.append(period);
+  const focal=document.createElement('div');focal.style.cssText='grid-column:1/-1;padding:9px;border:1px solid rgba(148,163,184,.2);border-radius:8px;color:#cbd5e1;font-size:.7rem;';
+  focal.id='vr-search-fov';focal.textContent=`Encuadre actual: ${currentFocal} mm · ${getHorizontalFOVDeg(currentFocal).toFixed(2)}° horizontal × ${getVerticalFOVDeg(currentFocal).toFixed(2)}° vertical`;
+  form.append(bodyLabel,dateLabel,periodLabel,focal);frame.append(form);
+  const button=document.createElement('button');button.id='vr-search-run';button.type='button';button.textContent='🔎 Buscar en este campo visual';
+  button.style.cssText='width:100%;padding:11px;border:1px solid rgba(251,191,36,.55);border-radius:9px;background:rgba(120,75,10,.35);color:#fde68a;font-weight:800;';
+  button.addEventListener('click',runVRFieldSearch);frame.append(button);
+  const status=document.createElement('p');status.id='vr-search-status';status.className='photo-date-line';status.style.marginTop='10px';
+  status.textContent=mapMode==='vr'?'Listo para buscar en el encuadre actual.':'Entra en el visor VR para definir el campo visual antes de buscar.';frame.append(status);
+  const results=document.createElement('div');results.id='vr-search-results';results.style.cssText='display:grid;gap:8px;margin-top:10px;';frame.append(results);
+  const note=document.createElement('p');note.className='photo-times-note';note.textContent='La búsqueda comprueba la posición aparente del centro del astro dentro del encuadre y por encima del horizonte topográfico. No garantiza visibilidad atmosférica ni ausencia de obstáculos no incluidos en el DEM. La precisión depende de las efemérides integradas y del intervalo de muestreo.';frame.append(note);
+}
+function getVRSearchPosition(date,body){
+  const p=body==='moon'?SunCalc.getMoonPosition(date,camPos.lat,camPos.lon):SunCalc.getPosition(date,camPos.lat,camPos.lon);
+  const az=(p.azimuth*180/Math.PI+180+360)%360,alt=p.altitude*180/Math.PI;
+  if(!Number.isFinite(az)||!Number.isFinite(alt)||alt<=getVRHorizonAltitude(az))return null;
+  const q=angularProject(az,alt,Math.max(1,document.getElementById('overlayCanvas')?.clientWidth||window.innerWidth),Math.max(1,document.getElementById('overlayCanvas')?.clientHeight||window.innerHeight));
+  if(!q||q.x<0||q.x>Math.max(1,document.getElementById('overlayCanvas')?.clientWidth||window.innerWidth)||q.y<0||q.y>Math.max(1,document.getElementById('overlayCanvas')?.clientHeight||window.innerHeight))return null;
+  return {azimuth:az,altitude:alt,x:q.x,y:q.y};
+}
+async function runVRFieldSearch(){
+  if(astroVRSearchRunning)return;
+  const status=document.getElementById('vr-search-status'),button=document.getElementById('vr-search-run'),results=document.getElementById('vr-search-results');
+  if(mapMode!=='vr'){if(status)status.textContent='Activa primero el visor VR y vuelve a buscar.';return;}
+  const body=document.getElementById('vr-search-body')?.value||'moon';
+  const startValue=document.getElementById('vr-search-start')?.value;
+  const period=document.getElementById('vr-search-period')?.value||'2y';
+  if(!startValue){if(status)status.textContent='Selecciona la fecha inicial.';return;}
+  const start=new Date(startValue+'T00:00:00');if(!Number.isFinite(start.getTime())){if(status)status.textContent='Fecha inicial no válida.';return;}
+  const endDate=new Date(start);
+  if(period==='1d')endDate.setDate(endDate.getDate()+1);
+  else if(period==='1w')endDate.setDate(endDate.getDate()+7);
+  else {
+    const originalDay=endDate.getDate(),months=period==='1m'?1:period==='1y'?12:24;
+    endDate.setDate(1);endDate.setMonth(endDate.getMonth()+months);
+    const lastDay=new Date(endDate.getFullYear(),endDate.getMonth()+1,0).getDate();
+    endDate.setDate(Math.min(originalDay,lastDay));
+  }
+  const end=endDate.getTime(),days=Math.max(1,Math.ceil((end-start.getTime())/86400000)),step=120000;
+  const canvas=document.getElementById('overlayCanvas'),rect=canvas?.getBoundingClientRect();
+  const width=Math.max(1,rect?.width||window.innerWidth),height=Math.max(1,rect?.height||window.innerHeight);
+  const focalAtStart=currentFocal,bearingAtStart=vrBearing,pitchAtStart=vrPitch,sensorAtStart=sensorFormat;
+  const cameraAtStart={lat:camPos.lat,lon:camPos.lon};
+  const viewElAtStart=getVRViewElevation();
+  const hits=[];let cluster=[],lastHit=-Infinity,processed=0;
+  const total=Math.ceil((end-start.getTime())/step);
+  astroVRSearchRunning=true;if(button){button.disabled=true;button.textContent='Buscando…';}
+  if(results)results.replaceChildren();
+  if(status)status.textContent=`Buscando ${body==='moon'?'la Luna (todas sus fases)':'el Sol'} durante ${days} días en el FOV ${getHorizontalFOVDeg(currentFocal).toFixed(2)}° × ${getVerticalFOVDeg(currentFocal).toFixed(2)}°…`;
+  try{
+    const finishCluster=()=>{if(cluster.length){cluster.sort((a,b)=>a.centerScore-b.centerScore);hits.push(cluster[0]);cluster=[];}};
+    for(let t=start.getTime();t<=end;t+=step){
+      // Si el usuario cambia zoom/orientación durante el cálculo, cancelar para
+      // no mezclar dos campos visuales distintos en una misma lista.
+      if(currentFocal!==focalAtStart||sensorFormat!==sensorAtStart||
+         Math.abs(normalizeAngle180(vrBearing-bearingAtStart))>.01||Math.abs(vrPitch-pitchAtStart)>.01||
+         Math.abs(camPos.lat-cameraAtStart.lat)>1e-8||Math.abs(camPos.lon-cameraAtStart.lon)>1e-8){
+        throw new Error('La cámara, el zoom o la orientación han cambiado durante la búsqueda. Vuelve a buscar para usar el encuadre actual.');
+      }
+      const dt=new Date(t),p=body==='moon'?SunCalc.getMoonPosition(dt,camPos.lat,camPos.lon):SunCalc.getPosition(dt,camPos.lat,camPos.lon);
+      const az=(p.azimuth*180/Math.PI+180+360)%360,alt=p.altitude*180/Math.PI;
+      let q=null;
+      if(alt>getVRHorizonAltitude(az)){
+        const yaw=normalizeAngle180(az-vrBearing),pitch=alt-viewElAtStart-vrPitch;
+        const hfov=getHorizontalFOVDeg(focalAtStart)*Math.PI/180,vfov=getVerticalFOVDeg(focalAtStart)*Math.PI/180;
+        const fx=(width/2)/Math.tan(hfov/2),fy=(height/2)/Math.tan(vfov/2),yr=yaw*Math.PI/180,pr=pitch*Math.PI/180;
+        if(Math.cos(yr)>0){
+          const x=width/2+fx*Math.tan(yr),y=height/2-fy*Math.tan(pr)/Math.cos(yr);
+          if(x>=0&&x<=width&&y>=0&&y<=height)q={x,y};
+        }
+      }
+      if(q){
+        const illumination=body==='moon'?SunCalc.getMoonIllumination(dt):null;
+        const phase=illumination?getTransitMoonPhase(dt):null;
+        const candidate={time:t,body,azimuth:az,altitude:alt,x:q.x,y:q.y,illumination:illumination?.fraction??null,phase:phase?.name||'—',centerScore:Math.hypot(q.x-width/2,q.y-height/2)};
+        if(cluster.length&&t-lastHit>30*60000)finishCluster();
+        cluster.push(candidate);lastHit=t;
+      }else finishCluster();
+      processed++;
+      if(processed%600===0){if(status)status.textContent=`Buscando… ${Math.round(processed/total*100)}% · ${hits.length+(cluster.length?1:0)} pasos detectados`;await new Promise(resolve=>setTimeout(resolve,0));}
+    }
+    finishCluster();astroVRTransitResults=hits.sort((a,b)=>a.time-b.time);
+    astroVRSearchOrigin={...cameraAtStart};
+    if(!results)return;
+    if(!hits.length){results.innerHTML='<p class="transit-note">No se han encontrado pasos del astro por el encuadre actual en el periodo elegido. Prueba otro zoom, orientación o intervalo.</p>';}
+    else results.innerHTML=hits.map((item,index)=>{
+      const d=new Date(item.time),date=d.toLocaleDateString('es-ES',{weekday:'short',year:'numeric',month:'2-digit',day:'2-digit'}),time=d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+      const phase=item.body==='moon'?` · ${item.phase} · ${(item.illumination*100).toFixed(1)}% iluminada`:'';
+      return `<article style="padding:10px;border:1px solid rgba(148,163,184,.24);border-radius:9px;background:rgba(15,23,42,.7);"><strong style="font-size:.75rem;color:#fff;">${item.body==='moon'?'🌙':'☀️'} ${date} · ${time}${phase}</strong><small style="display:block;margin:6px 0;color:#cbd5e1;line-height:1.45;">Azimut ${item.azimuth.toFixed(2)}° · Altura ${item.altitude.toFixed(2)}° · Posición en el encuadre ${Math.round(item.x)}, ${Math.round(item.y)}</small><button type="button" class="transit-primary" onclick="showVRTransitResult(${index})">Ver este instante en VR</button></article>`;
+    }).join('');
+    if(status)status.textContent=`Búsqueda terminada: ${hits.length} pasos detectados. ${processed.toLocaleString('es-ES')} instantes examinados. La Luna se ha buscado sin excluir ninguna fase.`;
+  }catch(error){if(status)status.textContent=error.message||'No se pudo completar la búsqueda.';}
+  finally{astroVRSearchRunning=false;if(button){button.disabled=false;button.textContent='🔎 Buscar en este campo visual';}}
+}
+function showVRTransitResult(index){
+  const item=astroVRTransitResults[index];if(!item)return;
+  if(astroVRSearchOrigin&&(Math.abs(camPos.lat-astroVRSearchOrigin.lat)>1e-8||Math.abs(camPos.lon-astroVRSearchOrigin.lon)>1e-8)){
+    const status=document.getElementById('vr-search-status');if(status)status.textContent='La posición de cámara ha cambiado desde la búsqueda. Vuelve a buscar para recalcular la posición topocéntrica.';
+    return;
+  }
+  currentTimeMs=item.time;
+  const input=document.getElementById('planDateTime');
+  if(input){const d=new Date(item.time);input.value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}T${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;}
+  // Centrar el visor en el astro sin alterar la cámara geográfica ni el hito.
+  vrBearing=item.azimuth;
+  vrAutoAimPending=false;
+  vrPitch=Math.max(-85,Math.min(85,item.altitude-getVRViewElevation()));
+  vrPitchMin=-85;vrPitchMax=85;vrSkyPathCacheKey='';
+  updatePlannerAll();updatePinsPanel(true);drawVRSkyOverlay();
+  const status=document.getElementById('vr-search-status');
+  if(status)status.textContent=`Mostrando ${item.body==='moon'?'la Luna':'el Sol'} en su posición calculada para ${new Date(item.time).toLocaleString('es-ES')}. Se conserva el encuadre del visor.`;
+}
+
 function updateTransitPhaseControl(){
  const body=document.getElementById('transit-body'),wrap=document.getElementById('transit-phase-wrap');
  if(wrap&&body)wrap.style.display=body.value==='moon'?'flex':'none';
