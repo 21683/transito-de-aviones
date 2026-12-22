@@ -1473,7 +1473,7 @@ function updateVRAimPitchFromScene() {
   // Referencia provisional mientras termina de cargarse el perfil DEM; se corrige
   // automáticamente en cuanto el horizonte real está disponible.
   vrPitch=apparentAlt-horizonReference;
-   vrPitchMin=-25; vrPitchMax=85;
+  vrPitchMin=vrPitch; vrPitchMax=vrPitch;
   vrAutoAimPending=!profileReady;
   return profileReady;
 }
