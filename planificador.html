@@ -1868,8 +1868,11 @@ function refreshPlanningLines(force = false) {
     const cameraRay=(position,color)=>{
       const altitude=position.altitude*180/Math.PI;
       if(!Number.isFinite(altitude)||altitude < -6 || altitude > 90) return;
-      const az=(position.azimuth*180/Math.PI+360)%360;
-      const extensionAz=(az+180)%360;
+      // SunCalc entrega azimut desde el sur; se convierte primero a rumbo
+      // geográfico (N=0°, E=90°). La prolongación debe continuar en sentido
+      // contrario al rayo cámara→astro para no superponerse a la trayectoria.
+      const astroBearing=(position.azimuth*180/Math.PI+180+360)%360;
+      const extensionAz=(astroBearing+180)%360;
       const end=destPoint(observer.lat,observer.lon,extensionAz,500);
       astroExtensionFeatures.push({type:'Feature',properties:{color,opacity:0.98},geometry:{type:'LineString',coordinates:[[observer.lon,observer.lat],[end[1],end[0]]]}});
     };
