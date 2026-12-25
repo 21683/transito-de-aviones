@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -8,6 +9,7 @@
 <meta name="theme-color" content="#050811">
 <title>Tránsitos ISS · AstroPhoto Suite</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
 <script>
 !function(){"use strict";var w=Math.PI,i=Math.sin,c=Math.cos,o=Math.tan,a=Math.asin,d=Math.atan2,s=Math.acos,p=w/180,e=864e5,n=2440588,r=2451545;function D(t){return t.valueOf()/e-.5+n-r}var u=23.4397*p;function f(t,n){return d(i(t)*c(u)-o(n)*i(u),c(t))}function P(t,n){return a(i(n)*c(u)+c(n)*i(u)*i(t))}function l(t,n,e){return d(i(t),c(t)*i(n)-o(e)*c(n))}function h(t,n,e){return a(i(n)*i(e)+c(n)*c(e)*c(t))}function M(t,n){return p*(280.16+360.9856235*t)-n}function y(t){return p*(357.5291+.98560028*t)}function b(t){return t+p*(1.9148*i(t)+.02*i(2*t)+3e-4*i(3*t))+102.9372*p+w}function g(t){t=b(y(t));return{dec:P(t,0),ra:f(t,0)}}var H={getPosition:function(t,n,e){var a=p*-e,e=p*n,n=D(t),t=g(n),a=M(n,a)-t.ra;return{azimuth:l(a,e,t.dec),altitude:h(a,e,t.dec)}}};function v(t){var n=p*(134.963+13.064993*t),e=p*(93.272+13.22935*t),t=p*(218.316+13.176396*t)+6.289*p*i(n),e=5.128*p*i(e),n=385001-20905*c(n);return{ra:f(t,e),dec:P(t,e),dist:n}}H.getMoonPosition=function(t,n,e){var a=p*-e,r=p*n,u=D(t),e=v(u),n=M(u,a)-e.ra,t=h(n,r,e.dec),u=d(i(n),o(r)*c(e.dec)-i(e.dec)*c(n));return t+=((a=t)<0&&(a=0),2967e-7/Math.tan(a+.00312536/(a+.08901179))),{azimuth:l(n,r,e.dec),altitude:t,distance:e.dist,parallacticAngle:u}},window.SunCalc=H}();
 </script>
@@ -19,13 +21,11 @@
   }
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
   body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 10px 10px 28px; }
-
   .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 6px; }
   .back-btn { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 6px 11px; border-radius: 11px; text-decoration: none; font-size: 0.78rem; font-weight: 700; }
   .search-box { display: flex; gap: 5px; margin-bottom: 8px; position: relative; }
   .search-box input { flex: 1; background: var(--card); border: 1px solid var(--border); color: #fff; padding: 7px 11px; border-radius: 11px; font-size: 0.8rem; outline: none; }
   .btn-ui { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 11px; font-size: 0.74rem; font-weight: 700; cursor: pointer; }
-
   #settings-drop { display: none; position: absolute; top: 40px; right: 0; z-index: 600; background: #0f172a; border: 1.5px solid var(--accent); border-radius: 14px; padding: 12px; width: 230px; box-shadow: 0 10px 25px rgba(0,0,0,0.75); }
   #settings-drop.active { display: block; }
   #settings-drop label { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 5px; font-weight: 700; }
@@ -52,7 +52,6 @@
 </style>
 </head>
 <body>
-
 <div class="top-bar">
   <a href="index.html" class="back-btn">← Suite</a>
   <div style="text-align:right;">
@@ -215,6 +214,7 @@ function centerMapOn(who) {
   if (who === 'iss' && issMarker) map.setView(issMarker.getLatLng(), 4);
   if (who === 'transit' && transitCenterLine) map.fitBounds(transitCenterLine.getBounds(), { padding: new Array(30, 30) });
 }
+
 function haversineKm(lat1, lon1, lat2, lon2) {
   const R = 6371, rad = Math.PI / 180;
   const dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
@@ -229,11 +229,62 @@ function getBearingCardinal(lat1, lon1, lat2, lon2) {
   const dirs = new Array('N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO');
   return dirs.at(Math.round(brng / 45) % 8);
 }
+function getTopocentricMoonRad(dateObj, latDeg, lonDeg) {
+  const rad = Math.PI / 180, deg = 180 / Math.PI;
+  const d = (dateObj.valueOf() / 86400000) - 10957.5;
+  const oblecl = (23.4393 - 3.563e-7 * d) * rad;
+  const N = ((125.1228 - 0.0529538083 * d) % 360) * rad;
+  const inc = 5.1454 * rad;
+  const w = ((318.0634 + 0.1643573223 * d) % 360) * rad;
+  const a = 60.2666, e = 0.0549;
+  const M = ((115.3654 + 13.0649929509 * d) % 360) * rad;
+  let E = M + e * Math.sin(M) * (1 + e * Math.cos(M));
+  for (let k = 0; k < 3; k++) E = E - (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  const xv = a * (Math.cos(E) - e), yv = a * Math.sqrt(1 - e * e) * Math.sin(E);
+  const v = Math.atan2(yv, xv), r = Math.hypot(xv, yv);
+
+  const xh = r * (Math.cos(N) * Math.cos(v + w) - Math.sin(N) * Math.sin(v + w) * Math.cos(inc));
+  const yh = r * (Math.sin(N) * Math.cos(v + w) + Math.cos(N) * Math.sin(v + w) * Math.cos(inc));
+  const zh = r * (Math.sin(v + w) * Math.sin(inc));
+
+  let lonEcl = Math.atan2(yh, xh) * deg, latEcl = Math.atan2(zh, Math.hypot(xh, yh)) * deg;
+  const Ms = ((356.0470 + 0.9856002585 * d) % 360) * rad;
+  const ws = ((282.9404 + 4.70935e-5 * d) % 360) * rad;
+  const Ls = Ms + ws, Lm = M + w + N, D = Lm - Ls, F = Lm - N;
+  lonEcl += -1.274 * Math.sin(M - 2 * D) + 0.658 * Math.sin(2 * D) - 0.186 * Math.sin(Ms) - 0.059 * Math.sin(2 * M - 2 * D);
+  latEcl += -0.173 * Math.sin(F - 2 * D) - 0.055 * Math.sin(M - F - 2 * D) - 0.046 * Math.sin(M + F - 2 * D);
+  const distRe = r - 0.58 * Math.cos(M - 2 * D) - 0.46 * Math.cos(2 * D);
+
+  const le = lonEcl * rad, be = latEcl * rad;
+  const xe = distRe * Math.cos(be) * Math.cos(le);
+  const ye = distRe * (Math.cos(be) * Math.sin(le) * Math.cos(oblecl) - Math.sin(be) * Math.sin(oblecl));
+  const ze = distRe * (Math.cos(be) * Math.sin(le) * Math.sin(oblecl) + Math.sin(be) * Math.cos(oblecl));
+
+  const gmst = ((280.46061837 + 360.98564736629 * d) % 360 + 360) % 360;
+  const lst = ((gmst + lonDeg) % 360 + 360) % 360 * rad;
+  const latR = latDeg * rad;
+  const xT = xe - Math.cos(latR) * Math.cos(lst);
+  const yT = ye - Math.cos(latR) * Math.sin(lst);
+  const zT = ze - Math.sin(latR);
+  const topoDist = Math.hypot(xT, yT, zT);
+
+  const ra = Math.atan2(yT, xT);
+  const dec = Math.asin(Math.max(-1, Math.min(1, zT / topoDist)));
+  const ha = lst - ra;
+  let altRad = Math.asin(Math.sin(latR) * Math.sin(dec) + Math.cos(latR) * Math.cos(dec) * Math.cos(ha));
+  const elDeg = altRad * deg;
+  if (elDeg > -1) altRad += ((1.02 / Math.tan((elDeg + 10.3 / (elDeg + 5.11)) * rad)) / 60) * rad;
+  const azRad = Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(latR) - Math.tan(dec) * Math.cos(latR));
+  return { azimuth: azRad, altitude: altRad };
+}
 
 function projectShadow3D(p, dateObj, isSunT) {
   const rad = Math.PI / 180, deg = 180 / Math.PI, Re = 6371.0;
   const subLat = p.lat * rad, subLon = p.lon * rad;
-  const body = isSunT ? SunCalc.getPosition(dateObj, p.lat, p.lon) : SunCalc.getMoonPosition(dateObj, p.lat, p.lon);
+  const body = isSunT ? SunCalc.getPosition(dateObj, p.lat, p.lon) : getTopocentricMoonRad(dateObj, p.lat, p.lon);
+  if (isSunT && body.altitude > -0.02) {
+    body.altitude += ((1.02 / Math.tan((body.altitude * deg + 10.3 / (body.altitude * deg + 5.11)) * rad)) / 60) * rad;
+  }
   const el = body.altitude;
   if (el <= -0.015) return null;
 
@@ -262,7 +313,6 @@ function projectShadow3D(p, dateObj, isSunT) {
   const sLon = Math.atan2(gy, gx) * deg;
   return { lat: sLat, lon: sLon, rayKm: s };
 }
-
 function computeTransitGeometry(tCenter, isSunT) {
   const linePts = new Array(), leftEdge = new Array(), rightEdge = new Array();
   let bestSpot = null, minKm = 99999, halfWidthKm = 5.5, bestTimeMs = tCenter;
@@ -459,7 +509,7 @@ function runOrbitPrediction() {
   for (let t = now; t <= end; t += 5000) {
     const p = propagateISSFor(t, userPos.lat, userPos.lon);
     if (p.el > -12) {
-      const dt = new Date(t), sun = SunCalc.getPosition(dt, userPos.lat, userPos.lon), moon = SunCalc.getMoonPosition(dt, userPos.lat, userPos.lon);
+      const dt = new Date(t), sun = SunCalc.getPosition(dt, userPos.lat, userPos.lon), moon = getTopocentricMoonRad(dt, userPos.lat, userPos.lon);
       const sunAz = ((sun.azimuth * 180 / Math.PI) + 180 + 360) % 360, sunEl = sun.altitude * 180 / Math.PI;
       const moonAz = ((moon.azimuth * 180 / Math.PI) + 180 + 360) % 360, moonEl = moon.altitude * 180 / Math.PI;
       const dSun = Math.hypot((p.az - sunAz) * Math.cos(Math.max(0, p.el) * Math.PI / 180), p.el - sunEl);
@@ -475,13 +525,15 @@ function runOrbitPrediction() {
       if (best.dSun < 110) {
         const gSun = computeTransitGeometry(best.tSun, true);
         if (gSun.bestSpot && gSun.linePts.length >= 2 && gSun.minKm <= maxSearchRadiusKm) {
-          events.push({ ...best, isSunT: true, isMoonT: false, geom: gSun });
+          const pExact = propagateISSFor(gSun.bestTimeMs, userPos.lat, userPos.lon);
+          events.push({ ...best, isSunT: true, isMoonT: false, azSun: pExact.az, elSun: pExact.el, geom: gSun });
         }
       }
       if (best.dMoon < 110) {
         const gMoon = computeTransitGeometry(best.tMoon, false);
         if (gMoon.bestSpot && gMoon.linePts.length >= 2 && gMoon.minKm <= maxSearchRadiusKm) {
-          events.push({ ...best, isSunT: false, isMoonT: true, geom: gMoon });
+          const pExact = propagateISSFor(gMoon.bestTimeMs, userPos.lat, userPos.lon);
+          events.push({ ...best, isSunT: false, isMoonT: true, azMoon: pExact.az, elMoon: pExact.el, geom: gMoon });
         }
       }
       if (!onlyTransits && best.el >= 22 && best.sunEl < -4 && best.sunEl > -28) {
