@@ -369,19 +369,71 @@ function setTarget(t) {
   updateRadarUI();
 }
 
+function getTopocentricMoonPos(date, latDeg, lonDeg, altM) {
+  const rad = Math.PI / 180, deg = 180 / Math.PI;
+  const d = (date.valueOf() / 86400000) - 10957.5;
+  const oblecl = (23.4393 - 3.563e-7 * d) * rad;
+  const N = ((125.1228 - 0.0529538083 * d) % 360) * rad;
+  const inc = 5.1454 * rad;
+  const w = ((318.0634 + 0.1643573223 * d) % 360) * rad;
+  const a = 60.2666, e = 0.0549;
+  const M = ((115.3654 + 13.0649929509 * d) % 360) * rad;
+  let E = M + e * Math.sin(M) * (1 + e * Math.cos(M));
+  for (let k = 0; k < 3; k++) E = E - (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  const xv = a * (Math.cos(E) - e), yv = a * Math.sqrt(1 - e * e) * Math.sin(E);
+  const v = Math.atan2(yv, xv), r = Math.hypot(xv, yv);
+
+  const xh = r * (Math.cos(N) * Math.cos(v + w) - Math.sin(N) * Math.sin(v + w) * Math.cos(inc));
+  const yh = r * (Math.sin(N) * Math.cos(v + w) + Math.cos(N) * Math.sin(v + w) * Math.cos(inc));
+  const zh = r * (Math.sin(v + w) * Math.sin(inc));
+
+  let lonEcl = Math.atan2(yh, xh) * deg, latEcl = Math.atan2(zh, Math.hypot(xh, yh)) * deg;
+  const Ms = ((356.0470 + 0.9856002585 * d) % 360) * rad;
+  const ws = ((282.9404 + 4.70935e-5 * d) % 360) * rad;
+  const Ls = Ms + ws, Lm = M + w + N, D = Lm - Ls, F = Lm - N;
+  lonEcl += -1.274 * Math.sin(M - 2 * D) + 0.658 * Math.sin(2 * D) - 0.186 * Math.sin(Ms) - 0.059 * Math.sin(2 * M - 2 * D);
+  latEcl += -0.173 * Math.sin(F - 2 * D) - 0.055 * Math.sin(M - F - 2 * D) - 0.046 * Math.sin(M + F - 2 * D);
+  const distRe = r - 0.58 * Math.cos(M - 2 * D) - 0.46 * Math.cos(2 * D);
+
+  const le = lonEcl * rad, be = latEcl * rad;
+  const xe = distRe * Math.cos(be) * Math.cos(le);
+  const ye = distRe * (Math.cos(be) * Math.sin(le) * Math.cos(oblecl) - Math.sin(be) * Math.sin(oblecl));
+  const ze = distRe * (Math.cos(be) * Math.sin(le) * Math.sin(oblecl) + Math.sin(be) * Math.cos(oblecl));
+
+  const gmst = ((280.46061837 + 360.98564736629 * d) % 360 + 360) % 360;
+  const lst = ((gmst + lonDeg) % 360 + 360) % 360 * rad;
+  const latR = latDeg * rad;
+  const rho = 1 + (altM || 0) / 6378137;
+  const xT = xe - rho * Math.cos(latR) * Math.cos(lst);
+  const yT = ye - rho * Math.cos(latR) * Math.sin(lst);
+  const zT = ze - rho * Math.sin(latR);
+  const topoDist = Math.hypot(xT, yT, zT);
+
+  const ra = Math.atan2(yT, xT);
+  const dec = Math.asin(Math.max(-1, Math.min(1, zT / topoDist)));
+  const ha = lst - ra;
+  let elDeg = Math.asin(Math.sin(latR) * Math.sin(dec) + Math.cos(latR) * Math.cos(dec) * Math.cos(ha)) * deg;
+  if (elDeg > -1) elDeg += (1.02 / Math.tan((elDeg + 10.3 / (elDeg + 5.11)) * rad)) / 60;
+  const azDeg = (Math.atan2(-Math.sin(ha), Math.tan(dec) * Math.cos(latR) - Math.sin(latR) * Math.cos(ha)) * deg + 360) % 360;
+  return { az: azDeg, el: elDeg };
+}
+
 function getAstroPos(date) {
   if (simModeActive) return { az: 180, el: 25 };
+  if (targetAstro === 'moon') return getTopocentricMoonPos(date, userPos.lat, userPos.lon, userPos.alt);
   if (typeof SunCalc === 'undefined') return { az: 180, el: 30 };
-  const pos = targetAstro === 'sun' ? SunCalc.getPosition(date, userPos.lat, userPos.lon) : SunCalc.getMoonPosition(date, userPos.lat, userPos.lon);
-  return { az: (pos.azimuth * 180 / Math.PI) + 180, el: pos.altitude * 180 / Math.PI };
+  const pos = SunCalc.getPosition(date, userPos.lat, userPos.lon);
+  let elDeg = pos.altitude * 180 / Math.PI;
+  if (elDeg > -1) elDeg += (1.02 / Math.tan((elDeg + 10.3 / (elDeg + 5.11)) * Math.PI / 180)) / 60;
+  return { az: ((pos.azimuth * 180 / Math.PI) + 180 + 360) % 360, el: elDeg };
 }
 
 function getNextRiseTime() {
   const now = Date.now();
   for (let mins = 1; mins <= 1440; mins += 2) {
     const checkDate = new Date(now + mins * 60000);
-    const pos = targetAstro === 'sun' ? SunCalc.getPosition(checkDate, userPos.lat, userPos.lon) : SunCalc.getMoonPosition(checkDate, userPos.lat, userPos.lon);
-    if ((pos.altitude * 180 / Math.PI) > 0) {
+    const pos = getAstroPos(checkDate);
+    if (pos.el > 0) {
       const h = Math.floor(mins / 60), m = mins % 60;
       return `Sale en ${h}h ${m}m (a las ${checkDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`;
     }
@@ -390,40 +442,74 @@ function getNextRiseTime() {
 }
 
 function calcPlaneAngles(pLat, pLon, pAlt) {
-  const R = 6371000, dLat = (pLat - userPos.lat) * Math.PI / 180, dLon = (pLon - userPos.lon) * Math.PI / 180;
-  const y = Math.sin(dLon) * Math.cos(pLat * Math.PI / 180);
-  const x = Math.cos(userPos.lat * Math.PI / 180) * Math.sin(pLat * Math.PI / 180) - Math.sin(userPos.lat * Math.PI / 180) * Math.cos(pLat * Math.PI / 180) * Math.cos(dLon);
+  const R = 6371000, rad = Math.PI / 180;
+  const lat1 = userPos.lat * rad, lon1 = userPos.lon * rad;
+  const lat2 = pLat * rad, lon2 = pLon * rad;
+  const dLat = lat2 - lat1, dLon = lon2 - lon1;
+
+  // Rumbo inicial y distancia geodésica esférica exacta (Haversine)
+  const y = Math.sin(dLon) * Math.cos(lat2);
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
   const az = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
-  const dist = Math.sqrt(Math.pow(dLat * R, 2) + Math.pow(dLon * R * Math.cos(userPos.lat * Math.PI / 180), 2));
-  const el = Math.atan2(pAlt - userPos.alt, dist) * 180 / Math.PI;
-  return { az, el, dist: Math.sqrt(dist * dist + Math.pow(pAlt - userPos.alt, 2)) };
+
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  const centralAngle = 2 * Math.asin(Math.min(1, Math.sqrt(a)));
+  const groundDist = R * centralAngle;
+
+  // Caída real por curvatura terrestre + refracción atmosférica estándar (k=0.14)
+  const r1 = R + (userPos.alt || 0);
+  const r2 = R + (pAlt || 0);
+  const slantDist = Math.sqrt(Math.max(1, r1 * r1 + r2 * r2 - 2 * r1 * r2 * Math.cos(centralAngle)));
+  let el = Math.asin(Math.max(-1, Math.min(1, (r2 * Math.cos(centralAngle) - r1) / slantDist))) * 180 / Math.PI;
+  if (el > -1 && groundDist > 5000) {
+    el += (0.14 * groundDist / (2 * R)) * (180 / Math.PI);
+  }
+  return { az, el, dist: slantDist };
+}
+
+function movePointGeo(latDeg, lonDeg, trkDeg, distMeters) {
+  const R = 6371000, rad = Math.PI / 180, deg = 180 / Math.PI;
+  const lat1 = latDeg * rad, lon1 = lonDeg * rad, brng = trkDeg * rad, d = distMeters / R;
+  const lat2 = Math.asin(Math.sin(lat1) * Math.cos(d) + Math.cos(lat1) * Math.sin(d) * Math.cos(brng));
+  const lon2 = lon1 + Math.atan2(Math.sin(brng) * Math.sin(d) * Math.cos(lat1), Math.cos(d) - Math.sin(lat1) * Math.sin(lat2));
+  return { lat: lat2 * deg, lon: lon2 * deg };
 }
 
 function getExtrapolatedFlight(flight) {
   if (!flight.fetchedAt) return flight;
-  const elapsedSec = Math.max(0, (Date.now() - flight.fetchedAt) / 1000);
-  const distMoved = flight.spd * elapsedSec, radTrk = flight.trk * Math.PI / 180;
-  return { ...flight, lat: flight.lat + (distMoved * Math.cos(radTrk)) / 111320, lon: flight.lon + (distMoved * Math.sin(radTrk)) / (111320 * Math.cos(flight.lat * Math.PI / 180)) };
+  const ageOffset = typeof flight.seenPos === 'number' ? flight.seenPos : 0;
+  const elapsedSec = Math.max(0, (Date.now() - flight.fetchedAt) / 1000 + ageOffset);
+  const moved = movePointGeo(flight.lat, flight.lon, flight.trk, flight.spd * elapsedSec);
+  const vSpd = typeof flight.vrate === 'number' ? flight.vrate : 0;
+  return { ...flight, lat: moved.lat, lon: moved.lon, alt: Math.max(0, flight.alt + vSpd * elapsedSec) };
 }
 
 function predictTransit(rawFlight) {
   const flight = getExtrapolatedFlight(rawFlight), now = Date.now();
   let bestMatch = null, points = [];
-  for (let sec = 0; sec <= 900; sec += 2) {
+  const vSpd = typeof flight.vrate === 'number' ? flight.vrate : 0;
+
+  for (let sec = 0; sec <= 900; sec += 1) {
     const astro = getAstroPos(new Date(now + sec * 1000));
     if (astro.el < -0.5) continue;
-    const distMoved = flight.spd * sec, radTrk = flight.trk * Math.PI / 180;
-    const fLat = flight.lat + (distMoved * Math.cos(radTrk)) / 111320;
-    const fLon = flight.lon + (distMoved * Math.sin(radTrk)) / (111320 * Math.cos(flight.lat * Math.PI / 180));
-    const pAng = calcPlaneAngles(fLat, fLon, flight.alt);
-    const dAz = (pAng.az - astro.az) * Math.cos(astro.el * Math.PI / 180), dEl = pAng.el - astro.el;
-    const sep = Math.sqrt(dAz * dAz + dEl * dEl);
-    if (sep <= 2.5) points.push({ sec, dAz, dEl, dist: pAng.dist });
-    if (sep <= 2.0 && (!bestMatch || sep < bestMatch.sep)) bestMatch = { sec, sep, dAz, dEl, dist: pAng.dist, isDirect: sep <= 0.27, exactTime: new Date(now + sec * 1000) };
+    const moved = movePointGeo(flight.lat, flight.lon, flight.trk, flight.spd * sec);
+    const fAlt = Math.max(0, flight.alt + vSpd * sec);
+    const pAng = calcPlaneAngles(moved.lat, moved.lon, fAlt);
+
+    let rawDAz = ((pAng.az - astro.az + 540) % 360) - 180;
+    const dAz = rawDAz * Math.cos(astro.el * Math.PI / 180);
+    const dEl = pAng.el - astro.el;
+    const sep = Math.hypot(dAz, dEl);
+
+    if (sep <= 2.5 && sec % 2 === 0) points.push({ sec, dAz, dEl, dist: pAng.dist });
+    if (sep <= 2.0 && (!bestMatch || sep < bestMatch.sep)) {
+      bestMatch = { sec, sep, dAz, dEl, dist: pAng.dist, isDirect: sep <= 0.27, exactTime: new Date(now + sec * 1000) };
+    }
   }
   if (bestMatch) {
     const astroNow = getAstroPos(new Date(now)), pNow = calcPlaneAngles(flight.lat, flight.lon, flight.alt);
-    bestMatch.nowDAz = (pNow.az - astroNow.az) * Math.cos(astroNow.el * Math.PI / 180);
+    const rawNowDAz = ((pNow.az - astroNow.az + 540) % 360) - 180;
+    bestMatch.nowDAz = rawNowDAz * Math.cos(astroNow.el * Math.PI / 180);
     bestMatch.nowDEl = pNow.el - astroNow.el; bestMatch.nowDist = pNow.dist; bestMatch.pathPoints = points;
   }
   return bestMatch;
