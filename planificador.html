@@ -1857,27 +1857,39 @@ function refreshPlanningLines(force = false) {
   const sunFade=horizonFade(sunAlt), moonFade=horizonFade(moonAlt);
   if(sunFade>0.005) add(makeRay(sunAz,'#fbbf24',4,sunFade));
   if(moonFade>0.005) add(makeRay(moonAz,'#38bdf8',3.8,moonFade));
-  // Prolongaciones discontinuas desde el pin de CÁMARA vigente.
-  // La posición topocéntrica del Sol y la Luna se calcula para ese observador
-  // y para la fecha/hora elegidas. La prolongación conserva el sentido
-  // geométrico inverso al azimut aparente, pero su origen nunca es el pin escena.
+  // La prolongación discontinua NO calcula un segundo rumbo.
+  // Reutiliza el mismo extremo y el mismo eje que la línea continua del astro,
+  // y refleja ese extremo al otro lado del pin de cámara en coordenadas
+  // Mercator. Así ambos tramos son colineales en el mapa y comparten vértice.
   if(extendAstroDirections){
-    const observer=camPos;
-    const sunAtCamera=SunCalc.getPosition(dt,observer.lat,observer.lon);
-    const moonAtCamera=SunCalc.getMoonPosition(dt,observer.lat,observer.lon);
-    const cameraRay=(position,color)=>{
-      const altitude=position.altitude*180/Math.PI;
-      if(!Number.isFinite(altitude)||altitude < -6 || altitude > 90) return;
-      // SunCalc entrega azimut desde el sur; se convierte primero a rumbo
-      // geográfico (N=0°, E=90°). La prolongación debe continuar en sentido
-      // contrario al rayo cámara→astro para no superponerse a la trayectoria.
-      const astroBearing=(position.azimuth*180/Math.PI+180+360)%360;
-      const extensionAz=(astroBearing+180)%360;
-      const end=destPoint(observer.lat,observer.lon,extensionAz,500);
-      astroExtensionFeatures.push({type:'Feature',properties:{color,opacity:0.98},geometry:{type:'LineString',coordinates:[[observer.lon,observer.lat],[end[1],end[0]]]}});
+    const addExactContinuation=(az,color,opacity)=>{
+      if(!Number.isFinite(az) || opacity<=0.005) return;
+      const forwardFeature=makeRay(az,color,4,opacity);
+      if(!forwardFeature) return;
+      const forwardEnd=forwardFeature.geometry.coordinates[1];
+      const MC=maplibregl.MercatorCoordinate;
+      if(!MC || typeof MC.fromLngLat!=='function') return;
+      const cameraMerc=MC.fromLngLat({lng:camPos.lon,lat:camPos.lat});
+      const forwardMerc=MC.fromLngLat({lng:forwardEnd[0],lat:forwardEnd[1]});
+      const backwardMerc=new MC(
+        cameraMerc.x-(forwardMerc.x-cameraMerc.x),
+        cameraMerc.y-(forwardMerc.y-cameraMerc.y),
+        cameraMerc.z
+      );
+      const backwardLngLat=backwardMerc.toLngLat();
+      astroExtensionFeatures.push({
+        type:'Feature',
+        properties:{color,opacity:0.98},
+        geometry:{
+          type:'LineString',
+          coordinates:[[camPos.lon,camPos.lat],[backwardLngLat.lng,backwardLngLat.lat]]
+        }
+      });
     };
-    cameraRay(sunAtCamera,'#fde047');
-    cameraRay(moonAtCamera,'#7dd3fc');
+    // Se emplean exactamente los mismos azimuts y filtros de visibilidad
+    // que alimentan las líneas continuas inmediatamente anteriores.
+    addExactContinuation(sunAz,'#fde047',sunFade);
+    addExactContinuation(moonAz,'#7dd3fc',moonFade);
   }
   map.getSource('planning-rays').setData({type:'FeatureCollection',features});
   const astroExtSource=map.getSource('planning-astro-extension');
