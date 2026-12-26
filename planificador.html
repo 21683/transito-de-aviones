@@ -1652,96 +1652,11 @@ function destPoint(latDeg, lonDeg, azDeg, distKm) {
   return new Array(lat2 * deg, lon2 * deg);
 }
 
-
-// Geodesia WGS84 (Vincenty). Se mantiene destPoint() sin cambios porque
-// alimenta trazos visuales ya validados; las mediciones y el eje cámara–hito
-// usan estas rutinas elipsoidales independientes.
-const WGS84_A = 6378137.0;
-const WGS84_F = 1 / 298.257223563;
-const WGS84_B = WGS84_A * (1 - WGS84_F);
-const WGS84_MEAN_RADIUS = 6371008.8;
-function geodesicInverseWGS84(lat1, lon1, lat2, lon2) {
-  const rad=Math.PI/180, phi1=lat1*rad, phi2=lat2*rad, L=(lon2-lon1)*rad;
-  if (Math.abs(phi1-phi2)<1e-15 && Math.abs(L)<1e-15) return {distM:0,az:0,finalAz:0};
-  const U1=Math.atan((1-WGS84_F)*Math.tan(phi1)), U2=Math.atan((1-WGS84_F)*Math.tan(phi2));
-  const sinU1=Math.sin(U1),cosU1=Math.cos(U1),sinU2=Math.sin(U2),cosU2=Math.cos(U2);
-  let lambda=L,prev=Infinity,sinSigma=0,cosSigma=0,sigma=0,sinAlpha=0,cosSqAlpha=0,cos2SigmaM=0;
-  for(let i=0;i<200 && Math.abs(lambda-prev)>1e-12;i++){
-    const sinLambda=Math.sin(lambda),cosLambda=Math.cos(lambda);
-    sinSigma=Math.hypot(cosU2*sinLambda,cosU1*sinU2-sinU1*cosU2*cosLambda);
-    if(sinSigma===0)return {distM:0,az:0,finalAz:0};
-    cosSigma=sinU1*sinU2+cosU1*cosU2*cosLambda;
-    sigma=Math.atan2(sinSigma,cosSigma);
-    sinAlpha=cosU1*cosU2*sinLambda/sinSigma;
-    cosSqAlpha=1-sinAlpha*sinAlpha;
-    cos2SigmaM=cosSqAlpha>1e-15?cosSigma-2*sinU1*sinU2/cosSqAlpha:0;
-    const C=WGS84_F/16*cosSqAlpha*(4+WGS84_F*(4-3*cosSqAlpha));
-    prev=lambda;
-    lambda=L+(1-C)*WGS84_F*sinAlpha*(sigma+C*sinSigma*(cos2SigmaM+C*cosSigma*(-1+2*cos2SigmaM*cos2SigmaM)));
-  }
-  if(!Number.isFinite(lambda)||Math.abs(lambda-prev)>1e-9){
-    // Fallback estable para casi-antípodas, donde Vincenty puede no converger.
-    const dPhi=phi2-phi1,dLon=L,a=Math.sin(dPhi/2)**2+Math.cos(phi1)*Math.cos(phi2)*Math.sin(dLon/2)**2;
-    const y=Math.sin(dLon)*Math.cos(phi2),x=Math.cos(phi1)*Math.sin(phi2)-Math.sin(phi1)*Math.cos(phi2)*Math.cos(dLon);
-    return {distM:2*WGS84_MEAN_RADIUS*Math.asin(Math.sqrt(Math.min(1,a))),az:(Math.atan2(y,x)/rad+360)%360,finalAz:(Math.atan2(Math.sin(dLon)*Math.cos(phi1),-Math.sin(phi1)*Math.cos(phi2)+Math.cos(phi1)*Math.sin(phi2)*Math.cos(dLon))/rad+360)%360,method:'spherical-fallback'};
-  }
-  const uSq=cosSqAlpha*(WGS84_A*WGS84_A-WGS84_B*WGS84_B)/(WGS84_B*WGS84_B);
-  const A=1+uSq/16384*(4096+uSq*(-768+uSq*(320-175*uSq)));
-  const B=uSq/1024*(256+uSq*(-128+uSq*(74-47*uSq)));
-  const deltaSigma=B*sinSigma*(cos2SigmaM+B/4*(cosSigma*(-1+2*cos2SigmaM*cos2SigmaM)-B/6*cos2SigmaM*(-3+4*sinSigma*sinSigma)*(-3+4*cos2SigmaM*cos2SigmaM)));
-  const distance=WGS84_B*A*(sigma-deltaSigma);
-  const initial=Math.atan2(cosU2*Math.sin(lambda),cosU1*sinU2-sinU1*cosU2*Math.cos(lambda));
-  const final=Math.atan2(cosU1*Math.sin(lambda),-sinU1*cosU2+cosU1*sinU2*Math.cos(lambda));
-  return {distM:distance,az:(initial/rad+360)%360,finalAz:(final/rad+360)%360,method:'WGS84-Vincenty'};
-}
-function geodesicDirectWGS84(lat1,lon1,azimuthDeg,distanceM){
-  const rad=Math.PI/180,alpha1=azimuthDeg*rad,phi1=lat1*rad,lambda1=lon1*rad;
-  const tanU1=(1-WGS84_F)*Math.tan(phi1),cosU1=1/Math.sqrt(1+tanU1*tanU1),sinU1=tanU1*cosU1;
-  const sinAlpha1=Math.sin(alpha1),cosAlpha1=Math.cos(alpha1),sigma1=Math.atan2(tanU1,cosAlpha1);
-  const sinAlpha=cosU1*sinAlpha1,cosSqAlpha=1-sinAlpha*sinAlpha,uSq=cosSqAlpha*(WGS84_A*WGS84_A-WGS84_B*WGS84_B)/(WGS84_B*WGS84_B);
-  const A=1+uSq/16384*(4096+uSq*(-768+uSq*(320-175*uSq)));
-  const B=uSq/1024*(256+uSq*(-128+uSq*(74-47*uSq)));
-  let sigma=distanceM/(WGS84_B*A),previous=Infinity,cos2SigmaM=0,sinSigma=0,cosSigma=0;
-  for(let i=0;i<100&&Math.abs(sigma-previous)>1e-12;i++){
-    cos2SigmaM=Math.cos(2*sigma1+sigma);sinSigma=Math.sin(sigma);cosSigma=Math.cos(sigma);
-    const deltaSigma=B*sinSigma*(cos2SigmaM+B/4*(cosSigma*(-1+2*cos2SigmaM*cos2SigmaM)-B/6*cos2SigmaM*(-3+4*sinSigma*sinSigma)*(-3+4*cos2SigmaM*cos2SigmaM)));
-    previous=sigma;sigma=distanceM/(WGS84_B*A)+deltaSigma;
-  }
-  const tmp=sinU1*sinSigma-cosU1*cosSigma*cosAlpha1;
-  const phi2=Math.atan2(sinU1*cosSigma+cosU1*sinSigma*cosAlpha1,(1-WGS84_F)*Math.sqrt(sinAlpha*sinAlpha+tmp*tmp));
-  const lambda=Math.atan2(sinSigma*sinAlpha1,cosU1*cosSigma-sinU1*sinSigma*cosAlpha1);
-  const C=WGS84_F/16*cosSqAlpha*(4+WGS84_F*(4-3*cosSqAlpha));
-  const L=lambda-(1-C)*WGS84_F*sinAlpha*(sigma+C*sinSigma*(cos2SigmaM+C*cosSigma*(-1+2*cos2SigmaM*cos2SigmaM)));
-  return {lat:phi2/rad,lon:((lambda1+L+3*Math.PI)%(2*Math.PI)-Math.PI)/rad};
-}
-function getGeodesicPathCoordinates(lat1,lon1,lat2,lon2,maxSegmentM=500){
-  const inv=geodesicInverseWGS84(lat1,lon1,lat2,lon2);
-  if(inv.distM<0.01)return [[lon1,lat1],[lon2,lat2]];
-  const count=Math.max(1,Math.min(1024,Math.ceil(inv.distM/Math.max(50,maxSegmentM))));
-  const coords=[];
-  for(let i=0;i<count;i++){const p=geodesicDirectWGS84(lat1,lon1,inv.az,inv.distM*i/count);coords.push([p.lon,p.lat]);}
-  coords.push([lon2,lat2]);return coords;
-}
 function getGeodesicInfo(lat1, lon1, lat2, lon2) {
-  const g=geodesicInverseWGS84(lat1,lon1,lat2,lon2);
-  return {distM:g.distM,az:g.az,finalAz:g.finalAz,method:g.method||'WGS84-Vincenty'};
-}
-// Bennett, atmósfera estándar 1010 hPa / 10 °C. Es una estimación, no
-// sustituye presión/temperatura locales ni modela gradientes de refracción.
-function standardRefractionDeg(altitudeDeg){
-  if(!Number.isFinite(altitudeDeg)||altitudeDeg < -1 || altitudeDeg > 89.9)return 0;
-  const angle=(altitudeDeg+10.3/(altitudeDeg+5.11))*Math.PI/180;
-  const value=1.02/Math.tan(angle)/60;
-  return Number.isFinite(value)?Math.max(0,Math.min(1.2,value)):0;
-}
-function getApparentAltitudeDeg(body,position){
-  const raw=position.altitude*180/Math.PI;
-  if(body==='moon'){
-    // La rutina lunar integrada ya añade refracción cuando está sobre 0°.
-    const geometric=raw>=0?raw-standardRefractionDeg(raw):raw;
-    return geometric+standardRefractionDeg(geometric);
-  }
-  return raw+standardRefractionDeg(raw);
+  const R = 6371000, rad = Math.PI / 180, dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+  const y = Math.sin(dLon) * Math.cos(lat2 * rad), x = Math.cos(lat1 * rad) * Math.sin(lat2 * rad) - Math.sin(lat1 * rad) * Math.cos(lat2 * rad) * Math.cos(dLon);
+  return { distM: 2 * R * Math.asin(Math.sqrt(a)), az: (Math.atan2(y, x) * 180 / Math.PI + 360) % 360 };
 }
 
 function raDecToHorizontal(date, raHours, decDeg, latDeg, lonDeg) {
@@ -1786,8 +1701,7 @@ function updateTerrainSightline() {
   lastSightlineCheck = now;
   const dist = getGeodesicInfo(camPos.lat, camPos.lon, targetPos.lat, targetPos.lon).distM;
   if (dist < 2) { sightlineStatus = '⛰️ Objetivo demasiado próximo'; return; }
-  const n = Math.min(96, Math.max(12, Math.ceil(dist / 40)));
-  const axis = getGeodesicInfo(camPos.lat,camPos.lon,targetPos.lat,targetPos.lon);
+  const n = Math.min(48, Math.max(12, Math.ceil(dist / 40)));
   const camGround = map.queryTerrainElevation([camPos.lon, camPos.lat], { exaggerated: false });
   const tgtGround = map.queryTerrainElevation([targetPos.lon, targetPos.lat], { exaggerated: false });
   if (!Number.isFinite(camGround) || !Number.isFinite(tgtGround)) {
@@ -1799,12 +1713,11 @@ function updateTerrainSightline() {
   let blocked = false, maxExcess = 0;
   for (let i = 1; i < n; i++) {
     const f = i / n;
-    const point = geodesicDirectWGS84(camPos.lat,camPos.lon,axis.az,dist*f);
-    const terrain = map.queryTerrainElevation([point.lon,point.lat], { exaggerated: false });
+    const lat = camPos.lat + (targetPos.lat - camPos.lat) * f;
+    const lon = camPos.lon + (targetPos.lon - camPos.lon) * f;
+    const terrain = map.queryTerrainElevation([lon, lat], { exaggerated: false });
     if (!Number.isFinite(terrain)) continue;
-    // La cuerda visual cae por debajo de la superficie curva terrestre.
-    const curvatureSagitta = dist*dist*f*(1-f)/(2*WGS84_MEAN_RADIUS);
-    const rayHeight = eyeA + (eyeB - eyeA) * f - curvatureSagitta;
+    const rayHeight = eyeA + (eyeB - eyeA) * f;
     const excess = terrain - rayHeight;
     if (excess > 0.5) { blocked = true; maxExcess = Math.max(maxExcess, excess); }
   }
@@ -1944,27 +1857,39 @@ function refreshPlanningLines(force = false) {
   const sunFade=horizonFade(sunAlt), moonFade=horizonFade(moonAlt);
   if(sunFade>0.005) add(makeRay(sunAz,'#fbbf24',4,sunFade));
   if(moonFade>0.005) add(makeRay(moonAz,'#38bdf8',3.8,moonFade));
-  // Prolongaciones discontinuas desde el pin de CÁMARA vigente.
-  // La posición topocéntrica del Sol y la Luna se calcula para ese observador
-  // y para la fecha/hora elegidas. La prolongación conserva el sentido
-  // geométrico inverso al azimut aparente, pero su origen nunca es el pin escena.
+  // La prolongación discontinua NO calcula un segundo rumbo.
+  // Reutiliza el mismo extremo y el mismo eje que la línea continua del astro,
+  // y refleja ese extremo al otro lado del pin de cámara en coordenadas
+  // Mercator. Así ambos tramos son colineales en el mapa y comparten vértice.
   if(extendAstroDirections){
-    const observer=camPos;
-    const sunAtCamera=SunCalc.getPosition(dt,observer.lat,observer.lon);
-    const moonAtCamera=SunCalc.getMoonPosition(dt,observer.lat,observer.lon);
-    const cameraRay=(position,color)=>{
-      const altitude=position.altitude*180/Math.PI;
-      if(!Number.isFinite(altitude)||altitude < -6 || altitude > 90) return;
-      // SunCalc entrega azimut desde el sur; se convierte primero a rumbo
-      // geográfico (N=0°, E=90°). La prolongación debe continuar en sentido
-      // contrario al rayo cámara→astro para no superponerse a la trayectoria.
-      const astroBearing=(position.azimuth*180/Math.PI+180+360)%360;
-      const extensionAz=(astroBearing+180)%360;
-      const end=destPoint(observer.lat,observer.lon,extensionAz,500);
-      astroExtensionFeatures.push({type:'Feature',properties:{color,opacity:0.98},geometry:{type:'LineString',coordinates:[[observer.lon,observer.lat],[end[1],end[0]]]}});
+    const addExactContinuation=(az,color,opacity)=>{
+      if(!Number.isFinite(az) || opacity<=0.005) return;
+      const forwardFeature=makeRay(az,color,4,opacity);
+      if(!forwardFeature) return;
+      const forwardEnd=forwardFeature.geometry.coordinates[1];
+      const MC=maplibregl.MercatorCoordinate;
+      if(!MC || typeof MC.fromLngLat!=='function') return;
+      const cameraMerc=MC.fromLngLat({lng:camPos.lon,lat:camPos.lat});
+      const forwardMerc=MC.fromLngLat({lng:forwardEnd[0],lat:forwardEnd[1]});
+      const backwardMerc=new MC(
+        cameraMerc.x-(forwardMerc.x-cameraMerc.x),
+        cameraMerc.y-(forwardMerc.y-cameraMerc.y),
+        cameraMerc.z
+      );
+      const backwardLngLat=backwardMerc.toLngLat();
+      astroExtensionFeatures.push({
+        type:'Feature',
+        properties:{color,opacity:0.98},
+        geometry:{
+          type:'LineString',
+          coordinates:[[camPos.lon,camPos.lat],[backwardLngLat.lng,backwardLngLat.lat]]
+        }
+      });
     };
-    cameraRay(sunAtCamera,'#fde047');
-    cameraRay(moonAtCamera,'#7dd3fc');
+    // Se emplean exactamente los mismos azimuts y filtros de visibilidad
+    // que alimentan las líneas continuas inmediatamente anteriores.
+    addExactContinuation(sunAz,'#fde047',sunFade);
+    addExactContinuation(moonAz,'#7dd3fc',moonFade);
   }
   map.getSource('planning-rays').setData({type:'FeatureCollection',features});
   const astroExtSource=map.getSource('planning-astro-extension');
@@ -1974,7 +1899,7 @@ function refreshPlanningLines(force = false) {
     map.setLayoutProperty('planning-astro-extension-layer','visibility',extendAstroDirections && mapMode !== 'vr' ? 'visible' : 'none');
   }
   map.getSource('planning-target-line').setData({type:'FeatureCollection',features:[{
-    type:'Feature',properties:{geodesy:'WGS84'},geometry:{type:'LineString',coordinates:getGeodesicPathCoordinates(camPos.lat,camPos.lon,targetPos.lat,targetPos.lon,350)}
+    type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[[camPos.lon,camPos.lat],[targetPos.lon,targetPos.lat]]}
   }]});
   const backSource=map.getSource('planning-back-extension');
   if(backSource){
@@ -2642,9 +2567,8 @@ function renderSuiteModule() {
     grid.innerHTML=`
       <article><span>📍 Distancia cámara–hito</span><strong id="pins-distance">Calculando…</strong></article>
       <article><span>⛰️ Desnivel del terreno</span><strong id="pins-height-delta">Calculando…</strong></article>
-      <article><span>☀️ Sol · altura aparente* / plano del hito</span><strong id="pins-sun-altitude">Calculando…</strong></article>
-      <article><span>🌙 Luna · altura aparente* / plano del hito</span><strong id="pins-moon-altitude">Calculando…</strong></article>
-      <p id="pins-precision-note" class="pins-data-note" style="grid-column:1/-1">Geodesia WGS84 · refracción atmosférica estándar estimada · curvatura terrestre aplicada. La precisión final depende del DEM y de la atmósfera local.</p>
+      <article><span>☀️ Sol · altura / plano del hito</span><strong id="pins-sun-altitude">Calculando…</strong></article>
+      <article><span>🌙 Luna · altura / plano del hito</span><strong id="pins-moon-altitude">Calculando…</strong></article>
       <article class="wide"><span>🌘 Fase lunar e iluminación</span><strong id="pins-moon-phase">Calculando…</strong></article>`;
     grid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px;';
     [...grid.children].forEach(card=>card.style.cssText='display:grid;gap:6px;padding:11px;border:1px solid rgba(148,163,184,.24);border-radius:9px;background:rgba(15,23,42,.72);font-size:.72rem;color:#cbd5e1;min-width:0;');
@@ -2856,10 +2780,7 @@ function getAstroHeightAtScenePlane(altitudeRad, azimuthRad, cameraGround, scene
   // recorrida por el rayo es D/cos(Δaz), no D·cos(Δaz).
   const rayHorizontalDistance=horizontalDistanceM/forwardComponent;
   const cameraEyeHeight=cameraGround+1.7;
-  // El plano del hito no es tangente al observador: compensar la caída
-  // geométrica de la superficie terrestre a esa distancia.
-  const earthCurvatureRise=(rayHorizontalDistance*rayHorizontalDistance)/(2*WGS84_MEAN_RADIUS);
-  return cameraEyeHeight+rayHorizontalDistance*Math.tan(altitudeRad)-sceneGround+earthCurvatureRise;
+  return cameraEyeHeight+rayHorizontalDistance*Math.tan(altitudeRad)-sceneGround;
 }
 function updatePinsPanel(force=false) {
   const now=Date.now();
@@ -2886,13 +2807,13 @@ function updatePinsPanel(force=false) {
   // La dirección del astro se calcula desde la cámara real, no desde el pin de escena.
   const sun=SunCalc.getPosition(dt,camPos.lat,camPos.lon);
   const moon=SunCalc.getMoonPosition(dt,camPos.lat,camPos.lon);
-  const sunAltitudeDeg=getApparentAltitudeDeg('sun',sun);
-  const moonAltitudeDeg=getApparentAltitudeDeg('moon',moon);
+  const sunAltitudeDeg=sun.altitude*180/Math.PI;
+  const moonAltitudeDeg=moon.altitude*180/Math.PI;
   const terrainReady=terrainState.status==='ready'&&Number.isFinite(cameraGround)&&Number.isFinite(sceneGround);
   const sunSceneHeight=terrainReady
-    ? getAstroHeightAtScenePlane(sunAltitudeDeg*Math.PI/180,sun.azimuth,cameraGround,sceneGround,relation.distM,relation.az) : null;
+    ? getAstroHeightAtScenePlane(sun.altitude,sun.azimuth,cameraGround,sceneGround,relation.distM,relation.az) : null;
   const moonSceneHeight=terrainReady
-    ? getAstroHeightAtScenePlane(moonAltitudeDeg*Math.PI/180,moon.azimuth,cameraGround,sceneGround,relation.distM,relation.az) : null;
+    ? getAstroHeightAtScenePlane(moon.altitude,moon.azimuth,cameraGround,sceneGround,relation.distM,relation.az) : null;
   const pendingText=terrainState.status==='error'?'DEM no disponible':'Cargando DEM…';
   const sunText=`${formatAltitudeDegrees(sunAltitudeDeg)} · ${!terrainReady?pendingText:sunSceneHeight===null?'Plano no intersectado':formatSignedMetres(sunSceneHeight)}`;
   const moonText=`${formatAltitudeDegrees(moonAltitudeDeg)} · ${!terrainReady?pendingText:moonSceneHeight===null?'Plano no intersectado':formatSignedMetres(moonSceneHeight)}`;
@@ -2911,8 +2832,6 @@ function updatePinsPanel(force=false) {
   else phaseName='Luna menguante';
   const phaseText=`${phaseName} · ${(illumination.fraction*100).toFixed(1)}% iluminada`;
   phaseEls.forEach(el=>el.textContent=phaseText);
-  const precisionNote=document.getElementById('pins-precision-note');
-  if(precisionNote) precisionNote.textContent='* Altura aparente con refracción atmosférica estándar estimada. Geodesia WGS84; curvatura terrestre aplicada al plano del hito. El DEM y la atmósfera local limitan la precisión real.';
 }
 const ASTRO_PLANNINGS_KEY='astrophoto_saved_plannings_v1';
 const ASTRO_POI_KEY='astrophoto_points_of_interest_v1';
@@ -3123,14 +3042,13 @@ function getTransitPhotoWindow(sunAltitudeDeg){
 }
 function getTransitRawMetrics(dt,body,cameraGround,sceneGround,relation,targetHeight){
  const pos=body==='moon'?SunCalc.getMoonPosition(dt,camPos.lat,camPos.lon):SunCalc.getPosition(dt,camPos.lat,camPos.lon);
- const altitudeDeg=getApparentAltitudeDeg(body,pos);
- if(altitudeDeg<=0)return null; // Altura aparente estimada sobre el horizonte.
+ const altitudeDeg=pos.altitude*180/Math.PI;
+ if(altitudeDeg<=0)return null; // No considerar pasos bajo el horizonte geométrico.
  const astroAzimuthDeg=(pos.azimuth*180/Math.PI+180+360)%360;
  const deltaAz=normalizeAngle180(astroAzimuthDeg-relation.az),deltaRad=deltaAz*Math.PI/180;
  const forward=Math.cos(deltaRad);if(forward<=0.02)return null;
  const alongDistance=relation.distM/forward,lateralOffset=relation.distM*Math.tan(deltaRad);
- const curvatureRise=(alongDistance*alongDistance)/(2*WGS84_MEAN_RADIUS);
- const height=cameraGround+1.7+alongDistance*Math.tan(altitudeDeg*Math.PI/180)-sceneGround+curvatureRise;
+ const height=cameraGround+1.7+alongDistance*Math.tan(pos.altitude)-sceneGround;
  if(!Number.isFinite(height)||!Number.isFinite(lateralOffset)||height<0)return null;
  return {pos,altitudeDeg,astroAzimuthDeg,deltaAz,alongDistance,lateralOffset,height,verticalError:height-targetHeight};
 }
