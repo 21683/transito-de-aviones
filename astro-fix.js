@@ -1,6 +1,7 @@
 (function() {
   const RAD = Math.PI / 180, DEG = 180 / Math.PI;
 
+  // 1. Corrección topocéntrica silenciosa de la Luna en toda la suite
   function patchSunCalcMoon() {
     if (typeof window.SunCalc === 'undefined' || window.SunCalc._topoPatched) return;
     const origGetMoon = window.SunCalc.getMoonPosition;
@@ -27,9 +28,13 @@
   patchSunCalcMoon();
   setInterval(patchSunCalcMoon, 500);
 
-  const needsIOSPerm = (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function');
+  // 2. Solo en dispositivos Apple reales (iPhone/iPad) y solo en módulos que usan brújula/giroscopio
+  const isAppleDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const path = window.location.pathname.toLowerCase();
+  const usesCompass = path.includes('ar.html') || path.includes('cielo.html') || path.includes('satelites.html');
+  const needsIOSPerm = isAppleDevice && usesCompass && (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function');
+
   if (needsIOSPerm) {
-    let iosGranted = false;
     const mountIOS = () => {
       if (document.getElementById('ios-sensor-bar')) return;
       const b = document.createElement('button');
@@ -40,7 +45,6 @@
         try {
           await DeviceOrientationEvent.requestPermission();
           if (typeof DeviceMotionEvent.requestPermission === 'function') await DeviceMotionEvent.requestPermission();
-          iosGranted = true;
           b.remove();
         } catch (e) {}
       };
