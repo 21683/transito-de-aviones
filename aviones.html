@@ -370,51 +370,37 @@ function setTarget(t) {
 }
 
 function getTopocentricMoonPos(date, latDeg, lonDeg, altM) {
+  if (typeof SunCalc === 'undefined') return { az: 180, el: 30 };
   const rad = Math.PI / 180, deg = 180 / Math.PI;
-  const d = (date.valueOf() / 86400000) - 10957.5;
-  const oblecl = (23.4393 - 3.563e-7 * d) * rad;
-  const N = ((125.1228 - 0.0529538083 * d) % 360) * rad;
-  const inc = 5.1454 * rad;
-  const w = ((318.0634 + 0.1643573223 * d) % 360) * rad;
-  const a = 60.2666, e = 0.0549;
-  const M = ((115.3654 + 13.0649929509 * d) % 360) * rad;
-  let E = M + e * Math.sin(M) * (1 + e * Math.cos(M));
-  for (let k = 0; k < 3; k++) E = E - (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
-  const xv = a * (Math.cos(E) - e), yv = a * Math.sqrt(1 - e * e) * Math.sin(E);
-  const v = Math.atan2(yv, xv), r = Math.hypot(xv, yv);
+  // Posición geocéntrica exacta de SunCalc (en radianes)
+  const gc = SunCalc.getMoonPosition(date, latDeg, lonDeg);
+  const azRad = gc.azimuth + Math.PI; // 0 = Norte, 90 = Este, 180 = Sur, 270 = Oeste
+  const elGcRad = gc.altitude;
+  const distKm = gc.distance || 384400;
 
-  const xh = r * (Math.cos(N) * Math.cos(v + w) - Math.sin(N) * Math.sin(v + w) * Math.cos(inc));
-  const yh = r * (Math.sin(N) * Math.cos(v + w) + Math.cos(N) * Math.sin(v + w) * Math.cos(inc));
-  const zh = r * (Math.sin(v + w) * Math.sin(inc));
+  // Paralaje horizontal ecuatorial de la Luna (~0.95° a 1.02° según distancia)
+  const sinPi = 6378.137 / distKm;
+  // Vector unitario geocéntrico en sistema horizontal local (Norte, Este, Cenit)
+  const cosEl = Math.cos(elGcRad);
+  const uN = cosEl * Math.cos(azRad);
+  const uE = cosEl * Math.sin(azRad);
+  const uZ = Math.sin(elGcRad);
 
-  let lonEcl = Math.atan2(yh, xh) * deg, latEcl = Math.atan2(zh, Math.hypot(xh, yh)) * deg;
-  const Ms = ((356.0470 + 0.9856002585 * d) % 360) * rad;
-  const ws = ((282.9404 + 4.70935e-5 * d) % 360) * rad;
-  const Ls = Ms + ws, Lm = M + w + N, D = Lm - Ls, F = Lm - N;
-  lonEcl += -1.274 * Math.sin(M - 2 * D) + 0.658 * Math.sin(2 * D) - 0.186 * Math.sin(Ms) - 0.059 * Math.sin(2 * M - 2 * D);
-  latEcl += -0.173 * Math.sin(F - 2 * D) - 0.055 * Math.sin(M - F - 2 * D) - 0.046 * Math.sin(M + F - 2 * D);
-  const distRe = r - 0.58 * Math.cos(M - 2 * D) - 0.46 * Math.cos(2 * D);
+  // Desplazamiento topocéntrico del observador en superficie (radio terrestre = 1)
+  // En sistema horizontal local, el observador está desplazado +1 hacia el Cenit (uZ)
+  // y ligeramente hacia el Sur por el achatamiento terrestre
+  const flatShiftN = 0.00335 * Math.sin(2 * latDeg * rad);
+  const tN = uN - sinPi * flatShiftN;
+  const tE = uE;
+  const tZ = uZ - sinPi * (1 + (altM || 0) / 6378137);
 
-  const le = lonEcl * rad, be = latEcl * rad;
-  const xe = distRe * Math.cos(be) * Math.cos(le);
-  const ye = distRe * (Math.cos(be) * Math.sin(le) * Math.cos(oblecl) - Math.sin(be) * Math.sin(oblecl));
-  const ze = distRe * (Math.cos(be) * Math.sin(le) * Math.sin(oblecl) + Math.sin(be) * Math.cos(oblecl));
-
-  const gmst = ((280.46061837 + 360.98564736629 * d) % 360 + 360) % 360;
-  const lst = ((gmst + lonDeg) % 360 + 360) % 360 * rad;
-  const latR = latDeg * rad;
-  const rho = 1 + (altM || 0) / 6378137;
-  const xT = xe - rho * Math.cos(latR) * Math.cos(lst);
-  const yT = ye - rho * Math.cos(latR) * Math.sin(lst);
-  const zT = ze - rho * Math.sin(latR);
-  const topoDist = Math.hypot(xT, yT, zT);
-
-  const ra = Math.atan2(yT, xT);
-  const dec = Math.asin(Math.max(-1, Math.min(1, zT / topoDist)));
-  const ha = lst - ra;
-  let elDeg = Math.asin(Math.sin(latR) * Math.sin(dec) + Math.cos(latR) * Math.cos(dec) * Math.cos(ha)) * deg;
-  if (elDeg > -1) elDeg += (1.02 / Math.tan((elDeg + 10.3 / (elDeg + 5.11)) * rad)) / 60;
-  const azDeg = (Math.atan2(-Math.sin(ha), Math.tan(dec) * Math.cos(latR) - Math.sin(latR) * Math.cos(ha)) * deg + 360) % 360;
+  const norm = Math.hypot(tN, tE, tZ) || 1;
+  let elDeg = Math.asin(Math.max(-1, Math.min(1, tZ / norm))) * deg;
+  // Refracción atmosférica estándar
+  if (elDeg > -1) {
+    elDeg += (1.02 / Math.tan((elDeg + 10.3 / (elDeg + 5.11)) * rad)) / 60;
+  }
+  const azDeg = (Math.atan2(tE, tN) * deg + 360) % 360;
   return { az: azDeg, el: elDeg };
 }
 
