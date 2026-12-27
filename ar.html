@@ -767,6 +767,18 @@ function getLiveCameraHFOV(width, height) {
   return 2 * Math.atan(Math.tan((nativeVFov / 2) * Math.PI / 180) * screenAspect) * 180 / Math.PI;
 }
 
+function getSyncedZoomAndScale(width, height, hFovDeg) {
+  const liveHFov = getLiveCameraHFOV(width, height);
+  const basePxPerDeg = width / liveHFov;
+  const effFF = typeof getEffectiveFF === 'function' ? getEffectiveFF() : 26;
+  const fov = typeof getHorizontalFOVDeg === 'function' ? getHorizontalFOVDeg(effFF) : (hFovDeg || liveHFov);
+  const nativeFOV = (typeof getHorizontalFOVDeg === 'function' && typeof nativePhoneFFEquiv === 'number')
+    ? getHorizontalFOVDeg(nativePhoneFFEquiv)
+    : liveHFov;
+  const zoomRatio = Math.tan((nativeFOV * Math.PI / 180) / 2) / Math.tan((fov * Math.PI / 180) / 2);
+  return basePxPerDeg * Math.max(1.0, zoomRatio);
+}
+
 function projectToScreen(targetAz, targetEl, width, height, hFovDeg) {
   const effAz = getEffectiveCamAz();
   const effEl = getEffectiveCamEl();
@@ -778,8 +790,7 @@ function projectToScreen(targetAz, targetEl, width, height, hFovDeg) {
   const dAzCorrected = dAz * Math.cos(effEl * Math.PI / 180);
   const dEl = targetEl - effEl;
 
-  const liveHFov = getLiveCameraHFOV(width, height);
-  const pxPerDeg = width / liveHFov;
+  const pxPerDeg = getSyncedZoomAndScale(width, height, hFovDeg);
   const x = (width / 2) + dAzCorrected * pxPerDeg;
   const y = (height / 2) - dEl * pxPerDeg;
   const inFront = Math.abs(dAz) < 110;
@@ -788,8 +799,7 @@ function projectToScreen(targetAz, targetEl, width, height, hFovDeg) {
 
 function drawHorizonLine(ctx, width, height, hFovDeg) {
   const effEl = getEffectiveCamEl();
-  const liveHFov = getLiveCameraHFOV(width, height);
-  const pxPerDeg = width / liveHFov;
+  const pxPerDeg = getSyncedZoomAndScale(width, height, hFovDeg);
   const horizonY = (height / 2) + effEl * pxPerDeg;
   if (horizonY < -50 || horizonY > height + 50) return;
 
