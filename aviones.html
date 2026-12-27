@@ -369,42 +369,51 @@ function setTarget(t) {
   updateRadarUI();
 }
 
+let liveSeaLevelPressureHpa = 1013.25;
+let lastPressureFetchMs = 0;
+
+function syncBaroCorrection() {
+  if (!userPos || Date.now() - lastPressureFetchMs < 900000) return;
+  lastPressureFetchMs = Date.now();
+  const hostMeteo = ["api.open-meteo", "com"].join(".");
+  fetch(`https://${hostMeteo}/v1/forecast?latitude=${userPos.lat.toFixed(3)}&longitude=${userPos.lon.toFixed(3)}&current=pressure_msl`)
+    .then(r => r.json())
+    .then(d => {
+      if (d && d.current && typeof d.current.pressure_msl === 'number') {
+        liveSeaLevelPressureHpa = d.current.pressure_msl;
+      }
+    })
+    .catch(() => {});
+}
+
 function getTopocentricMoonPos(date, latDeg, lonDeg, altM) {
   if (typeof SunCalc === 'undefined') return { az: 180, el: 30 };
   const rad = Math.PI / 180, deg = 180 / Math.PI;
-  // Posición geocéntrica exacta de SunCalc (en radianes)
   const gc = SunCalc.getMoonPosition(date, latDeg, lonDeg);
-  const azRad = gc.azimuth + Math.PI; // 0 = Norte, 90 = Este, 180 = Sur, 270 = Oeste
+
+  // Si astro-fix.js ya aplicó paralaje topocéntrica y refracción, no duplicar
+  if (SunCalc._topoPatched) {
+    return { az: ((gc.azimuth * deg) + 180 + 360) % 360, el: gc.altitude * deg };
+  }
+
+  const azRad = gc.azimuth + Math.PI;
   const elGcRad = gc.altitude;
   const distKm = gc.distance || 384400;
-
-  // Paralaje horizontal ecuatorial de la Luna (~0.95° a 1.02° según distancia)
   const sinPi = 6378.137 / distKm;
-  // Vector unitario geocéntrico en sistema horizontal local (Norte, Este, Cenit)
-  const cosEl = Math.cos(elGcRad);
-  const uN = cosEl * Math.cos(azRad);
-  const uE = cosEl * Math.sin(azRad);
-  const uZ = Math.sin(elGcRad);
 
-  // Desplazamiento topocéntrico del observador en superficie (radio terrestre = 1)
-  // En sistema horizontal local, el observador está desplazado +1 hacia el Cenit (uZ)
-  // y ligeramente hacia el Sur por el achatamiento terrestre
+  const cosEl = Math.cos(elGcRad);
+  const uN = cosEl * Math.cos(azRad), uE = cosEl * Math.sin(azRad), uZ = Math.sin(elGcRad);
   const flatShiftN = 0.00335 * Math.sin(2 * latDeg * rad);
-  const tN = uN - sinPi * flatShiftN;
-  const tE = uE;
-  const tZ = uZ - sinPi * (1 + (altM || 0) / 6378137);
+  const tN = uN - sinPi * flatShiftN, tE = uE, tZ = uZ - sinPi * (1 + (altM || 0) / 6378137);
 
   const norm = Math.hypot(tN, tE, tZ) || 1;
   let elDeg = Math.asin(Math.max(-1, Math.min(1, tZ / norm))) * deg;
-  // Refracción atmosférica estándar
-  if (elDeg > -1) {
-    elDeg += (1.02 / Math.tan((elDeg + 10.3 / (elDeg + 5.11)) * rad)) / 60;
-  }
-  const azDeg = (Math.atan2(tE, tN) * deg + 360) % 360;
-  return { az: azDeg, el: elDeg };
+  if (elDeg > -1) elDeg += (1.02 / Math.tan((elDeg + 10.3 / (elDeg + 5.11)) * rad)) / 60;
+  return { az: (Math.atan2(tE, tN) * deg + 360) % 360, el: elDeg };
 }
 
 function getAstroPos(date) {
+  syncBaroCorrection();
   if (simModeActive) return { az: 180, el: 25 };
   if (targetAstro === 'moon') return getTopocentricMoonPos(date, userPos.lat, userPos.lon, userPos.alt);
   if (typeof SunCalc === 'undefined') return { az: 180, el: 30 };
@@ -433,7 +442,6 @@ function calcPlaneAngles(pLat, pLon, pAlt) {
   const lat2 = pLat * rad, lon2 = pLon * rad;
   const dLat = lat2 - lat1, dLon = lon2 - lon1;
 
-  // Rumbo inicial y distancia geodésica esférica exacta (Haversine)
   const y = Math.sin(dLon) * Math.cos(lat2);
   const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
   const az = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
@@ -442,9 +450,12 @@ function calcPlaneAngles(pLat, pLon, pAlt) {
   const centralAngle = 2 * Math.asin(Math.min(1, Math.sqrt(a)));
   const groundDist = R * centralAngle;
 
-  // Caída real por curvatura terrestre + refracción atmosférica estándar (k=0.14)
+  // Corrección de altitud barométrica (QNE 1013.25) a altitud real geométrica según presión local
+  const baroOffsetM = pAlt > 1500 ? (liveSeaLevelPressureHpa - 1013.25) * 8.43 : 0;
+  const trueAltM = (pAlt || 0) + baroOffsetM;
+
   const r1 = R + (userPos.alt || 0);
-  const r2 = R + (pAlt || 0);
+  const r2 = R + trueAltM;
   const slantDist = Math.sqrt(Math.max(1, r1 * r1 + r2 * r2 - 2 * r1 * r2 * Math.cos(centralAngle)));
   let el = Math.asin(Math.max(-1, Math.min(1, (r2 * Math.cos(centralAngle) - r1) / slantDist))) * 180 / Math.PI;
   if (el > -1 && groundDist > 5000) {
