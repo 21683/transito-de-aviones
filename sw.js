@@ -1,5 +1,5 @@
-const CACHE_NAME = 'astro-suite-v161';
-const ASSETS = ['./', './index.html', './boletin.html', './aviones.html', './rayos.html', './ocultaciones.html', './satelites.html', './manifest.json', './icon.svg'];
+const CACHE_NAME = 'astro-suite-v162';
+const ASSETS = ['./', './index.html', './boletin.html', './aviones.html', './rayos.html', './ocultaciones.html', './satelites.html', './astro-fix.js', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
@@ -16,16 +16,31 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+async function injectAstroFix(response) {
+  const ct = response.headers.get('content-type') || '';
+  if (!ct.includes('text/html')) return response;
+  const html = await response.text();
+  const tag = '<script src="./astro-fix.js"></script>';
+  if (html.includes('astro-fix.js')) {
+    return new Response(html, { status: response.status, statusText: response.statusText, headers: response.headers });
+  }
+  const patched = html.includes('</head>') ? html.replace('</head>', tag + '</head>') : (tag + html);
+  return new Response(patched, { status: response.status, statusText: response.statusText, headers: response.headers });
+}
+
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return;
   e.respondWith(
     fetch(e.request)
-      .then((res) => {
+      .then(async (res) => {
         const clone = res.clone();
         caches.open(CACHE_NAME).then((c) => c.put(e.request, clone));
-        return res;
+        return injectAstroFix(res);
       })
-      .catch(() => caches.match(e.request))
+      .catch(async () => {
+        const cached = await caches.match(e.request);
+        return cached ? injectAstroFix(cached) : cached;
+      })
   );
 });
