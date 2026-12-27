@@ -745,10 +745,26 @@ function getAstroAngles(date, isSun) {
   const pos = isSun
     ? SunCalc.getPosition(date, userPos.lat, userPos.lon)
     : SunCalc.getMoonPosition(date, userPos.lat, userPos.lon);
+  let elDeg = pos.altitude * 180 / Math.PI;
+  if (elDeg > -1) elDeg += (1.02 / Math.tan((elDeg + 10.3 / (elDeg + 5.11)) * Math.PI / 180)) / 60;
   return {
     az: ((pos.azimuth * 180 / Math.PI) + 180 + 360) % 360,
-    el: pos.altitude * 180 / Math.PI
+    el: elDeg
   };
+}
+
+function getLiveCameraHFOV(width, height) {
+  // FOV vertical nativo estándar de sensor móvil (~68° en retrato) ajustado al recorte real del <video>
+  const nativeVFov = 68.0;
+  const screenAspect = width / Math.max(1, height);
+  const vid = document.querySelector('video');
+  if (vid && vid.videoWidth > 0 && vid.videoHeight > 0) {
+    const vidAspect = vid.videoWidth / vid.videoHeight;
+    // Si el vídeo se recorta horizontalmente (object-fit: cover), el HFOV visible es más estrecho
+    const visibleAspect = Math.min(screenAspect, vidAspect);
+    return 2 * Math.atan(Math.tan((nativeVFov / 2) * Math.PI / 180) * visibleAspect) * 180 / Math.PI;
+  }
+  return 2 * Math.atan(Math.tan((nativeVFov / 2) * Math.PI / 180) * screenAspect) * 180 / Math.PI;
 }
 
 function projectToScreen(targetAz, targetEl, width, height, hFovDeg) {
@@ -762,7 +778,8 @@ function projectToScreen(targetAz, targetEl, width, height, hFovDeg) {
   const dAzCorrected = dAz * Math.cos(effEl * Math.PI / 180);
   const dEl = targetEl - effEl;
 
-  const pxPerDeg = width / hFovDeg;
+  const liveHFov = getLiveCameraHFOV(width, height);
+  const pxPerDeg = width / liveHFov;
   const x = (width / 2) + dAzCorrected * pxPerDeg;
   const y = (height / 2) - dEl * pxPerDeg;
   const inFront = Math.abs(dAz) < 110;
@@ -771,7 +788,8 @@ function projectToScreen(targetAz, targetEl, width, height, hFovDeg) {
 
 function drawHorizonLine(ctx, width, height, hFovDeg) {
   const effEl = getEffectiveCamEl();
-  const pxPerDeg = width / hFovDeg;
+  const liveHFov = getLiveCameraHFOV(width, height);
+  const pxPerDeg = width / liveHFov;
   const horizonY = (height / 2) + effEl * pxPerDeg;
   if (horizonY < -50 || horizonY > height + 50) return;
 
