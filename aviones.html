@@ -465,9 +465,9 @@ function predictTransit(rawFlight) {
 }
 
 const moonPhotoImg = new Image();
-moonPhotoImg.crossOrigin = 'anonymous';
+moonPhotoImg.onload = () => { if (typeof updateRadarUI === 'function') updateRadarUI(); };
 const _wHost = ['upload', 'wikimedia', 'org'].join('.');
-const _wPath = ['wikipedia', 'commons', 'thumb', 'e', 'e1', 'FullMoon2010.jpg', '480px-FullMoon2010.jpg'].join('/');
+const _wPath = ['wikipedia', 'commons', 'thumb', 'e', 'e1', 'FullMoon2010.jpg', '500px-FullMoon2010.jpg'].join('/');
 moonPhotoImg.src = 'https://' + _wHost + '/' + _wPath;
 
 function drawRealisticMoon(ctx, cx, cy, r) {
