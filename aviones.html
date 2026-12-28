@@ -302,26 +302,35 @@ async function fetchFlightsData() {
     }).filter(f => Number.isFinite(f.lat) && Number.isFinite(f.lon) && f.alt > 200);
 
     nextFetchCountdown = 15;
-    let srcInfo = '';
-    if (Array.isArray(data.sources)) {
-      const okNames = data.sources.filter(s => s && s.ok).map(s => s.name || s.id);
-      srcInfo = okNames.length ? `${okNames.length} fuentes (${okNames.join(', ')})` : `${data.sources.length} fuentes`;
-    } else if (typeof data.sourcesOk === 'number') {
-      srcInfo = `${data.sourcesOk} fuentes`;
-    } else {
-      srcInfo = 'radar activo';
+    const rawMeta = data.sources || data.feeds || data.sourceStatus || data.meta || data.diagnostics || {};
+    let okCount = 0;
+    let diagRows = [];
+
+    if (Array.isArray(rawMeta)) {
+      rawMeta.forEach(s => {
+        const isOk = Boolean(s.ok || s.success || (s.count > 0));
+        if (isOk) okCount++;
+        diagRows.push(`<div>${isOk ? '🟢' : '🔴'} <strong>${s.name || s.source || s.id || 'Fuente'}</strong>: ${s.count ?? s.flights ?? 0} vuelos</div>`);
+      });
+    } else if (rawMeta && typeof rawMeta === 'object') {
+      Object.entries(rawMeta).forEach(([k, v]) => {
+        if (k === 'flights' || k === 'aircraft' || k === 'ac' || k === 'planes' || k === 'timestamp' || k === 'ts') return;
+        const isOk = typeof v === 'object' ? Boolean(v.ok || v.count > 0) : (String(v).toLowerCase().includes('ok') || parseInt(v, 10) > 0);
+        if (isOk) okCount++;
+        const detail = typeof v === 'object' ? `${v.count ?? 0} vuelos ${v.error ? '(' + v.error + ')' : ''}` : String(v);
+        diagRows.push(`<div>${isOk ? '🟢' : '⚪'} <strong>${k}</strong>: ${detail}</div>`);
+      });
     }
 
+    const srcLabel = okCount > 0 ? `${okCount} fuentes` : `${latestFlights.length} vuelos`;
     if (apiPill) {
       apiPill.style.color = '#10b981';
-      apiPill.innerText = `🟢 OK · ${srcInfo} · ${nextFetchCountdown}s`;
+      apiPill.innerText = `🟢 OK · ${srcLabel} · ${nextFetchCountdown}s`;
     }
     if (diagList) {
-      if (Array.isArray(data.sources)) {
-        diagList.innerHTML = data.sources.map(s => `<div>${s.ok ? '🟢' : '🔴'} <strong>${s.name || s.id}</strong>: ${s.count ?? 0} vuelos ${s.error ? '(' + s.error + ')' : ''}</div>`).join('');
-      } else if (data.diagnostics) {
-        diagList.innerHTML = Object.entries(data.diagnostics).map(([k, v]) => `<div>${k}: ${v}</div>`).join('');
-      }
+      diagList.innerHTML = diagRows.length
+        ? diagRows.join('')
+        : `<div>🟢 Conectado · ${latestFlights.length} vuelos recibidos a las ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</div>`;
     }
   } catch (e) {
     if (apiPill) {
@@ -759,14 +768,8 @@ function drawVisor(astroData, allTransits) {
 function updateRadarUI() {
   if (nextFetchCountdown > 0) nextFetchCountdown--;
   const apiPill = document.getElementById('api-status');
-  if (apiPill) {
-    const raw = apiPill.innerText;
-    if (raw.includes('OK') || raw.includes('🟢')) {
-      const mSrc = raw.match(/(\d+)\s*fuentes?/i);
-      const srcStr = mSrc ? `${mSrc[1]} fuentes` : 'radar activo';
-      apiPill.style.color = '#10b981';
-      apiPill.innerText = `🟢 OK · ${srcStr} · ${nextFetchCountdown}s`;
-    }
+  if (apiPill && apiPill.innerText.includes('🟢 OK')) {
+    apiPill.innerText = apiPill.innerText.replace(/\d+s$/, `${nextFetchCountdown}s`);
   }
   const planesPill = document.getElementById('planes-count');
   if (planesPill) {
