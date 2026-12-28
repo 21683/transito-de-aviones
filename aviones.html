@@ -464,12 +464,17 @@ function predictTransit(rawFlight) {
   return bestMatch;
 }
 
+const moonPhotoImg = new Image();
+moonPhotoImg.crossOrigin = 'anonymous';
+const _wHost = ['upload', 'wikimedia', 'org'].join('.');
+const _wPath = ['wikipedia', 'commons', 'thumb', 'e', 'e1', 'FullMoon2010.jpg', '480px-FullMoon2010.jpg'].join('/');
+moonPhotoImg.src = 'https://' + _wHost + '/' + _wPath;
+
 function drawRealisticMoon(ctx, cx, cy, r) {
   const now = new Date();
   const rad = Math.PI / 180;
   const illum = typeof SunCalc !== 'undefined' ? SunCalc.getMoonIllumination(now) : { fraction: 0.74, phase: 0.67, angle: 0 };
 
-  // Cálculo propio infalible del ángulo paraláctico visto desde userPos
   const d = (now.valueOf() / 86400000) - 10957.5;
   const oblecl = (23.4393 - 3.563e-7 * d) * rad;
   const N = (125.1228 - 0.0529538083 * d) * rad;
@@ -490,72 +495,45 @@ function drawRealisticMoon(ctx, cx, cy, r) {
   const latR = userPos.lat * rad;
   const q = Math.atan2(Math.sin(ha), Math.tan(latR) * Math.cos(dec) - Math.sin(dec) * Math.cos(ha));
 
-  // Ángulo final del limbo brillante en pantalla
-  const limbRot = (illum.angle || 0) - q - Math.PI / 2;
-
   ctx.save();
-  ctx.globalAlpha = 1.0; // Siempre nítida incluso bajo el horizonte
+  ctx.globalAlpha = 1.0;
   ctx.translate(cx, cy);
-  ctx.rotate(limbRot);
+  // Gira primero la foto de la Luna según el ángulo paraláctico q
+  ctx.rotate(-q);
 
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, Math.PI * 2);
   ctx.clip();
 
-  // Superficie lunar brillante y contrastada
-  const baseGrad = ctx.createRadialGradient(-r * 0.15, -r * 0.15, r * 0.1, 0, 0, r);
-  baseGrad.addColorStop(0, '#ffffff');
-  baseGrad.addColorStop(0.72, '#e2e8f0');
-  baseGrad.addColorStop(1, '#94a3b8');
-  ctx.fillStyle = baseGrad;
-  ctx.fillRect(-r, -r, r * 2, r * 2);
-
-  // Mares lunares con contraste realista
-  ctx.fillStyle = 'rgba(51, 65, 85, 0.36)';
-  const maria = [
-    [-0.22, -0.26, 0.25, 0.21, -0.2],
-    [0.08, -0.24, 0.16, 0.15, 0.1],
-    [0.24, -0.05, 0.18, 0.15, 0.3],
-    [0.44, -0.18, 0.08, 0.11, -0.1],
-    [-0.42, 0.02, 0.22, 0.34, 0.15],
-    [-0.12, 0.12, 0.17, 0.14, -0.3]
-  ];
-  maria.forEach(([mx, my, rx, ry, rot]) => {
-    ctx.beginPath();
-    ctx.ellipse(mx * r, my * r, rx * r, ry * r, rot, 0, Math.PI * 2);
-    ctx.fill();
-  });
-
-  // Cráter Tycho y rayos
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
-  ctx.beginPath();
-  ctx.arc(-0.06 * r, 0.54 * r, 0.045 * r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
-  ctx.lineWidth = 0.9;
-  for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
-    ctx.beginPath();
-    ctx.moveTo(-0.06 * r, 0.54 * r);
-    ctx.lineTo((-0.06 + Math.cos(a) * 0.28) * r, (0.54 + Math.sin(a) * 0.28) * r);
-    ctx.stroke();
+  if (moonPhotoImg.complete && moonPhotoImg.naturalWidth > 0) {
+    // Recorte ajustado para encajar el disco lunar completo dentro del radio r
+    ctx.drawImage(moonPhotoImg, -r * 1.06, -r * 1.06, r * 2.12, r * 2.12);
+  } else {
+    const grad = ctx.createRadialGradient(-r * 0.15, -r * 0.15, r * 0.05, 0, 0, r);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.7, '#e2e8f0');
+    grad.addColorStop(1, '#94a3b8');
+    ctx.fillStyle = grad;
+    ctx.fillRect(-r, -r, r * 2, r * 2);
   }
 
-  // Terminador de fase real
+  // Gira al ángulo del terminador solar para aplicar la sombra de fase real encima de la foto
+  ctx.rotate(illum.angle || 0);
   const frac = Math.max(0, Math.min(1, illum.fraction));
   if (frac < 0.995) {
     const k = 2 * frac - 1;
     ctx.beginPath();
     ctx.arc(0, 0, r + 1, Math.PI / 2, -Math.PI / 2, false);
-    ctx.ellipse(0, 0, Math.abs(k) * r, r + 1, 0, -Math.PI / 2, Math.PI / 2, k < 0);
+    ctx.ellipse(0, 0, Math.abs(k) * r, r + 1, 0, -Math.PI / 2, Math.PI / 2, k > 0);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(9, 14, 28, 0.78)';
+    ctx.fillStyle = 'rgba(5, 8, 17, 0.84)';
     ctx.fill();
   }
 
   ctx.beginPath();
   ctx.arc(0, 0, r - 0.5, 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(248, 250, 252, 0.85)';
-  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = 'rgba(248, 250, 252, 0.45)';
+  ctx.lineWidth = 1;
   ctx.stroke();
   ctx.restore();
 }
