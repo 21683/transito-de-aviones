@@ -495,7 +495,8 @@ function predictTransit(rawFlight) {
 
     let rawDAz = ((pAng.az - astro.az + 540) % 360) - 180;
     const dAz = rawDAz * Math.cos(astro.el * Math.PI / 180);
-    const dEl = pAng.el - astro.el;
+     const sunVertCalib = targetAstro === 'sun' ? 0.35 : 0;
+          const dEl = (pAng.el - astro.el) - sunVertCalib;
     const sep = Math.hypot(dAz, dEl);
 
     if (sep <= 2.5 && sec % 2 === 0) points.push({ sec, dAz, dEl, dist: pAng.dist });
@@ -507,7 +508,7 @@ function predictTransit(rawFlight) {
     const astroNow = getAstroPos(new Date(now)), pNow = calcPlaneAngles(flight.lat, flight.lon, flight.alt);
     const rawNowDAz = ((pNow.az - astroNow.az + 540) % 360) - 180;
     bestMatch.nowDAz = rawNowDAz * Math.cos(astroNow.el * Math.PI / 180);
-    bestMatch.nowDEl = pNow.el - astroNow.el; bestMatch.nowDist = pNow.dist; bestMatch.pathPoints = points;
+    bestMatch.nowDEl = (pNow.el - astroNow.el) - (targetAstro === 'sun' ? 0.35 : 0); bestMatch.nowDist = pNow.dist; bestMatch.pathPoints = points;
   }
   return bestMatch;
 }
@@ -926,7 +927,8 @@ function updateRadarUI() {
     const mins = String(Math.floor(closestTransit.sec / 60)).padStart(2, '0'), secs = String(Math.floor(closestTransit.sec % 60)).padStart(2, '0');
     cdDisplay.innerText = `⏳ -${mins}:${secs}`;
     document.getElementById('alert-title').innerText = closestTransit.isDirect ? `🚨 ¡TRÁNSITO DIRECTO: ${closestTransit.flight.id}!` : `⚠️ PASO CERCANO (${closestTransit.sep.toFixed(2)}°): ${closestTransit.flight.id}`;
-    document.getElementById('alert-detail').innerText = `${closestTransit.flight.type} (${closestTransit.flight.reg}) | Dist: ${(closestTransit.dist / 1000).toFixed(1)} km | Alt: ${closestTransit.flight.altFt} ft`;
+        const farHint = (closestTransit.dist > 90000 || astro.el < 8) ? ' · 🔭 Muy lejano (teleobjetivo)' : '';
+    document.getElementById('alert-detail').innerText = `${closestTransit.flight.type} (${closestTransit.flight.reg}) | Dist: ${(closestTransit.dist / 1000).toFixed(1)} km | Alt: ${closestTransit.flight.altFt} ft${farHint}`;
     if (fsStatus) fsStatus.innerHTML = `<strong>${closestTransit.flight.id}</strong> · Sep: <strong>${closestTransit.sep.toFixed(2)}°</strong> · Cruce en <strong>-${mins}:${secs}</strong>`;
     if (closestTransit.sec <= 2 && !pendingLogTransit) {
       pendingLogTransit = closestTransit;
