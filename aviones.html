@@ -466,30 +466,52 @@ function predictTransit(rawFlight) {
 
 function drawRealisticMoon(ctx, cx, cy, r) {
   const now = new Date();
-  const illum = typeof SunCalc !== 'undefined' ? SunCalc.getMoonIllumination(now) : { fraction: 0.88, phase: 0.61, angle: 0 };
-  const mPos = typeof SunCalc !== 'undefined' ? SunCalc.getMoonPosition(now, userPos.lat, userPos.lon) : { parallacticAngle: 0 };
-  // Ángulo real del limbo iluminado visto desde el horizonte del observador
-  const limbRot = (illum.angle || 0) - (mPos.parallacticAngle || 0) - Math.PI / 2;
+  const rad = Math.PI / 180;
+  const illum = typeof SunCalc !== 'undefined' ? SunCalc.getMoonIllumination(now) : { fraction: 0.74, phase: 0.67, angle: 0 };
+
+  // Cálculo propio infalible del ángulo paraláctico visto desde userPos
+  const d = (now.valueOf() / 86400000) - 10957.5;
+  const oblecl = (23.4393 - 3.563e-7 * d) * rad;
+  const N = (125.1228 - 0.0529538083 * d) * rad;
+  const inc = 5.1454 * rad;
+  const w = (318.0634 + 0.1643573223 * d) * rad;
+  const M = (115.3654 + 13.0649929509 * d) * rad;
+  const E = M + 0.0549 * Math.sin(M);
+  const xv = 60.2666 * (Math.cos(E) - 0.0549), yv = 60.2666 * 0.9985 * Math.sin(E);
+  const v = Math.atan2(yv, xv), dist = Math.hypot(xv, yv);
+  const xh = dist * (Math.cos(N) * Math.cos(v + w) - Math.sin(N) * Math.sin(v + w) * Math.cos(inc));
+  const yh = dist * (Math.sin(N) * Math.cos(v + w) + Math.cos(N) * Math.sin(v + w) * Math.cos(inc));
+  const zh = dist * (Math.sin(v + w) * Math.sin(inc));
+  const lonEcl = Math.atan2(yh, xh), latEcl = Math.atan2(zh, Math.hypot(xh, yh));
+  const ra = Math.atan2(Math.sin(lonEcl) * Math.cos(oblecl) - Math.tan(latEcl) * Math.sin(oblecl), Math.cos(lonEcl));
+  const dec = Math.asin(Math.sin(latEcl) * Math.cos(oblecl) + Math.cos(latEcl) * Math.sin(oblecl) * Math.sin(lonEcl));
+  const gmst = ((280.46061837 + 360.98564736629 * d) % 360 + 360) % 360;
+  const ha = (((gmst + userPos.lon) * rad) - ra);
+  const latR = userPos.lat * rad;
+  const q = Math.atan2(Math.sin(ha), Math.tan(latR) * Math.cos(dec) - Math.sin(dec) * Math.cos(ha));
+
+  // Ángulo final del limbo brillante en pantalla
+  const limbRot = (illum.angle || 0) - q - Math.PI / 2;
 
   ctx.save();
+  ctx.globalAlpha = 1.0; // Siempre nítida incluso bajo el horizonte
   ctx.translate(cx, cy);
   ctx.rotate(limbRot);
 
-  // Recorte circular del disco lunar
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, Math.PI * 2);
   ctx.clip();
 
-  // Base iluminada con degradado esférico natural (limbo suave)
+  // Superficie lunar brillante y contrastada
   const baseGrad = ctx.createRadialGradient(-r * 0.15, -r * 0.15, r * 0.1, 0, 0, r);
-  baseGrad.addColorStop(0, '#f8fafc');
-  baseGrad.addColorStop(0.75, '#cbd5e1');
+  baseGrad.addColorStop(0, '#ffffff');
+  baseGrad.addColorStop(0.72, '#e2e8f0');
   baseGrad.addColorStop(1, '#94a3b8');
   ctx.fillStyle = baseGrad;
   ctx.fillRect(-r, -r, r * 2, r * 2);
 
-  // Mares lunares realistas (Imbrium, Serenitatis, Tranquillitatis, Crisium, Procellarum)
-  ctx.fillStyle = 'rgba(71, 85, 105, 0.34)';
+  // Mares lunares con contraste realista
+  ctx.fillStyle = 'rgba(51, 65, 85, 0.36)';
   const maria = [
     [-0.22, -0.26, 0.25, 0.21, -0.2],
     [0.08, -0.24, 0.16, 0.15, 0.1],
@@ -504,13 +526,13 @@ function drawRealisticMoon(ctx, cx, cy, r) {
     ctx.fill();
   });
 
-  // Cráter Tycho y rayos brillantes en el hemisferio sur lunar
-  ctx.fillStyle = 'rgba(248, 250, 252, 0.45)';
+  // Cráter Tycho y rayos
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
   ctx.beginPath();
   ctx.arc(-0.06 * r, 0.54 * r, 0.045 * r, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(248, 250, 252, 0.18)';
-  ctx.lineWidth = 0.8;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+  ctx.lineWidth = 0.9;
   for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
     ctx.beginPath();
     ctx.moveTo(-0.06 * r, 0.54 * r);
@@ -518,23 +540,22 @@ function drawRealisticMoon(ctx, cx, cy, r) {
     ctx.stroke();
   }
 
-  // Terminador de sombra real (con luz cenicienta tenue para ver todo el disco)
+  // Terminador de fase real
   const frac = Math.max(0, Math.min(1, illum.fraction));
   if (frac < 0.995) {
-    const k = 2 * frac - 1; // +1 llena, 0 cuarto, -1 nueva
+    const k = 2 * frac - 1;
     ctx.beginPath();
     ctx.arc(0, 0, r + 1, Math.PI / 2, -Math.PI / 2, false);
     ctx.ellipse(0, 0, Math.abs(k) * r, r + 1, 0, -Math.PI / 2, Math.PI / 2, k < 0);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+    ctx.fillStyle = 'rgba(9, 14, 28, 0.78)';
     ctx.fill();
   }
 
-  // Borde exterior fino
   ctx.beginPath();
   ctx.arc(0, 0, r - 0.5, 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(241, 245, 249, 0.65)';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(248, 250, 252, 0.85)';
+  ctx.lineWidth = 1.2;
   ctx.stroke();
   ctx.restore();
 }
