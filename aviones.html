@@ -249,94 +249,50 @@ function closeFullscreenVisor() {
   document.getElementById('fullscreen-visor').classList.remove('active');
 }
 
+let lastFetchTimestamp = 0;
+
 async function fetchFlightsData() {
+  const lat = userPos.lat.toFixed(4), lon = userPos.lon.toFixed(4), dist = 150;
   const apiPill = document.getElementById('api-status');
+  const planesPill = document.getElementById('planes-count');
   const diagList = document.getElementById('diag-list');
+  nextFetchCountdown = 15;
+
   try {
-    const res = await fetch(`${WORKER_URL}?lat=${userPos.lat.toFixed(4)}&lon=${userPos.lon.toFixed(4)}&dist=150`);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7500);
+    const url = `${WORKER_URL}?lat=${lat}&lon=${lon}&dist=${dist}&t=${Date.now()}`;
+    const res = await fetch(url, { signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    const now = Date.now();
-    const rawList = Array.isArray(data.aircraft) ? data.aircraft
-      : Array.isArray(data.ac) ? data.ac
-      : Array.isArray(data.flights) ? data.flights
-      : Array.isArray(data.planes) ? data.planes
-      : Array.isArray(data) ? data : [];
 
-    latestFlights = rawList.map(f => {
-      if (Array.isArray(f)) {
-        return {
-          id: (f[1] || f[0] || 'VUELO').trim(),
-          type: 'Aeronave',
-          reg: f[0] || '--',
-          lat: parseFloat(f[6]),
-          lon: parseFloat(f[5]),
-          altFt: Math.round((parseFloat(f[7] || f[13] || 0)) * 3.28084),
-          alt: parseFloat(f[7] || f[13] || 0),
-          spd: parseFloat(f[9] || 220),
-          trk: parseFloat(f[10] || 0),
-          vrate: parseFloat(f[11] || 0),
-          seenPos: 0,
-          fetchedAt: now
-        };
-      }
-      const rawAlt = parseFloat(f.alt_geom || f.alt_baro || f.alt || f.altitude || 0);
-      const isAlreadyMeters = typeof f.altM === 'number' || (rawAlt > 0 && rawAlt < 16000 && f.unit === 'm');
-      const altMeters = typeof f.altM === 'number' ? f.altM : (isAlreadyMeters ? rawAlt : rawAlt * 0.3048);
-      const altFeet = Math.round(altMeters * 3.28084);
-      const rawSpd = parseFloat(f.gs || f.spd || f.speed || f.vel || 220);
-      const spdMs = typeof f.spdMs === 'number' ? f.spdMs : (f.gs !== undefined ? rawSpd * 0.514444 : (rawSpd > 320 ? rawSpd / 3.6 : rawSpd));
-      return {
-        id: String(f.flight || f.callsign || f.id || f.hex || 'VUELO').trim(),
-        type: f.t || f.type || f.aircraft || 'Aeronave',
-        reg: f.r || f.reg || f.registration || '--',
-        lat: parseFloat(f.lat),
-        lon: parseFloat(f.lon),
-        altFt: altFeet,
-        alt: altMeters,
-        spd: spdMs,
-        trk: parseFloat(f.track || f.trk || f.heading || f.dir || 0),
-        vrate: parseFloat(f.baro_rate || f.geom_rate || f.vrate || 0) * 0.00508,
-        seenPos: typeof f.seen_pos === 'number' ? f.seen_pos : 0,
-        fetchedAt: now
-      };
-    }).filter(f => Number.isFinite(f.lat) && Number.isFinite(f.lon) && f.alt > 200);
-
-    nextFetchCountdown = 15;
-    const rawMeta = data.sources || data.feeds || data.sourceStatus || data.meta || data.diagnostics || {};
-    let okCount = 0;
-    let diagRows = [];
-
-    if (Array.isArray(rawMeta)) {
-      rawMeta.forEach(s => {
-        const isOk = Boolean(s.ok || s.success || (s.count > 0));
-        if (isOk) okCount++;
-        diagRows.push(`<div>${isOk ? '🟢' : '🔴'} <strong>${s.name || s.source || s.id || 'Fuente'}</strong>: ${s.count ?? s.flights ?? 0} vuelos</div>`);
-      });
-    } else if (rawMeta && typeof rawMeta === 'object') {
-      Object.entries(rawMeta).forEach(([k, v]) => {
-        if (k === 'flights' || k === 'aircraft' || k === 'ac' || k === 'planes' || k === 'timestamp' || k === 'ts') return;
-        const isOk = typeof v === 'object' ? Boolean(v.ok || v.count > 0) : (String(v).toLowerCase().includes('ok') || parseInt(v, 10) > 0);
-        if (isOk) okCount++;
-        const detail = typeof v === 'object' ? `${v.count ?? 0} vuelos ${v.error ? '(' + v.error + ')' : ''}` : String(v);
-        diagRows.push(`<div>${isOk ? '🟢' : '⚪'} <strong>${k}</strong>: ${detail}</div>`);
-      });
-    }
-
-    const srcLabel = okCount > 0 ? `${okCount} fuentes` : `${latestFlights.length} vuelos`;
-    if (apiPill) {
+    if (data && data.ok && Array.isArray(data.planes)) {
+      const now = Date.now();
+      latestFlights = data.planes.map(p => ({ ...p, fetchedAt: now }));
+      lastFetchTimestamp = now;
+      const srcs = data.activeSources || [];
+      const srcSummary = srcs.length > 0 ? srcs.map(s => `${s.name} (${s.count})`).join(' · ') : 'Cloudflare';
       apiPill.style.color = '#10b981';
-      apiPill.innerText = `🟢 OK · ${srcLabel} · ${nextFetchCountdown}s`;
+      apiPill.innerText = `🟢 OK · ${srcs.length} fuentes · 15s`;
+      apiPill.classList.remove('err');
+      planesPill.innerText = `✈️ ${latestFlights.length} aviones (150 km)`;
+      diagList.innerHTML = `<div class="diag-row"><span>Servidor</span><span style="color:var(--success)">Conectado (${new Date().toLocaleTimeString()})</span></div><div class="diag-row"><span>Fuentes activas</span><span>${srcSummary}</span></div><div class="diag-row"><span>Total sin duplicados</span><span>${latestFlights.length} aeronaves</span></div>`;
+      return;
     }
-    if (diagList) {
-      diagList.innerHTML = diagRows.length
-        ? diagRows.join('')
-        : `<div>🟢 Conectado · ${latestFlights.length} vuelos recibidos a las ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</div>`;
-    }
-  } catch (e) {
-    if (apiPill) {
+    throw new Error('Formato inválido');
+  } catch (err) {
+    const ageSec = lastFetchTimestamp ? Math.round((Date.now() - lastFetchTimestamp) / 1000) : 999;
+    if (ageSec < 120 && latestFlights.length > 0) {
+      apiPill.style.color = '#fbbf24';
+      apiPill.innerText = `🟡 Extrapolando ${ageSec}s · ${nextFetchCountdown}s`;
+      apiPill.classList.remove('err');
+    } else {
       apiPill.style.color = '#ef4444';
-      apiPill.innerText = '🔴 Reintentando radar...';
+      apiPill.innerText = `🔴 Reintentando · ${nextFetchCountdown}s`;
+      apiPill.classList.add('err');
     }
+    diagList.innerHTML = `<div class="diag-row"><span>Último intento</span><span style="color:var(--danger)">${err.message || 'Error red'}</span></div>`;
   }
 }
 
