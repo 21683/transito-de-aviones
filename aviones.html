@@ -248,6 +248,7 @@ function closeFullscreenVisor() {
   fullscreenVisorActive = false;
   document.getElementById('fullscreen-visor').classList.remove('active');
 }
+
 async function fetchFlightsData() {
   const apiPill = document.getElementById('api-status');
   const diagList = document.getElementById('diag-list');
@@ -255,30 +256,72 @@ async function fetchFlightsData() {
     const res = await fetch(`${WORKER_URL}?lat=${userPos.lat.toFixed(4)}&lon=${userPos.lon.toFixed(4)}&dist=150`);
     const data = await res.json();
     const now = Date.now();
-    const rawList = Array.isArray(data.flights) ? data.flights : (Array.isArray(data) ? data : []);
-    latestFlights = rawList.map(f => ({
-      id: (f.callsign || f.flight || f.hex || 'VUELO').trim(),
-      type: f.type || f.t || 'Aeronave',
-      reg: f.reg || f.r || '--',
-      lat: parseFloat(f.lat),
-      lon: parseFloat(f.lon),
-      altFt: Math.round(parseFloat(f.alt_geom || f.alt || f.altitude || 0)),
-      alt: parseFloat(f.alt_geom || f.alt || f.altitude || 0) * 0.3048,
-      spd: parseFloat(f.gs || f.spd || f.speed || 220) * (f.gs ? 0.514444 : 1),
-      trk: parseFloat(f.track || f.trk || f.heading || 0),
-      vrate: parseFloat(f.baro_rate || f.geom_rate || 0) * 0.00508,
-      seenPos: typeof f.seen_pos === 'number' ? f.seen_pos : 0,
-      fetchedAt: now
-    })).filter(f => Number.isFinite(f.lat) && Number.isFinite(f.lon) && f.alt > 300);
+    const rawList = Array.isArray(data.aircraft) ? data.aircraft
+      : Array.isArray(data.ac) ? data.ac
+      : Array.isArray(data.flights) ? data.flights
+      : Array.isArray(data.planes) ? data.planes
+      : Array.isArray(data) ? data : [];
+
+    latestFlights = rawList.map(f => {
+      if (Array.isArray(f)) {
+        return {
+          id: (f[1] || f[0] || 'VUELO').trim(),
+          type: 'Aeronave',
+          reg: f[0] || '--',
+          lat: parseFloat(f[6]),
+          lon: parseFloat(f[5]),
+          altFt: Math.round((parseFloat(f[7] || f[13] || 0)) * 3.28084),
+          alt: parseFloat(f[7] || f[13] || 0),
+          spd: parseFloat(f[9] || 220),
+          trk: parseFloat(f[10] || 0),
+          vrate: parseFloat(f[11] || 0),
+          seenPos: 0,
+          fetchedAt: now
+        };
+      }
+      const rawAlt = parseFloat(f.alt_geom || f.alt_baro || f.alt || f.altitude || 0);
+      const isAlreadyMeters = typeof f.altM === 'number' || (rawAlt > 0 && rawAlt < 16000 && f.unit === 'm');
+      const altMeters = typeof f.altM === 'number' ? f.altM : (isAlreadyMeters ? rawAlt : rawAlt * 0.3048);
+      const altFeet = Math.round(altMeters * 3.28084);
+      const rawSpd = parseFloat(f.gs || f.spd || f.speed || f.vel || 220);
+      const spdMs = typeof f.spdMs === 'number' ? f.spdMs : (f.gs !== undefined ? rawSpd * 0.514444 : (rawSpd > 320 ? rawSpd / 3.6 : rawSpd));
+      return {
+        id: String(f.flight || f.callsign || f.id || f.hex || 'VUELO').trim(),
+        type: f.t || f.type || f.aircraft || 'Aeronave',
+        reg: f.r || f.reg || f.registration || '--',
+        lat: parseFloat(f.lat),
+        lon: parseFloat(f.lon),
+        altFt: altFeet,
+        alt: altMeters,
+        spd: spdMs,
+        trk: parseFloat(f.track || f.trk || f.heading || f.dir || 0),
+        vrate: parseFloat(f.baro_rate || f.geom_rate || f.vrate || 0) * 0.00508,
+        seenPos: typeof f.seen_pos === 'number' ? f.seen_pos : 0,
+        fetchedAt: now
+      };
+    }).filter(f => Number.isFinite(f.lat) && Number.isFinite(f.lon) && f.alt > 200);
 
     nextFetchCountdown = 15;
-    const srcCount = data.sourcesOk || data.sources || 4;
+    let srcInfo = '';
+    if (Array.isArray(data.sources)) {
+      const okNames = data.sources.filter(s => s && s.ok).map(s => s.name || s.id);
+      srcInfo = okNames.length ? `${okNames.length} fuentes (${okNames.join(', ')})` : `${data.sources.length} fuentes`;
+    } else if (typeof data.sourcesOk === 'number') {
+      srcInfo = `${data.sourcesOk} fuentes`;
+    } else {
+      srcInfo = 'radar activo';
+    }
+
     if (apiPill) {
       apiPill.style.color = '#10b981';
-      apiPill.innerText = `🟢 OK · ${srcCount} fuentes · ${nextFetchCountdown}s`;
+      apiPill.innerText = `🟢 OK · ${srcInfo} · ${nextFetchCountdown}s`;
     }
-    if (diagList && data.diagnostics) {
-      diagList.innerHTML = Object.entries(data.diagnostics).map(([k, v]) => `<div>${k}: ${v}</div>`).join('');
+    if (diagList) {
+      if (Array.isArray(data.sources)) {
+        diagList.innerHTML = data.sources.map(s => `<div>${s.ok ? '🟢' : '🔴'} <strong>${s.name || s.id}</strong>: ${s.count ?? 0} vuelos ${s.error ? '(' + s.error + ')' : ''}</div>`).join('');
+      } else if (data.diagnostics) {
+        diagList.innerHTML = Object.entries(data.diagnostics).map(([k, v]) => `<div>${k}: ${v}</div>`).join('');
+      }
     }
   } catch (e) {
     if (apiPill) {
