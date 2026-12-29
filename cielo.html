@@ -438,11 +438,17 @@ window.addEventListener('load', async () => {
   requestAnimationFrame(renderSkyLoop);
 });
 
+let appliedVideoScale = 1.0;
+
 async function initCamera() {
   const video = document.getElementById('camVideo');
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-    video.srcObject = stream; await video.play().catch(() => {});
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      audio: false
+    });
+    video.srcObject = stream;
+    await video.play().catch(() => {});
     const tracks = stream.getVideoTracks();
     videoTrack = tracks.length > 0 ? tracks[0] : null;
     if (videoTrack && typeof videoTrack.getCapabilities === 'function') {
@@ -450,7 +456,7 @@ async function initCamera() {
       if (caps.zoom) { hardwareZoomSupported = true; maxHardwareZoom = caps.zoom.max || 1; }
       if (st.focalLength && st.focalLength > 1 && st.focalLength < 15) {
         const est = Math.round(st.focalLength * 3.8);
-        if (est >= 18 && est <= 35) nativePhoneFFEquiv = est;
+        if (est >= 20 && est <= 32) nativePhoneFFEquiv = est;
       }
     }
     setFocalDirect(nativePhoneFFEquiv);
@@ -466,7 +472,6 @@ function toggleManualCalib() {
     btn.innerText = '🎯 Ajustar'; btn.style.background = ''; btn.style.color = ''; btn.style.borderColor = '';
   }
 }
-
 function initSensors() {
   const reqPerm = () => {
     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
@@ -477,6 +482,7 @@ function initSensors() {
 
   let gotAbsolute = false;
   const degToRad = Math.PI / 180, radToDeg = 180 / Math.PI;
+
   const handleOrient = (e, isAbs) => {
     if (isAbs && e.alpha !== null) gotAbsolute = true;
     if (!isAbs && gotAbsolute && typeof e.webkitCompassHeading !== 'number') return;
@@ -493,7 +499,11 @@ function initSensors() {
     const north = -sA * sG + cA * sB * cG;
     const up    = -cB * cG;
 
-    const rawAz = (Math.atan2(east, north) * radToDeg + screenAngle + 360) % 360;
+    const horizLen = Math.hypot(east, north);
+    let rawAz = camAzimuth;
+    if (horizLen > 0.08) {
+      rawAz = (Math.atan2(east, north) * radToDeg + screenAngle + 360) % 360;
+    }
     const rawEl = Math.asin(Math.max(-1, Math.min(1, up))) * radToDeg;
 
     let diffAz = rawAz - camAzimuth;
@@ -501,18 +511,19 @@ function initSensors() {
     if (diffAz < -180) diffAz += 360;
     const absAz = Math.abs(diffAz);
     if (absAz > 0.25) {
-      camAzimuth = (camAzimuth + diffAz * (absAz > 12 ? 0.35 : (absAz > 2.5 ? 0.16 : 0.07)) + 360) % 360;
+      camAzimuth = (camAzimuth + diffAz * (absAz > 15 ? 0.38 : (absAz > 3 ? 0.18 : 0.08)) + 360) % 360;
     }
 
     const diffEl = rawEl - camElevation;
     const absEl = Math.abs(diffEl);
     if (absEl > 0.25) {
-      camElevation += diffEl * (absEl > 12 ? 0.35 : (absEl > 2.5 ? 0.16 : 0.07));
+      camElevation += diffEl * (absEl > 15 ? 0.38 : (absEl > 3 ? 0.18 : 0.08));
     }
   };
   window.addEventListener('deviceorientationabsolute', e => handleOrient(e, true), true);
   window.addEventListener('deviceorientation', e => handleOrient(e, false), true);
 }
+
 function initTouchSkyDrag() {
   const canvas = document.getElementById('skyCanvas');
   let dragging = false, lx = 0, ly = 0;
@@ -551,14 +562,25 @@ function updateFocalUI() {
   const effFF = getEffectiveFF(), fov = getHorizontalFOVDeg(effFF);
   document.getElementById('focal-display').innerText = `${currentFocal < 20 ? currentFocal.toFixed(1) : Math.round(currentFocal)} mm`;
   document.getElementById('equiv-display').innerText = `(${sensorType.toUpperCase()} · FOV ${Math.round(fov)}°)`;
-  const video = document.getElementById('camVideo'), zoomRatio = Math.tan((getHorizontalFOVDeg(nativePhoneFFEquiv) * Math.PI / 180) / 2) / Math.tan((fov * Math.PI / 180) / 2);
+
+  const video = document.getElementById('camVideo');
+  const baseRad = getHorizontalFOVDeg(nativePhoneFFEquiv) * Math.PI / 180;
+  const targetRad = fov * Math.PI / 180;
+  const zoomRatio = Math.tan(baseRad / 2) / Math.tan(targetRad / 2);
+
   if (zoomRatio >= 1 && hardwareZoomSupported && videoTrack && maxHardwareZoom > 1) {
     const hw = Math.min(maxHardwareZoom, zoomRatio);
     videoTrack.applyConstraints({ advanced: [{ zoom: hw }] }).catch(() => {});
-    video.style.transform = `scale(${Math.min(8, zoomRatio / hw).toFixed(3)})`;
+    const cssScale = Math.min(12, zoomRatio / hw);
+    video.style.transform = `scale(${cssScale.toFixed(4)})`;
+    appliedVideoScale = zoomRatio;
   } else {
-    if (hardwareZoomSupported && videoTrack) videoTrack.applyConstraints({ advanced: [{ zoom: 1 }] }).catch(() => {});
-    video.style.transform = `scale(${Math.max(0.35, Math.min(10, zoomRatio)).toFixed(3)})`;
+    if (hardwareZoomSupported && videoTrack) {
+      videoTrack.applyConstraints({ advanced: [{ zoom: 1 }] }).catch(() => {});
+    }
+    const clampedZoom = Math.max(0.35, Math.min(15, zoomRatio));
+    video.style.transform = `scale(${clampedZoom.toFixed(4)})`;
+    appliedVideoScale = clampedZoom;
   }
 }
 
@@ -590,8 +612,11 @@ function projectToScreen(tAz, tEl, w, h, hFov) {
   const xCam = objN * rightN + objE * rightE + objU * rightU;
   const yCam = objN * upN + objE * upE + objU * upU;
 
-  const fPx = (w / 2) / Math.tan((hFov * rad) / 2);
-  const pxDeg = w / hFov;
+  const longSide = Math.max(w, h);
+  const baseFovRad = getHorizontalFOVDeg(nativePhoneFFEquiv) * rad;
+  const baseFPx = (longSide / 2) / Math.tan(baseFovRad / 2);
+  const fPx = baseFPx * appliedVideoScale;
+  const pxDeg = fPx * rad;
 
   let dAz = tAz - (effAz / rad);
   if (dAz > 180) dAz -= 360;
@@ -611,6 +636,7 @@ function projectToScreen(tAz, tEl, w, h, hFov) {
     inFront: true
   };
 }
+
 function drawTimeBar(refDate) {
   const c = document.getElementById('timeCanvas'), w = c.clientWidth || 320, h = c.height;
   if (c.width !== w) c.width = w;
