@@ -506,18 +506,18 @@ function initSensors() {
     }
     const rawEl = Math.asin(Math.max(-1, Math.min(1, up))) * radToDeg;
 
-    let diffAz = rawAz - camAzimuth;
+     let diffAz = rawAz - camAzimuth;
     if (diffAz > 180) diffAz -= 360;
     if (diffAz < -180) diffAz += 360;
     const absAz = Math.abs(diffAz);
-    if (absAz > 0.25) {
-      camAzimuth = (camAzimuth + diffAz * (absAz > 15 ? 0.38 : (absAz > 3 ? 0.18 : 0.08)) + 360) % 360;
+    if (absAz > 0.08) {
+      camAzimuth = (camAzimuth + diffAz * (absAz > 10 ? 0.72 : (absAz > 1.5 ? 0.48 : 0.28)) + 360) % 360;
     }
 
     const diffEl = rawEl - camElevation;
     const absEl = Math.abs(diffEl);
-    if (absEl > 0.25) {
-      camElevation += diffEl * (absEl > 15 ? 0.38 : (absEl > 3 ? 0.18 : 0.08));
+    if (absEl > 0.08) {
+      camElevation += diffEl * (absEl > 10 ? 0.72 : (absEl > 1.5 ? 0.48 : 0.28));
     }
   };
   window.addEventListener('deviceorientationabsolute', e => handleOrient(e, true), true);
