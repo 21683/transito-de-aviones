@@ -195,12 +195,27 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') requestWakeLock();
 });
 
+let lastAlertTickMap = new Map();
+
+function unlockAudioAndNotif() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch (e) {}
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission().catch(() => {});
+  }
+}
+
+document.addEventListener('touchstart', unlockAudioAndNotif, { passive: true });
+document.addEventListener('click', unlockAudioAndNotif, { passive: true });
+
 function toggleBackgroundMode() {
   bgModeActive = !bgModeActive;
   const btn = document.getElementById('bg-btn');
   if (bgModeActive) {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
+    unlockAudioAndNotif();
+    playBeep(880, 160);
     btn.classList.add('btn-active-bg');
     btn.innerText = '🔔 2º Plano ON';
   } else {
@@ -217,20 +232,52 @@ function playBeep(freq, durMs) {
     const gain = audioCtx.createGain();
     osc.type = 'sine';
     osc.frequency.value = freq || 880;
-    gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (durMs || 220) / 1000);
+    gain.gain.setValueAtTime(0.28, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (durMs || 240) / 1000);
     osc.connect(gain); gain.connect(audioCtx.destination);
-    osc.start(); osc.stop(audioCtx.currentTime + (durMs || 220) / 1000);
+    osc.start(); osc.stop(audioCtx.currentTime + (durMs || 240) / 1000);
+  } catch (e) {}
+}
+
+function sendTransitNotification(title, body, tag) {
+  try {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification(title, { body, icon: 'icon-512.png', tag, renotify: true });
+    }
   } catch (e) {}
 }
 
 function evaluateFlightAlerts(tr) {
-  if (tr.sec > 180) return;
   const key = `${tr.astroKind}_${tr.flight.id}`;
-  if (alertedIds.has(key)) return;
-  alertedIds.add(key);
-  if (navigator.vibrate) navigator.vibrate(tr.isDirect ? [300, 120, 300] : [180]);
-  if (bgModeActive || tr.isDirect) playBeep(tr.isDirect ? 1046 : 784, tr.isDirect ? 400 : 220);
+  const now = Date.now();
+  const isFirstDetection = !lastAlertTickMap.has(key);
+  const lastMs = lastAlertTickMap.get(key) || 0;
+
+  const intervalMs = isFirstDetection ? 0 : (tr.sec <= 6 ? 4000 : (tr.sec <= 60 ? 10000 : (tr.sec <= 180 ? 30000 : 60000)));
+  if (!isFirstDetection && (now - lastMs < intervalMs)) return;
+  lastAlertTickMap.set(key, now);
+
+  const astroName = tr.astroKind === 'sun' ? '☀️ Sol' : '🌙 Luna';
+  const secsLeft = Math.max(0, Math.round(tr.sec));
+  const timeTxt = secsLeft >= 60 ? `${Math.floor(secsLeft / 60)}m ${secsLeft % 60}s` : `${secsLeft}s`;
+
+  if (navigator.vibrate) {
+    navigator.vibrate(tr.sec <= 10 ? [350, 100, 350, 100, 350] : (tr.isDirect ? [260, 100, 260] : [180]));
+  }
+
+  if (tr.sec <= 6) {
+    playBeep(1175, 450);
+  } else if (tr.isDirect) {
+    playBeep(1046, 280);
+  } else {
+    playBeep(784, 220);
+  }
+
+  sendTransitNotification(
+    `${isFirstDetection ? '📡 DETECTADO' : (tr.isDirect ? '🚨 TRÁNSITO DIRECTO' : '⚠️ PASO CERCANO')} ${astroName}: ${tr.flight.id}`,
+    `Cruce en ${timeTxt} · Sep: ${tr.sep.toFixed(2)}° · Dist: ${(tr.dist / 1000).toFixed(1)} km`,
+    key
+  );
 }
 
 function toggleDiag() {
