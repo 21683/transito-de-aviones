@@ -239,8 +239,22 @@ function playBeep(freq, durMs) {
   } catch (e) {}
 }
 
-function sendTransitNotification(title, body, tag) {
+async function sendTransitNotification(title, body, tag) {
   try {
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) {
+      const LN = window.Capacitor.Plugins.LocalNotifications;
+      await LN.requestPermissions().catch(() => {});
+      await LN.schedule({
+        notifications: [{
+          title,
+          body,
+          id: Math.abs(tag.split('').reduce((a, b) => ((a << 5) - a) + b.charCodeAt(0), 0)) % 2147483647,
+          schedule: { at: new Date(Date.now() + 150) },
+          smallIcon: 'ic_launcher'
+        }]
+      });
+      return;
+    }
     if ('Notification' in window && Notification.permission === 'granted') {
       new Notification(title, { body, icon: 'icon-512.png', tag, renotify: true });
     }
@@ -522,38 +536,31 @@ function drawRealisticMoon(ctx, cx, cy, r) {
   const rad = Math.PI / 180;
   const illum = typeof SunCalc !== 'undefined' ? SunCalc.getMoonIllumination(now) : { fraction: 0.74, phase: 0.67, angle: 0 };
 
-  const d = (now.valueOf() / 86400000) - 10957.5;
-  const oblecl = (23.4393 - 3.563e-7 * d) * rad;
-  const N = (125.1228 - 0.0529538083 * d) * rad;
-  const inc = 5.1454 * rad;
-  const w = (318.0634 + 0.1643573223 * d) * rad;
-  const M = (115.3654 + 13.0649929509 * d) * rad;
-  const E = M + 0.0549 * Math.sin(M);
-  const xv = 60.2666 * (Math.cos(E) - 0.0549), yv = 60.2666 * 0.9985 * Math.sin(E);
-  const v = Math.atan2(yv, xv), dist = Math.hypot(xv, yv);
-  const xh = dist * (Math.cos(N) * Math.cos(v + w) - Math.sin(N) * Math.sin(v + w) * Math.cos(inc));
-  const yh = dist * (Math.sin(N) * Math.cos(v + w) + Math.cos(N) * Math.sin(v + w) * Math.cos(inc));
-  const zh = dist * (Math.sin(v + w) * Math.sin(inc));
-  const lonEcl = Math.atan2(yh, xh), latEcl = Math.atan2(zh, Math.hypot(xh, yh));
-  const ra = Math.atan2(Math.sin(lonEcl) * Math.cos(oblecl) - Math.tan(latEcl) * Math.sin(oblecl), Math.cos(lonEcl));
-  const dec = Math.asin(Math.sin(latEcl) * Math.cos(oblecl) + Math.cos(latEcl) * Math.sin(oblecl) * Math.sin(lonEcl));
-  const gmst = ((280.46061837 + 360.98564736629 * d) % 360 + 360) % 360;
-  const ha = (((gmst + userPos.lon) * rad) - ra);
-  const latR = userPos.lat * rad;
-  const q = Math.atan2(Math.sin(ha), Math.tan(latR) * Math.cos(dec) - Math.sin(dec) * Math.cos(ha));
+  const sunRaw = SunCalc.getPosition(now, userPos.lat, userPos.lon);
+  const moonRaw = SunCalc.getMoonPosition(now, userPos.lat, userPos.lon);
+  const q = moonRaw.parallacticAngle || 0;
+
+  const sunAz = ((sunRaw.azimuth * 180 / Math.PI) + 180 + 360) % 360;
+  const sunEl = sunRaw.altitude * 180 / Math.PI;
+  const moonAz = ((moonRaw.azimuth * 180 / Math.PI) + 180 + 360) % 360;
+  const moonEl = moonRaw.altitude * 180 / Math.PI;
+
+  const dAzSun = ((sunAz - moonAz + 540) % 360) - 180;
+  const dxSun = dAzSun * Math.cos(moonEl * rad);
+  const dySun = sunEl - moonEl;
+  const brightAngle = Math.atan2(-dySun, dxSun);
 
   ctx.save();
   ctx.globalAlpha = 1.0;
   ctx.translate(cx, cy);
-  // Gira primero la foto de la Luna según el ángulo paraláctico q
-  ctx.rotate(-q);
 
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, Math.PI * 2);
   ctx.clip();
 
+  ctx.save();
+  ctx.rotate(-q);
   if (moonPhotoImg.complete && moonPhotoImg.naturalWidth > 0) {
-    // Recorte ajustado para encajar el disco lunar completo dentro del radio r
     ctx.drawImage(moonPhotoImg, -r * 1.06, -r * 1.06, r * 2.12, r * 2.12);
   } else {
     const grad = ctx.createRadialGradient(-r * 0.15, -r * 0.15, r * 0.05, 0, 0, r);
@@ -563,9 +570,9 @@ function drawRealisticMoon(ctx, cx, cy, r) {
     ctx.fillStyle = grad;
     ctx.fillRect(-r, -r, r * 2, r * 2);
   }
+  ctx.restore();
 
-  // Gira al ángulo del terminador solar para aplicar la sombra de fase real encima de la foto
-  ctx.rotate(illum.angle || 0);
+  ctx.rotate(brightAngle);
   const frac = Math.max(0, Math.min(1, illum.fraction));
   if (frac < 0.995) {
     const k = 2 * frac - 1;
