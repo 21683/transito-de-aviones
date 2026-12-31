@@ -216,18 +216,82 @@ const GALACTIC_NODES = [
   { ra: 23.6, dec: 59.5, w: 0.6 }
 ];
 
-const PP_MW_DOTS = [];
-(function buildPhotoPillsDots() {
-  let seed = 88412;
-  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-  for (let i = 0; i < 650; i++) {
-    const seg = Math.floor(rnd() * (GALACTIC_NODES.length - 1));
-    const t = rnd();
-    const spread = ((rnd() - 0.5) + (rnd() - 0.5)) * 1.15;
-    const size = rnd() > 0.85 ? 1.8 : (rnd() > 0.45 ? 1.2 : 0.8);
-    const alpha = 0.35 + rnd() * 0.55;
-    PP_MW_DOTS.push({ seg, t, spread, size, alpha });
+const MW_TEXTURE = (function buildPhotorealisticMilkyWay() {
+  const tw = 1024, th = 256;
+  const c = document.createElement('canvas');
+  c.width = tw; c.height = th;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(tw, th);
+  const d = img.data;
+
+  // Ruido pseudoaleatorio suave 2D (Value Noise + FBM 5 octavas)
+  const hash = (x, y) => {
+    const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+    return n - Math.floor(n);
+  };
+  const noise = (x, y) => {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    const fx = x - ix, fy = y - iy;
+    const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+    const a = hash(ix, iy), b = hash(ix + 1, iy);
+    const c1 = hash(ix, iy + 1), d1 = hash(ix + 1, iy + 1);
+    return a + (b - a) * ux + (c1 - a) * uy + (a - b - c1 + d1) * ux * uy;
+  };
+  const fbm = (x, y) => {
+    let v = 0, amp = 0.5, freq = 1;
+    for (let o = 0; o < 5; o++) {
+      v += amp * noise(x * freq, y * freq);
+      freq *= 2.05; amp *= 0.5;
+    }
+    return v;
+  };
+
+  for (let y = 0; y < th; y++) {
+    const ny = (y / (th - 1)) * 2 - 1; // -1..+1 transversal al plano galáctico
+    const latEnv = Math.exp(-ny * ny * 5.2); // caída gaussiana suave hacia los bordes
+
+    for (let x = 0; x < tw; x++) {
+      const u = x / tw; // 0..1 a lo largo del arco galáctico (Centro Galáctico en u ~ 0.62)
+      const distCore = Math.min(Math.abs(u - 0.62), 1 - Math.abs(u - 0.62));
+      const bulge = Math.exp(-distCore * distCore * 26); // ensanchamiento en Sagitario/Escorpio
+
+      // Turbulencia nubosa orgánica (estructura real de nubes estelares)
+      const cloud1 = fbm(u * 14.0 + 3.1, ny * 4.5 + 1.7);
+      const cloud2 = fbm(u * 28.0 + 9.4, ny * 9.0 + 5.2);
+      const clouds = Math.max(0, (cloud1 * 0.65 + cloud2 * 0.35) - 0.24) * 1.45;
+
+      // Grieta oscura de polvo (Great Rift) serpenteando por el interior
+      const riftWave = Math.sin(u * Math.PI * 6) * 0.14 + (fbm(u * 10, 2.2) - 0.5) * 0.28;
+      const riftDist = Math.abs(ny - riftWave);
+      const riftFactor = (u > 0.45 && u < 0.88)
+        ? Math.min(1, 0.22 + Math.pow(riftDist / 0.26, 1.5) * 0.78 + fbm(u * 22, ny * 12) * 0.28)
+        : 1.0;
+
+      const intensity = Math.min(1, latEnv * (0.45 + 0.85 * bulge) * clouds * riftFactor);
+      const idx = (y * tw + x) * 4;
+
+      // Color fotográfico: azul-plateado en brazos exteriores, dorado cálido en el núcleo galáctico
+      const warm = Math.min(1, bulge * 1.15 * latEnv);
+      d[idx]     = Math.round(145 + warm * 105); // R
+      d[idx + 1] = Math.round(185 + warm * 45);  // G
+      d[idx + 2] = Math.round(245 - warm * 65);  // B
+      d[idx + 3] = Math.round(Math.min(210, intensity * 215));
+    }
   }
+  ctx.putImageData(img, 0, 0);
+
+  // Incrustar 900 micro-estrellas reales dentro de la textura panorámica
+  let seed = 918273;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  for (let i = 0; i < 900; i++) {
+    const sx = rnd() * tw;
+    const spread = ((rnd() - 0.5) + (rnd() - 0.5)) * 0.75;
+    const sy = th * (0.5 + spread * 0.46);
+    const sr = rnd() > 0.9 ? 1.25 : 0.65;
+    ctx.fillStyle = `rgba(255, 250, 235, ${0.35 + rnd() * 0.6})`;
+    ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+  }
+  return c;
 })();
 
 function drawPhotoPillsMilkyWay(ctx, activeDate, w, h, hFov) {
@@ -235,115 +299,56 @@ function drawPhotoPillsMilkyWay(ctx, activeDate, w, h, hFov) {
   const fPx = (Math.max(w, h) / 2) / Math.tan((getHorizontalFOVDeg(nativePhoneFFEquiv) * rad) / 2) * appliedVideoScale;
   const degToPx = fPx * rad;
 
-  // Subdividir los nodos galácticos en 90 puntos suaves para evitar segmentos rectos o círculos
+  // Subdividir en 72 tramos suaves para mapear la textura fotográfica sin cortes
   const denseNodes = [];
-  for (let i = 0; i < GALACTIC_NODES.length - 1; i++) {
+  const totalSegs = GALACTIC_NODES.length - 1;
+  for (let i = 0; i < totalSegs; i++) {
     const a = GALACTIC_NODES[i], b = GALACTIC_NODES[i + 1];
     let dRa = b.ra - a.ra;
     if (dRa > 12) dRa -= 24;
     if (dRa < -12) dRa += 24;
-    const steps = 5;
+    const steps = 4;
     for (let s = 0; s < steps; s++) {
       const t = s / steps;
+      const u = (i + t) / totalSegs;
       const ra = (a.ra + dRa * t + 24) % 24;
       const dec = a.dec + (b.dec - a.dec) * t;
       const wVal = a.w + (b.w - a.w) * t;
       const hz = raDecToHorizontal(activeDate, ra, dec, userPos.lat, userPos.lon);
       const pt = projectToScreen(hz.az, hz.el, w, h, hFov);
-      denseNodes.push({ ra, dec, w: wVal, hz, pt, core: s === 0 && a.core });
+      denseNodes.push({ u, w: wVal, hz, pt, core: s === 0 && a.core });
     }
   }
-  const lastNode = GALACTIC_NODES[GALACTIC_NODES.length - 1];
-  const lastHz = raDecToHorizontal(activeDate, lastNode.ra, lastNode.dec, userPos.lat, userPos.lon);
-  denseNodes.push({ ...lastNode, hz: lastHz, pt: projectToScreen(lastHz.az, lastHz.el, w, h, hFov) });
+  const lastN = GALACTIC_NODES[totalSegs];
+  const lastHz = raDecToHorizontal(activeDate, lastN.ra, lastN.dec, userPos.lat, userPos.lon);
+  denseNodes.push({ u: 1, w: lastN.w, hz: lastHz, pt: projectToScreen(lastHz.az, lastHz.el, w, h, hFov) });
 
   ctx.save();
+  const tw = MW_TEXTURE.width, th = MW_TEXTURE.height;
 
-  // Construir polígono orgánico continuo (borde superior e inferior ondulado) para cada tramo visible
-  const drawNebulaRibbon = (halfDeg, fillStyle, blurPx, jitterAmp) => {
+  // Proyectar cada franja de la textura panorámica siguiendo la curvatura y anchura angular real (~22°)
+  for (let i = 0; i < denseNodes.length - 1; i++) {
+    const a = denseNodes[i], b = denseNodes[i + 1];
+    if (!a.pt.inFront || !b.pt.inFront) continue;
+    const segLen = Math.hypot(b.pt.x - a.pt.x, b.pt.y - a.pt.y);
+    if (segLen < 0.5 || segLen > Math.max(w, h) * 0.5) continue;
+
+    const ang = Math.atan2(b.pt.y - a.pt.y, b.pt.x - a.pt.x);
+    const avgW = (a.w + b.w) * 0.5;
+    const bandHeightPx = Math.max(36, 22 * degToPx * avgW);
+    const sx = a.u * tw;
+    const sw = Math.max(1, (b.u - a.u) * tw);
+
     ctx.save();
-    if (blurPx > 0 && 'filter' in ctx) ctx.filter = `blur(${blurPx}px)`;
-    ctx.fillStyle = fillStyle;
-
-    let run = [];
-    const flushRun = () => {
-      if (run.length < 3) { run = []; return; }
-      const topPts = [], botPts = [];
-      for (let i = 0; i < run.length; i++) {
-        const cur = run[i];
-        const prev = run[Math.max(0, i - 1)];
-        const next = run[Math.min(run.length - 1, i + 1)];
-        const tx = next.pt.x - prev.pt.x, ty = next.pt.y - prev.pt.y;
-        const len = Math.hypot(tx, ty) || 1;
-        const nx = -ty / len, ny = tx / len;
-
-        // Modulación orgánica sinuosa para que nunca parezca un tubo geométrico
-        const wave1 = Math.sin(i * 0.65) * jitterAmp + Math.cos(i * 1.35) * (jitterAmp * 0.5);
-        const wave2 = Math.cos(i * 0.55 + 1.2) * jitterAmp + Math.sin(i * 1.45) * (jitterAmp * 0.5);
-        const halfW = Math.max(12, halfDeg * degToPx * cur.w);
-
-        topPts.push({ x: cur.pt.x + nx * (halfW * (1 + wave1)), y: cur.pt.y + ny * (halfW * (1 + wave1)) });
-        botPts.push({ x: cur.pt.x - nx * (halfW * (1 + wave2)), y: cur.pt.y - ny * (halfW * (1 + wave2)) });
-      }
-
-      ctx.beginPath();
-      ctx.moveTo(topPts[0].x, topPts[0].y);
-      for (let i = 1; i < topPts.length; i++) ctx.lineTo(topPts[i].x, topPts[i].y);
-      for (let i = botPts.length - 1; i >= 0; i--) ctx.lineTo(botPts[i].x, botPts[i].y);
-      ctx.closePath();
-      ctx.fill();
-      run = [];
-    };
-
-    for (let i = 0; i < denseNodes.length; i++) {
-      const n = denseNodes[i];
-      if (!n.pt.inFront || (run.length > 0 && Math.hypot(n.pt.x - run[run.length - 1].pt.x, n.pt.y - run[run.length - 1].pt.y) > Math.max(w, h) * 0.6)) {
-        flushRun();
-      }
-      if (n.pt.inFront) run.push(n);
-    }
-    flushRun();
+    ctx.translate(a.pt.x, a.pt.y);
+    ctx.rotate(ang);
+    ctx.drawImage(MW_TEXTURE, sx, 0, sw, th, -0.5, -bandHeightPx / 2, segLen + 1.2, bandHeightPx);
     ctx.restore();
-  };
-
-  // 1. Halo exterior muy difuso (nube azulada-grisácea suave sin bordes)
-  drawNebulaRibbon(11.5, 'rgba(130, 175, 230, 0.14)', 16, 0.28);
-
-  // 2. Cuerpo nebuloso principal irregular
-  drawNebulaRibbon(6.2, 'rgba(185, 215, 250, 0.16)', 9, 0.35);
-
-  // 3. Núcleo cálido brillante en la región del bulbo galáctico (Escorpio / Sagitario)
-  const bulgeNodes = denseNodes.slice(42, 72);
-  if (bulgeNodes.some(n => n.pt.inFront)) {
-    const saved = denseNodes.slice();
-    denseNodes.length = 0;
-    bulgeNodes.forEach(n => denseNodes.push(n));
-    drawNebulaRibbon(4.2, 'rgba(253, 224, 155, 0.17)', 10, 0.32);
-    denseNodes.length = 0;
-    saved.forEach(n => denseNodes.push(n));
   }
 
-  // 4. Polvo fino de cientos de micro-estrellas dentro de la banda
-  const bandHalfPx = Math.max(18, 8.5 * degToPx);
-  PP_MW_DOTS.forEach(d => {
-    const idx = Math.min(denseNodes.length - 2, Math.floor((d.seg / (GALACTIC_NODES.length - 1)) * (denseNodes.length - 1)));
-    const a = denseNodes[idx], b = denseNodes[idx + 1];
-    if (!a || !b || (!a.pt.inFront && !b.pt.inFront)) return;
-    if (Math.hypot(a.pt.x - b.pt.x, a.pt.y - b.pt.y) > Math.max(w, h) * 0.6) return;
-    const dx = b.pt.x - a.pt.x, dy = b.pt.y - a.pt.y;
-    const len = Math.hypot(dx, dy) || 1;
-    const nx = -dy / len, ny = dx / len;
-    const avgW = (a.w + b.w) * 0.5;
-    const sx = a.pt.x + dx * d.t + nx * d.spread * bandHalfPx * avgW;
-    const sy = a.pt.y + dy * d.t + ny * d.spread * bandHalfPx * avgW;
-    if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) return;
-    ctx.fillStyle = avgW > 1.2 ? `rgba(254, 240, 185, ${d.alpha * 0.85})` : `rgba(219, 234, 254, ${d.alpha * 0.78})`;
-    ctx.beginPath(); ctx.arc(sx, sy, d.size * 0.8, 0, Math.PI * 2); ctx.fill();
-  });
-
-  // 5. Diana del Centro Galáctico + etiqueta discreta
+  // Diana del Centro Galáctico + etiqueta
   denseNodes.forEach((n, idx) => {
-    if (idx === 68 && n.pt.inFront && n.pt.x > 40 && n.pt.x < w - 40 && n.pt.y > 60 && n.pt.y < h - 140) {
+    if (idx === 52 && n.pt.inFront && n.pt.x > 40 && n.pt.x < w - 40 && n.pt.y > 60 && n.pt.y < h - 140) {
       ctx.fillStyle = 'rgba(186, 230, 253, 0.72)';
       ctx.font = '700 10px system-ui';
       ctx.textAlign = 'center';
