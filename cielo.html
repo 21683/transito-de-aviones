@@ -231,79 +231,105 @@ const PP_MW_DOTS = [];
 })();
 
 function drawPhotoPillsMilkyWay(ctx, activeDate, w, h, hFov) {
-  const proj = GALACTIC_NODES.map(n => {
-    const hz = raDecToHorizontal(activeDate, n.ra, n.dec, userPos.lat, userPos.lon);
-    return { ...n, hz, pt: projectToScreen(hz.az, hz.el, w, h, hFov) };
-  });
-
-  // Anchura angular real de la banda galáctica (~16° halo exterior, ~7° núcleo interior)
   const rad = Math.PI / 180;
   const fPx = (Math.max(w, h) / 2) / Math.tan((getHorizontalFOVDeg(nativePhoneFFEquiv) * rad) / 2) * appliedVideoScale;
   const degToPx = fPx * rad;
 
+  // Subdividir los nodos galácticos en 90 puntos suaves para evitar segmentos rectos o círculos
+  const denseNodes = [];
+  for (let i = 0; i < GALACTIC_NODES.length - 1; i++) {
+    const a = GALACTIC_NODES[i], b = GALACTIC_NODES[i + 1];
+    let dRa = b.ra - a.ra;
+    if (dRa > 12) dRa -= 24;
+    if (dRa < -12) dRa += 24;
+    const steps = 5;
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps;
+      const ra = (a.ra + dRa * t + 24) % 24;
+      const dec = a.dec + (b.dec - a.dec) * t;
+      const wVal = a.w + (b.w - a.w) * t;
+      const hz = raDecToHorizontal(activeDate, ra, dec, userPos.lat, userPos.lon);
+      const pt = projectToScreen(hz.az, hz.el, w, h, hFov);
+      denseNodes.push({ ra, dec, w: wVal, hz, pt, core: s === 0 && a.core });
+    }
+  }
+  const lastNode = GALACTIC_NODES[GALACTIC_NODES.length - 1];
+  const lastHz = raDecToHorizontal(activeDate, lastNode.ra, lastNode.dec, userPos.lat, userPos.lon);
+  denseNodes.push({ ...lastNode, hz: lastHz, pt: projectToScreen(lastHz.az, lastHz.el, w, h, hFov) });
+
   ctx.save();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
 
-  // 1. Halo nebuloso exterior amplio (azul-plateado difuso estilo TheSkyLive)
-  for (let i = 0; i < proj.length - 1; i++) {
-    const a = proj[i], b = proj[i + 1];
-    if ((!a.pt.inFront && !b.pt.inFront) || Math.hypot(a.pt.x - b.pt.x, a.pt.y - b.pt.y) > Math.max(w, h) * 1.5) continue;
-    const avgW = (a.w + b.w) * 0.5;
-    const widthOuter = Math.max(28, 17 * degToPx * avgW);
+  // Construir polígono orgánico continuo (borde superior e inferior ondulado) para cada tramo visible
+  const drawNebulaRibbon = (halfDeg, fillStyle, blurPx, jitterAmp) => {
+    ctx.save();
+    if (blurPx > 0 && 'filter' in ctx) ctx.filter = `blur(${blurPx}px)`;
+    ctx.fillStyle = fillStyle;
 
-    const grad = ctx.createLinearGradient(a.pt.x, a.pt.y, b.pt.x, b.pt.y);
-    grad.addColorStop(0, `rgba(125, 175, 235, ${0.11 * a.w})`);
-    grad.addColorStop(1, `rgba(125, 175, 235, ${0.11 * b.w})`);
+    let run = [];
+    const flushRun = () => {
+      if (run.length < 3) { run = []; return; }
+      const topPts = [], botPts = [];
+      for (let i = 0; i < run.length; i++) {
+        const cur = run[i];
+        const prev = run[Math.max(0, i - 1)];
+        const next = run[Math.min(run.length - 1, i + 1)];
+        const tx = next.pt.x - prev.pt.x, ty = next.pt.y - prev.pt.y;
+        const len = Math.hypot(tx, ty) || 1;
+        const nx = -ty / len, ny = tx / len;
 
-    ctx.strokeStyle = grad;
-    ctx.lineWidth = widthOuter;
-    ctx.beginPath();
-    ctx.moveTo(a.pt.x, a.pt.y);
-    ctx.lineTo(b.pt.x, b.pt.y);
-    ctx.stroke();
+        // Modulación orgánica sinuosa para que nunca parezca un tubo geométrico
+        const wave1 = Math.sin(i * 0.65) * jitterAmp + Math.cos(i * 1.35) * (jitterAmp * 0.5);
+        const wave2 = Math.cos(i * 0.55 + 1.2) * jitterAmp + Math.sin(i * 1.45) * (jitterAmp * 0.5);
+        const halfW = Math.max(12, halfDeg * degToPx * cur.w);
+
+        topPts.push({ x: cur.pt.x + nx * (halfW * (1 + wave1)), y: cur.pt.y + ny * (halfW * (1 + wave1)) });
+        botPts.push({ x: cur.pt.x - nx * (halfW * (1 + wave2)), y: cur.pt.y - ny * (halfW * (1 + wave2)) });
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(topPts[0].x, topPts[0].y);
+      for (let i = 1; i < topPts.length; i++) ctx.lineTo(topPts[i].x, topPts[i].y);
+      for (let i = botPts.length - 1; i >= 0; i--) ctx.lineTo(botPts[i].x, botPts[i].y);
+      ctx.closePath();
+      ctx.fill();
+      run = [];
+    };
+
+    for (let i = 0; i < denseNodes.length; i++) {
+      const n = denseNodes[i];
+      if (!n.pt.inFront || (run.length > 0 && Math.hypot(n.pt.x - run[run.length - 1].pt.x, n.pt.y - run[run.length - 1].pt.y) > Math.max(w, h) * 0.6)) {
+        flushRun();
+      }
+      if (n.pt.inFront) run.push(n);
+    }
+    flushRun();
+    ctx.restore();
+  };
+
+  // 1. Halo exterior muy difuso (nube azulada-grisácea suave sin bordes)
+  drawNebulaRibbon(11.5, 'rgba(130, 175, 230, 0.14)', 16, 0.28);
+
+  // 2. Cuerpo nebuloso principal irregular
+  drawNebulaRibbon(6.2, 'rgba(185, 215, 250, 0.16)', 9, 0.35);
+
+  // 3. Núcleo cálido brillante en la región del bulbo galáctico (Escorpio / Sagitario)
+  const bulgeNodes = denseNodes.slice(42, 72);
+  if (bulgeNodes.some(n => n.pt.inFront)) {
+    const saved = denseNodes.slice();
+    denseNodes.length = 0;
+    bulgeNodes.forEach(n => denseNodes.push(n));
+    drawNebulaRibbon(4.2, 'rgba(253, 224, 155, 0.17)', 10, 0.32);
+    denseNodes.length = 0;
+    saved.forEach(n => denseNodes.push(n));
   }
 
-  // 2. Banda interior luminosa con tono cálido dorado hacia el Centro Galáctico (Sagitario/Escorpio)
-  for (let i = 0; i < proj.length - 1; i++) {
-    const a = proj[i], b = proj[i + 1];
-    if ((!a.pt.inFront && !b.pt.inFront) || Math.hypot(a.pt.x - b.pt.x, a.pt.y - b.pt.y) > Math.max(w, h) * 1.5) continue;
-    const avgW = (a.w + b.w) * 0.5;
-    const widthInner = Math.max(14, 7.5 * degToPx * avgW);
-
-    const colA = a.w > 1.15 ? `rgba(253, 224, 150, ${0.18 * a.w})` : `rgba(190, 225, 255, ${0.15 * a.w})`;
-    const colB = b.w > 1.15 ? `rgba(253, 224, 150, ${0.18 * b.w})` : `rgba(190, 225, 255, ${0.15 * b.w})`;
-
-    const grad = ctx.createLinearGradient(a.pt.x, a.pt.y, b.pt.x, b.pt.y);
-    grad.addColorStop(0, colA);
-    grad.addColorStop(1, colB);
-
-    ctx.strokeStyle = grad;
-    ctx.lineWidth = widthInner;
-    ctx.beginPath();
-    ctx.moveTo(a.pt.x, a.pt.y);
-    ctx.lineTo(b.pt.x, b.pt.y);
-    ctx.stroke();
-  }
-
-  // 3. Grieta oscura central (Great Rift entre Cisne y Sagitario) + polvo estelar fino
-  for (let i = 9; i < 16; i++) {
-    const a = proj[i], b = proj[i + 1];
-    if (!a || !b || (!a.pt.inFront && !b.pt.inFront) || Math.hypot(a.pt.x - b.pt.x, a.pt.y - b.pt.y) > Math.max(w, h) * 1.5) continue;
-    ctx.strokeStyle = 'rgba(3, 6, 18, 0.34)';
-    ctx.lineWidth = Math.max(5, 2.4 * degToPx);
-    ctx.beginPath();
-    ctx.moveTo(a.pt.x, a.pt.y);
-    ctx.lineTo(b.pt.x, b.pt.y);
-    ctx.stroke();
-  }
-
-  // 4. Micro-estrellas integradas dentro de la nube galáctica
-  const bandHalfPx = Math.max(22, 8.5 * degToPx);
+  // 4. Polvo fino de cientos de micro-estrellas dentro de la banda
+  const bandHalfPx = Math.max(18, 8.5 * degToPx);
   PP_MW_DOTS.forEach(d => {
-    const a = proj[d.seg], b = proj[d.seg + 1];
+    const idx = Math.min(denseNodes.length - 2, Math.floor((d.seg / (GALACTIC_NODES.length - 1)) * (denseNodes.length - 1)));
+    const a = denseNodes[idx], b = denseNodes[idx + 1];
     if (!a || !b || (!a.pt.inFront && !b.pt.inFront)) return;
-    if (Math.hypot(a.pt.x - b.pt.x, a.pt.y - b.pt.y) > Math.max(w, h) * 1.5) return;
+    if (Math.hypot(a.pt.x - b.pt.x, a.pt.y - b.pt.y) > Math.max(w, h) * 0.6) return;
     const dx = b.pt.x - a.pt.x, dy = b.pt.y - a.pt.y;
     const len = Math.hypot(dx, dy) || 1;
     const nx = -dy / len, ny = dx / len;
@@ -311,26 +337,20 @@ function drawPhotoPillsMilkyWay(ctx, activeDate, w, h, hFov) {
     const sx = a.pt.x + dx * d.t + nx * d.spread * bandHalfPx * avgW;
     const sy = a.pt.y + dy * d.t + ny * d.spread * bandHalfPx * avgW;
     if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) return;
-    ctx.fillStyle = avgW > 1.2 ? `rgba(254, 240, 185, ${d.alpha * 0.85})` : `rgba(219, 234, 254, ${d.alpha * 0.75})`;
-    ctx.beginPath(); ctx.arc(sx, sy, d.size * 0.85, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = avgW > 1.2 ? `rgba(254, 240, 185, ${d.alpha * 0.85})` : `rgba(219, 234, 254, ${d.alpha * 0.78})`;
+    ctx.beginPath(); ctx.arc(sx, sy, d.size * 0.8, 0, Math.PI * 2); ctx.fill();
   });
 
-  // 5. Diana del Centro Galáctico + etiqueta "Vía Láctea" en el arco
-  proj.forEach((n, idx) => {
-    if (idx === 14 && n.pt.inFront && n.pt.x > 40 && n.pt.x < w - 40 && n.pt.y > 60 && n.pt.y < h - 140) {
+  // 5. Diana del Centro Galáctico + etiqueta discreta
+  denseNodes.forEach((n, idx) => {
+    if (idx === 68 && n.pt.inFront && n.pt.x > 40 && n.pt.x < w - 40 && n.pt.y > 60 && n.pt.y < h - 140) {
       ctx.fillStyle = 'rgba(186, 230, 253, 0.72)';
       ctx.font = '700 10px system-ui';
       ctx.textAlign = 'center';
-      ctx.fillText('VÍA LÁCTEA', n.pt.x, n.pt.y - 14);
+      ctx.fillText('VÍA LÁCTEA', n.pt.x, n.pt.y - 16);
     }
     if (!n.core || !n.pt.inFront) return;
     if (n.pt.x < -80 || n.pt.x > w + 80 || n.pt.y < -80 || n.pt.y > h + 80) return;
-    const coreGlow = ctx.createRadialGradient(n.pt.x, n.pt.y, 2, n.pt.x, n.pt.y, Math.max(24, 6 * degToPx));
-    coreGlow.addColorStop(0, 'rgba(253, 224, 71, 0.45)');
-    coreGlow.addColorStop(1, 'rgba(253, 224, 71, 0)');
-    ctx.fillStyle = coreGlow;
-    ctx.beginPath(); ctx.arc(n.pt.x, n.pt.y, Math.max(24, 6 * degToPx), 0, Math.PI * 2); ctx.fill();
-
     ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.arc(n.pt.x, n.pt.y, 13, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = '#fbbf24'; ctx.font = '800 11px system-ui'; ctx.textAlign = 'center';
