@@ -268,18 +268,16 @@ function getMoonIllumFraction(dateObj) {
 }
 
 function projectShadow3D(p, dateObj, isSunT) {
-  const rad = Math.PI / 180, deg = 180 / Math.PI, Re = 6371.0;
+  const rad = Math.PI / 180, deg = 180 / Math.PI;
+  const aWgs = 6378.137, bWgs = 6356.7523142;
   let refLat = userPos.lat, refLon = userPos.lon;
   let res = null;
 
   for (let iter = 0; iter < 2; iter++) {
     const subLat = refLat * rad, subLon = refLon * rad;
     const body = isSunT ? SunCalc.getPosition(dateObj, refLat, refLon) : getTopocentricMoonRad(dateObj, refLat, refLon);
-    if (isSunT && body.altitude > -0.02) {
-      body.altitude += ((1.02 / Math.tan((body.altitude * deg + 10.3 / (body.altitude * deg + 5.11)) * rad)) / 60) * rad;
-    }
     const el = body.altitude;
-    if (el <= -0.015) return null;
+    if (el <= 0.05) return null; // Descarta rasantes por debajo de ~3°
 
     const az = (((body.azimuth * deg) + 180 + 360) % 360) * rad;
     const uE = Math.cos(el) * Math.sin(az);
@@ -292,26 +290,33 @@ function projectShadow3D(p, dateObj, isSunT) {
     const dy = cosLon * uE - sinLat * sinLon * uN + cosLat * sinLon * uU;
     const dz = cosLat * uN + sinLat * uU;
 
-    const px = p.xEcef, py = p.yEcef, pz = p.zEcef;
-    const bDot = px * dx + py * dy + pz * dz;
-    const cVal = (px * px + py * py + pz * pz) - Re * Re;
-    const disc = bDot * bDot - cVal;
+    // Intersección exacta rayo-elipsoide WGS84 (idéntica a satellite.js y Transit Finder)
+    const px = p.xEcef / aWgs, py = p.yEcef / aWgs, pz = p.zEcef / bWgs;
+    const rdx = dx / aWgs, rdy = dy / aWgs, rdz = dz / bWgs;
+
+    const aCoef = rdx * rdx + rdy * rdy + rdz * rdz;
+    const bDot = px * rdx + py * rdy + pz * rdz;
+    const cVal = (px * px + py * py + pz * pz) - 1.0;
+    const disc = bDot * bDot - aCoef * cVal;
     if (disc < 0) return null;
 
-    const s = bDot - Math.sqrt(disc);
-    if (s <= 0) return null;
+    const tParam = (bDot - Math.sqrt(disc)) / aCoef;
+    if (tParam <= 0) return null;
 
-    const gx = px - s * dx, gy = py - s * dy, gz = pz - s * dz;
-    refLat = Math.atan2(gz, Math.hypot(gx, gy)) * deg;
+    const gx = p.xEcef - tParam * dx;
+    const gy = p.yEcef - tParam * dy;
+    const gz = p.zEcef - tParam * dz;
+    refLat = Math.atan2(gz, Math.hypot(gx, gy) * (1 - 1 / 298.257223563)) * deg;
     refLon = Math.atan2(gy, gx) * deg;
-    res = { lat: refLat, lon: refLon, rayKm: s };
+    res = { lat: refLat, lon: refLon, rayKm: tParam, ux: dx, uy: dy, uz: dz };
   }
   return res;
 }
+
 function computeTransitGeometry(tCenter, isSunT) {
   const linePts = new Array(), leftEdge = new Array(), rightEdge = new Array();
   let bestSpot = null, minKm = 99999, halfWidthKm = 4.5, bestTimeMs = tCenter;
-  let bestSunEl = -99, bestMoonFrac = 1;
+  let bestSunEl = -99, bestMoonFrac = 1, bestRay = null;
 
   for (let dtMs = -180000; dtMs <= 180000; dtMs += 500) {
     const t = tCenter + dtMs, d = new Date(t);
@@ -325,6 +330,7 @@ function computeTransitGeometry(tCenter, isSunT) {
       minKm = km;
       bestSpot = { lat: sh.lat, lon: sh.lon };
       bestTimeMs = t;
+      bestRay = sh;
     }
   }
 
@@ -338,6 +344,7 @@ function computeTransitGeometry(tCenter, isSunT) {
         minKm = km;
         bestSpot = { lat: shs.lat, lon: shs.lon };
         bestTimeMs = ts;
+        bestRay = shs;
       }
     }
 
@@ -346,6 +353,20 @@ function computeTransitGeometry(tCenter, isSunT) {
     const sunSpot = SunCalc.getPosition(dBest, bestSpot.lat, bestSpot.lon);
     bestSunEl = sunSpot.altitude * 180 / Math.PI;
     bestMoonFrac = isSunT ? 1 : getMoonIllumFraction(dBest);
+
+    // Verificación 3D por producto escalar en ECEF (sin depender de signos de azimut)
+    if (bestRay) {
+      const rad = Math.PI / 180, aWgs = 6378.137, fWgs = 1 / 298.257223563, e2 = fWgs * (2 - fWgs);
+      const sLat = bestSpot.lat * rad, sLon = bestSpot.lon * rad;
+      const sinL = Math.sin(sLat), cosL = Math.cos(sLat);
+      const Nw = aWgs / Math.sqrt(1 - e2 * sinL * sinL);
+      const ox = Nw * cosL * Math.cos(sLon), oy = Nw * cosL * Math.sin(sLon), oz = (Nw * (1 - e2)) * sinL;
+      const vx = pSpot.xEcef - ox, vy = pSpot.yEcef - oy, vz = pSpot.zEcef - oz;
+      const vLen = Math.hypot(vx, vy, vz) || 1;
+      const dot = Math.max(-1, Math.min(1, (vx * bestRay.ux + vy * bestRay.uy + vz * bestRay.uz) / vLen));
+      const sepDeg = Math.acos(dot) * (180 / Math.PI);
+      if (sepDeg > 0.27) return { linePts, swathPoly: new Array(), bestSpot: null, minKm, bestTimeMs, widthKm: 0 };
+    }
 
     const bodyRadiusDeg = isSunT ? 0.266 : 0.259;
     const elRad = Math.max(5, pSpot.el) * Math.PI / 180;
