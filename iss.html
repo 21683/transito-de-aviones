@@ -341,9 +341,15 @@ function computeTransitGeometry(tCenter, isSunT) {
       }
     }
 
-    const dBest = new Date(bestTimeMs);
+       const dBest = new Date(bestTimeMs);
     const pSpot = propagateISSFor(bestTimeMs, bestSpot.lat, bestSpot.lon);
     const sunSpot = SunCalc.getPosition(dBest, bestSpot.lat, bestSpot.lon);
+    const bodySpot = isSunT ? sunSpot : getTopocentricMoonRad(dBest, bestSpot.lat, bestSpot.lon);
+    const bAz = (((bodySpot.azimuth * 180 / Math.PI) + 180 + 360) % 360);
+    const bEl = bodySpot.altitude * 180 / Math.PI;
+    const sepDeg = Math.hypot((pSpot.az - bAz) * Math.cos(pSpot.el * Math.PI / 180), pSpot.el - bEl);
+    if (sepDeg > 0.28) return { linePts, swathPoly: new Array(), bestSpot: null, minKm, bestTimeMs, widthKm: 0 };
+
     bestSunEl = sunSpot.altitude * 180 / Math.PI;
     bestMoonFrac = isSunT ? 1 : getMoonIllumFraction(dBest);
 
