@@ -237,13 +237,15 @@ function getBearingCardinal(lat1, lon1, lat2, lon2) {
 }
 function getTopocentricMoonRad(dateObj, latDeg, lonDeg) {
   const rad = Math.PI / 180, deg = 180 / Math.PI;
-  const d = (dateObj.valueOf() / 86400000) - 10957.5;
-  const oblecl = (23.4393 - 3.563e-7 * d) * rad;
-  const N = ((125.1228 - 0.0529538083 * d) % 360) * rad;
+  const d = (dateObj.valueOf() / 86400000) - 10957.5; // Días desde J2000.0 (para GMST)
+  const dOrb = d + 1.5; // Días desde 31 Dic 1999 00:00 UTC (época de elementos orbitales)
+
+  const oblecl = (23.4393 - 3.563e-7 * dOrb) * rad;
+  const N = ((125.1228 - 0.0529538083 * dOrb) % 360) * rad;
   const inc = 5.1454 * rad;
-  const w = ((318.0634 + 0.1643573223 * d) % 360) * rad;
+  const w = ((318.0634 + 0.1643573223 * dOrb) % 360) * rad;
   const a = 60.2666, e = 0.0549;
-  const M = ((115.3654 + 13.0649929509 * d) % 360) * rad;
+  const M = ((115.3654 + 13.0649929509 * dOrb) % 360) * rad;
   let E = M + e * Math.sin(M) * (1 + e * Math.cos(M));
   for (let k = 0; k < 3; k++) E = E - (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
   const xv = a * (Math.cos(E) - e), yv = a * Math.sqrt(1 - e * e) * Math.sin(E);
@@ -254,8 +256,8 @@ function getTopocentricMoonRad(dateObj, latDeg, lonDeg) {
   const zh = r * (Math.sin(v + w) * Math.sin(inc));
 
   let lonEcl = Math.atan2(yh, xh) * deg, latEcl = Math.atan2(zh, Math.hypot(xh, yh)) * deg;
-  const Ms = ((356.0470 + 0.9856002585 * d) % 360) * rad;
-  const ws = ((282.9404 + 4.70935e-5 * d) % 360) * rad;
+  const Ms = ((356.0470 + 0.9856002585 * dOrb) % 360) * rad;
+  const ws = ((282.9404 + 4.70935e-5 * dOrb) % 360) * rad;
   const Ls = Ms + ws, Lm = M + w + N, D = Lm - Ls, F = Lm - N;
   lonEcl += -1.274 * Math.sin(M - 2 * D) + 0.658 * Math.sin(2 * D) - 0.186 * Math.sin(Ms) - 0.059 * Math.sin(2 * M - 2 * D);
   latEcl += -0.173 * Math.sin(F - 2 * D) - 0.055 * Math.sin(M - F - 2 * D) - 0.046 * Math.sin(M + F - 2 * D);
@@ -282,18 +284,6 @@ function getTopocentricMoonRad(dateObj, latDeg, lonDeg) {
   if (elDeg > -1) altRad += ((1.02 / Math.tan((elDeg + 10.3 / (elDeg + 5.11)) * rad)) / 60) * rad;
   const azRad = Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(latR) - Math.tan(dec) * Math.cos(latR));
   return { azimuth: azRad, altitude: altRad };
-}
-
-function getMoonIllumFraction(dateObj) {
-  const rad = Math.PI / 180, d = (dateObj.valueOf() / 86400000) - 10957.5;
-  const Ms = ((356.0470 + 0.9856002585 * d) % 360) * rad;
-  const ws = ((282.9404 + 4.70935e-5 * d) % 360) * rad;
-  const Mm = ((115.3654 + 13.0649929509 * d) % 360) * rad;
-  const wm = ((318.0634 + 0.1643573223 * d) % 360) * rad;
-  const Nm = ((125.1228 - 0.0529538083 * d) % 360) * rad;
-  const D = (Mm + wm + Nm) - (Ms + ws);
-  const inc = Math.PI - D - 0.1098 * Math.sin(Mm) + 0.0366 * Math.sin(Ms) - 0.0222 * Math.sin(2 * D - Mm);
-  return (1 + Math.cos(inc)) / 2;
 }
 
 function projectShadow3D(p, dateObj, isSunT) {
@@ -619,29 +609,34 @@ function runOrbitPrediction() {
   }
 
   const events = new Array(); let inPass = false, best = null;
-  for (let t = now; t <= end; t += 5000) {
+  for (let t = now; t <= end; t += 15000) {
     const p = propagateISSFor(t, userPos.lat, userPos.lon);
-    if (p.el > -12) {
-      const dt = new Date(t), sun = SunCalc.getPosition(dt, userPos.lat, userPos.lon), moon = getTopocentricMoonRad(dt, userPos.lat, userPos.lon);
+    if (p.el > -8) {
+      const dt = new Date(t);
+      const sun = SunCalc.getPosition(dt, userPos.lat, userPos.lon);
+      const moon = SunCalc.getMoonPosition(dt, userPos.lat, userPos.lon);
       const sunAz = ((sun.azimuth * 180 / Math.PI) + 180 + 360) % 360, sunEl = sun.altitude * 180 / Math.PI;
       const moonAz = ((moon.azimuth * 180 / Math.PI) + 180 + 360) % 360, moonEl = moon.altitude * 180 / Math.PI;
-      const dSun = Math.hypot((p.az - sunAz) * Math.cos(Math.max(0, p.el) * Math.PI / 180), p.el - sunEl);
-      const dMoon = Math.hypot((p.az - moonAz) * Math.cos(Math.max(0, p.el) * Math.PI / 180), p.el - moonEl);
-      if (!inPass) { inPass = true; best = { t, el: p.el, az: p.az, altKm: p.altKm, slantKm: p.slantKm, velKmh: p.velKmh, dSun, tSun: t, azSun: p.az, elSun: p.el, sunEl, dMoon, tMoon: t, azMoon: p.az, elMoon: p.el }; }
-      else {
+      const cosEl = Math.cos(Math.max(0, p.el) * Math.PI / 180);
+      const dSun = Math.hypot((p.az - sunAz) * cosEl, p.el - sunEl);
+      const dMoon = Math.hypot((p.az - moonAz) * cosEl, p.el - moonEl);
+      if (!inPass) {
+        inPass = true;
+        best = { t, el: p.el, az: p.az, altKm: p.altKm, slantKm: p.slantKm, velKmh: p.velKmh, dSun, tSun: t, sunEl, dMoon, tMoon: t };
+      } else {
         if (p.el > best.el) { best.el = p.el; best.az = p.az; best.t = t; best.sunEl = sunEl; best.altKm = p.altKm; best.slantKm = p.slantKm; best.velKmh = p.velKmh; }
-        if (dSun < best.dSun) { best.dSun = dSun; best.tSun = t; best.azSun = p.az; best.elSun = p.el; best.sunEl = sunEl; }
-        if (dMoon < best.dMoon) { best.dMoon = dMoon; best.tMoon = t; best.azMoon = p.az; best.elMoon = p.el; }
+        if (dSun < best.dSun) { best.dSun = dSun; best.tSun = t; best.sunEl = sunEl; }
+        if (dMoon < best.dMoon) { best.dMoon = dMoon; best.tMoon = t; }
       }
     } else if (inPass) {
       inPass = false;
-      if (best.dSun < 90) {
+      if (best.dSun < 35) {
         const gSun = computeTransitGeometry(best.tSun, true);
         if (gSun.bestSpot && gSun.linePts.length >= 2 && gSun.minKm <= maxSearchRadiusKm && gSun.spotEl >= 5) {
           events.push({ ...best, isSunT: true, isMoonT: false, geom: gSun });
         }
       }
-      if (best.dMoon < 90) {
+      if (best.dMoon < 35) {
         const gMoon = computeTransitGeometry(best.tMoon, false);
         if (gMoon.bestSpot && gMoon.linePts.length >= 2 && gMoon.minKm <= maxSearchRadiusKm && gMoon.spotEl >= 5 && gMoon.bestMoonFrac >= 0.10) {
           events.push({ ...best, isSunT: false, isMoonT: true, geom: gMoon });
