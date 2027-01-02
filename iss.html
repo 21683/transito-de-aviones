@@ -298,39 +298,47 @@ function getMoonIllumFraction(dateObj) {
 
 function projectShadow3D(p, dateObj, isSunT) {
   const rad = Math.PI / 180, deg = 180 / Math.PI, Re = 6371.0;
-  const subLat = p.lat * rad, subLon = p.lon * rad;
-  const body = isSunT ? SunCalc.getPosition(dateObj, p.lat, p.lon) : getTopocentricMoonRad(dateObj, p.lat, p.lon);
-  if (isSunT && body.altitude > -0.02) {
-    body.altitude += ((1.02 / Math.tan((body.altitude * deg + 10.3 / (body.altitude * deg + 5.11)) * rad)) / 60) * rad;
+  let refLat = userPos.lat, refLon = userPos.lon;
+  let res = null;
+
+  // 2 iteraciones para evaluar el paralaje topocéntrico exacto en el punto de impacto en tierra
+  for (let iter = 0; iter < 2; iter++) {
+    const subLat = refLat * rad, subLon = refLon * rad;
+    const body = isSunT ? SunCalc.getPosition(dateObj, refLat, refLon) : getTopocentricMoonRad(dateObj, refLat, refLon);
+    if (isSunT && body.altitude > -0.02) {
+      body.altitude += ((1.02 / Math.tan((body.altitude * deg + 10.3 / (body.altitude * deg + 5.11)) * rad)) / 60) * rad;
+    }
+    const el = body.altitude;
+    if (el <= -0.015) return null;
+
+    const az = (((body.azimuth * deg) + 180 + 360) % 360) * rad;
+    const uE = Math.cos(el) * Math.sin(az);
+    const uN = Math.cos(el) * Math.cos(az);
+    const uU = Math.sin(el);
+
+    const sinLat = Math.sin(subLat), cosLat = Math.cos(subLat);
+    const sinLon = Math.sin(subLon), cosLon = Math.cos(subLon);
+    const dx = -sinLon * uE - sinLat * cosLon * uN + cosLat * cosLon * uU;
+    const dy = cosLon * uE - sinLat * sinLon * uN + cosLat * sinLon * uU;
+    const dz = cosLat * uN + sinLat * uU;
+
+    const px = p.xEcef, py = p.yEcef, pz = p.zEcef;
+    const bDot = px * dx + py * dy + pz * dz;
+    const cVal = (px * px + py * py + pz * pz) - Re * Re;
+    const disc = bDot * bDot - cVal;
+    if (disc < 0) return null;
+
+    const s = bDot - Math.sqrt(disc);
+    if (s <= 0) return null;
+
+    const gx = px - s * dx, gy = py - s * dy, gz = pz - s * dz;
+    refLat = Math.atan2(gz, Math.hypot(gx, gy)) * deg;
+    refLon = Math.atan2(gy, gx) * deg;
+    res = { lat: refLat, lon: refLon, rayKm: s };
   }
-  const el = body.altitude;
-  if (el <= -0.015) return null;
-
-  const az = (((body.azimuth * deg) + 180 + 360) % 360) * rad;
-  const uE = Math.cos(el) * Math.sin(az);
-  const uN = Math.cos(el) * Math.cos(az);
-  const uU = Math.sin(el);
-
-  const sinLat = Math.sin(subLat), cosLat = Math.cos(subLat);
-  const sinLon = Math.sin(subLon), cosLon = Math.cos(subLon);
-  const dx = -sinLon * uE - sinLat * cosLon * uN + cosLat * cosLon * uU;
-  const dy = cosLon * uE - sinLat * sinLon * uN + cosLat * sinLon * uU;
-  const dz = cosLat * uN + sinLat * uU;
-
-  const px = p.xEcef, py = p.yEcef, pz = p.zEcef;
-  const bDot = px * dx + py * dy + pz * dz;
-  const cVal = (px * px + py * py + pz * pz) - Re * Re;
-  const disc = bDot * bDot - cVal;
-  if (disc < 0) return null;
-
-  const s = bDot - Math.sqrt(disc);
-  if (s <= 0) return null;
-
-  const gx = px - s * dx, gy = py - s * dy, gz = pz - s * dz;
-  const sLat = Math.atan2(gz, Math.hypot(gx, gy)) * deg;
-  const sLon = Math.atan2(gy, gx) * deg;
-  return { lat: sLat, lon: sLon, rayKm: s };
+  return res;
 }
+
 function computeTransitGeometry(tCenter, isSunT) {
   const linePts = new Array(), leftEdge = new Array(), rightEdge = new Array();
   let bestSpot = null, minKm = 99999, halfWidthKm = 4.5, bestTimeMs = tCenter;
