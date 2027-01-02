@@ -328,7 +328,7 @@ function computeTransitGeometry(tCenter, isSunT) {
     }
   }
 
-  if (bestSpot) {
+   if (bestSpot) {
     for (let ts = bestTimeMs - 2500; ts <= bestTimeMs + 2500; ts += 20) {
       const ps = propagateISSFor(ts, userPos.lat, userPos.lon);
       const shs = projectShadow3D(ps, new Date(ts), isSunT);
@@ -341,14 +341,29 @@ function computeTransitGeometry(tCenter, isSunT) {
       }
     }
 
-       const dBest = new Date(bestTimeMs);
+    for (let ts = bestTimeMs - 30; ts <= bestTimeMs + 30; ts += 1) {
+      const ps = propagateISSFor(ts, userPos.lat, userPos.lon);
+      const shs = projectShadow3D(ps, new Date(ts), isSunT);
+      if (!shs) continue;
+      const km = haversineKm(userPos.lat, userPos.lon, shs.lat, shs.lon);
+      if (km < minKm) {
+        minKm = km;
+        bestSpot = { lat: shs.lat, lon: shs.lon };
+        bestTimeMs = ts;
+      }
+    }
+
+    const dBest = new Date(bestTimeMs);
     const pSpot = propagateISSFor(bestTimeMs, bestSpot.lat, bestSpot.lon);
     const sunSpot = SunCalc.getPosition(dBest, bestSpot.lat, bestSpot.lon);
     const bodySpot = isSunT ? sunSpot : getTopocentricMoonRad(dBest, bestSpot.lat, bestSpot.lon);
     const bAz = (((bodySpot.azimuth * 180 / Math.PI) + 180 + 360) % 360);
     const bEl = bodySpot.altitude * 180 / Math.PI;
-    const sepDeg = Math.hypot((pSpot.az - bAz) * Math.cos(pSpot.el * Math.PI / 180), pSpot.el - bEl);
-    if (sepDeg > 0.28) return { linePts, swathPoly: new Array(), bestSpot: null, minKm, bestTimeMs, widthKm: 0 };
+    let dAzCheck = pSpot.az - bAz;
+    if (dAzCheck > 180) dAzCheck -= 360;
+    if (dAzCheck < -180) dAzCheck += 360;
+    const sepDeg = Math.hypot(dAzCheck * Math.cos(pSpot.el * Math.PI / 180), pSpot.el - bEl);
+    if (sepDeg > 0.27) return { linePts, swathPoly: new Array(), bestSpot: null, minKm, bestTimeMs, widthKm: 0 };
 
     bestSunEl = sunSpot.altitude * 180 / Math.PI;
     bestMoonFrac = isSunT ? 1 : getMoonIllumFraction(dBest);
